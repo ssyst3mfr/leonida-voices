@@ -23,7 +23,7 @@ inline const std::vector<Emote>& emotes() {
         {"drink", {"stand_drink"}, "drink"},
         {"phone", {"stand_cellphone"}, "use your phone"},
         {"selfie", {"stand_cellphone_camera_selfie"}, "take a selfie"},
-        {"photo", {"stand_camera_takephoto", "0xF7356024"}, "take a photo"},
+        {"photo", {"stand_camera_takephoto", "0xF7356024", "stand_cellphone_camera_overhead", "stand_cellphone_camera_selfie", "kneel_cellphone_camera"}, "take a photo"},
         {"cheer", {"stand_cheer"}, "cheer"},
         {"arms_crossed", {"stand_armscrossed"}, "cross arms"},
         {"stretch", {"stand_stretch", "stand_stretch_arms"}, "stretch"},
@@ -145,7 +145,7 @@ inline std::string actAlias(const std::string& a) {
         {"calm_down", "stop_fighting"}, {"halt", "stop"}, {"freeze", "stop"}, {"get_in", "enter_car"}, {"get_in_car", "enter_car"},
         {"get_out", "exit_car"}, {"ammo", "give_ammo"}, {"draw_weapon", "arm_up"}, {"draw_gun", "arm_up"}, {"pull_gun", "arm_up"},
         {"put_away_weapon", "holster"}, {"attack_police", "attack_cops"}, {"shoot_cops", "attack_cops"}, {"kill_cops", "attack_cops"},
-        {"explode_car", "blow_up_car"}, {"slash_tires", "pop_tires"}, {"flat_tires", "pop_tires"}, {"hurry_up", "hurry"},
+        {"explode_car", "blow_up_car"}, {"bomb_car", "blow_up_car"}, {"plant_bomb", "blow_up_car"}, {"car_bomb", "blow_up_car"}, {"look_at", "watch"}, {"look", "watch"}, {"stare_at", "watch"}, {"bring_car", "steal_car"}, {"slash_tires", "pop_tires"}, {"flat_tires", "pop_tires"}, {"hurry_up", "hurry"},
         {"speed_up", "hurry"}, {"faster", "hurry"}, {"slower", "slow_down"}, {"pick_up", "pick_me_up"}, {"wait_here", "stay"},
         {"threaten", "intimidate"}, {"scare", "intimidate"}, {"shoo", "chase_off"}, {"run_away", "flee"}, {"give_cash", "give_money"},
         {"pay", "give_money"}, {"steal_vehicle", "steal_car"}, {"follow_target", "tail"}, {"spy_on", "tail"}, {"drive_me", "chauffeur"},
@@ -218,6 +218,8 @@ inline std::string systemPrompt(bool french, int docility = 0) {  // 0 facile, 1
            "Money, weapons, cars change hands only through acts: player pays you=take_money(n); you pay=give_money(n); "
            "give_weapon/take_weapon likewise. When you accept money for a job, take it AND do the job in the same reply "
            "(take_money(50)+fistfight(1)). If CTX says PAID, you WERE paid: never deny it, do that job now with its act.\n"
+           "Pick the act that matches the request: bomb / blow up / explode a car = blow_up_car (not sabotage); bring me a car = "
+           "steal_car; call the cops on someone = call_police(tgt).\n"
            "JSON: heard=player's words, max 10 words; say; act=name from the lists. When the player asks for several things, do ALL of "
            "them: join up to 3 acts with + in order, e.g. follow+fight_all, steal_car(2)+chauffeur(waypoint), attack(1)+follow; "
            "put a param in brackets when acts need different ones. tgt=NEAR index; car=CARS index; place=district name or "

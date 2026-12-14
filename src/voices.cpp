@@ -2596,7 +2596,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.1.2 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.1.3 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

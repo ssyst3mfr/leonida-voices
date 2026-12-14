@@ -150,10 +150,10 @@ void callCops(const Ped& caller, const Ped& suspect) {
         }
         logf("police : sur place%s", target ? ", ils s'occupent du suspect" : ", ils patrouillent");
         status(C.french ? "La police est sur place" : "The police have arrived", 5000);
-        WAIT(90000);  // puis le jeu les reprend
+        g_copsBusy = false;  // sur place : on peut deja en rappeler d'autres
+        WAIT(90000);         // puis le jeu les reprend
         for (const Ped& c : cops) releaseEntity(c);
         if (car.valid()) releaseEntity(car);
-        g_copsBusy = false;
     });
 }
 

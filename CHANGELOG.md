@@ -2,6 +2,18 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.1.3] — 2026-12-14
+
+### Fixed
+
+- **Calling the police twice**: a second NPC could not call while the first patrol was still on the scene. A new call
+  works as soon as the previous patrol has arrived.
+- **"Shoot everyone"**: the NPC no longer locks onto people 40+ m away that the game won't let them fight; they search
+  within 30 m and drop a target they can't engage after two tries.
+- **"Plant a bomb on a car"** now blows the car up instead of sabotaging the engine.
+- **Photos**: when the game refuses the camera animation, three phone/camera fallbacks are tried.
+- Made-up action names `look_at`, `look`, `stare_at`, `bomb_car`, `plant_bomb`, `bring_car` now map to real actions.
+
 ## [1.1.2] — 2026-12-14
 
 ### Changed
@@ -101,6 +113,7 @@ First release: talk to any NPC with your microphone (English or French), voices 
 or Windows), Gemini and Groq with free keys, about 100 actions and 60 animations, trust, fear and short memory, the F3
 menu, one-command install.
 
+[1.1.3]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.3
 [1.1.2]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.2
 [1.1.1]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.1
 [1.1.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.0

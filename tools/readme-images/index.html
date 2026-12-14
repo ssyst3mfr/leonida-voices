@@ -56,7 +56,7 @@ const el = (tag, cls, html, style) => { const e = document.createElement(tag); i
 const stage = el('div', 'stage', null, `width:${W}px;height:${H}px`);
 root.appendChild(stage);
 const L = el('div', 'layer'); stage.appendChild(L);
-const VERSION = 'v1.1.2';
+const VERSION = 'v1.1.3';
 
 function corners(parent) { for (const c of ['tl', 'tr', 'bl', 'br']) parent.appendChild(el('div', 'corner c-' + c)); }
 // onde : barres deterministes, plus hautes au centre, qui s'effacent sur les bords

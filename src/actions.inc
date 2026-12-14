@@ -417,7 +417,7 @@ Ped scanFoe(Npc& n) {
             vh::invoke<bool>(id::IS_PED_HUMAN, aimed) && !companion(aimed) && dist(nc, coords(aimed)) < 70.f)
             return aimed;
     }
-    const float range = n.mode == Mode::Following || n.mode == Mode::Bodyguard ? 32.f : 45.f;
+    const float range = n.mode == Mode::Following || n.mode == Mode::Bodyguard ? 25.f : 30.f;  // plus loin, le combat ne prend pas
     // un flic, un soldat, un vigile... ne se bat pas contre son propre groupe (le jeu le laisse vise dans le vide)
     const uint32_t myGroup = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, n.ped);
     const bool corps = isCop(n.group) || n.group == "ARMY" || n.group == "SECURITY_GUARD" || n.group == "PRIVATE_SECURITY" ||
@@ -482,12 +482,18 @@ bool combatTick(Npc& n, uint64_t t) {
             const int h = hp(n.foe);
             // aux poings, le temps d'arriver au contact : tant qu'il est au corps a corps, il n'est pas bloque
             const bool brawling = n.fists && vh::invoke<bool>(id::IS_PED_IN_MELEE_COMBAT, n.ped) && t - n.foeAt < 40000;
-            if ((h >= n.foeHp && !brawling) || n.idleFight >= 3) {
+            if (h >= n.foeHp && !brawling) {
                 stuck = true;
                 if (n.skip.size() > 30) n.skip.erase(n.skip.begin());
                 n.skip.push_back(n.foe);
             }
             n.foeHp = h, n.foeCheck = t + 12000;
+        }
+        // ordre relance sans qu'il se batte : 3 fois (12 s), ou 2 fois si la cible est loin -> cible suivante
+        if (!down && !atPlayer && !stuck && (n.idleFight >= 3 || (n.idleFight >= 2 && dist(coords(n.ped), coords(n.foe)) > 25.f))) {
+            stuck = true;
+            if (n.skip.size() > 30) n.skip.erase(n.skip.begin());
+            n.skip.push_back(n.foe);
         }
         // bagarre a mains nues : finie quand l'un des deux est a la moitie de sa vie (idee de ViceNET ; les PNJ meurent a
         // 100 sur 200 : ce plancher n'est pas compte)
@@ -539,7 +545,7 @@ bool combatTick(Npc& n, uint64_t t) {
                 engage(n, next);
                 return true;
             }
-            if (n.aggro) logf("combat %s : plus personne a moins de 45 m, il cherche", n.name.c_str());
+            if (n.aggro) logf("combat %s : plus personne a moins de 30 m, il cherche", n.name.c_str());
             resume(n);
             hunt(n);
             return false;
