@@ -32,6 +32,8 @@ cp('third_party/vicehook/LICENSE', os.path.join(stage, 'licenses', 'ViceHook-LIC
 cp('third_party/vicehook/NOTICE.md', os.path.join(stage, 'licenses', 'ViceHook-NOTICE.md'))
 cp('third_party/LICENSE-Kerosene', os.path.join(stage, 'licenses', 'Kerosene-LICENSE.txt'))
 cp('third_party/LICENSE-GPL-3.0.txt', os.path.join(stage, 'licenses', 'GPL-3.0.txt'))
+cp('third_party/LICENSE-ViceNET', os.path.join(stage, 'licenses', 'ViceNET-LICENSE.txt'))
+cp('CHANGELOG.md', stage)
 with open(os.path.join(stage, 'README.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
     f.write(f'''Leonida Voices v{ver} - talk to any NPC in GTA VI with your voice. By syst3m.
 Full guide / Guide complet: https://github.com/ssyst3mfr/leonida-voices
@@ -44,14 +46,14 @@ INSTALL
 3. Recommended: run mods\\LeonidaVoices\\service\\install.bat once (local voices, NVIDIA card, ~10 GB).
 4. In game: F3 -> paste your Gemini and/or Groq key (copy it, then Enter on the key line).
    Gemini: https://aistudio.google.com/apikey    Groq: https://console.groq.com/keys
-5. Hold B near an NPC and talk.
+5. Hold B near an NPC and talk, or press T to type.
 
 INSTALLATION
 1. Ferme le jeu.
 2. Copie le CONTENU du dossier "mods" dans le dossier "mods" a cote de vodka.exe.
 3. Conseille : lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales, carte NVIDIA, ~10 Go).
 4. En jeu : F3 -> colle ta cle Gemini et/ou Groq (copie-la, puis Entree sur la ligne de la cle).
-5. Maintiens B pres d'un PNJ et parle.
+5. Maintiens B pres d'un PNJ et parle, ou appuie sur T pour ecrire.
 ''')
 for dp, _, files in os.walk(stage):  # garde-fou : jamais de reglages, de journaux ni de cles
     for fn in files:

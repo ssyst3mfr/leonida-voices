@@ -108,6 +108,28 @@ inline const char* const kActs[][2] = {
     {"report", "tgt"},
     // argent
     {"give_money", "n"}, {"take_money", "n"},
+    // a deux, face a face (tgt = quelqu'un de NEAR ; sans tgt : avec le joueur) et gestes
+    {"hug", "tgt"}, {"side_hug", "tgt"}, {"kiss", "tgt"}, {"handshake", "tgt"}, {"slap", "tgt"}, {"headbutt", "tgt"},
+    {"chest_bump", "tgt"}, {"staredown", "tgt"}, {"flip_off", "tgt"}, {"thumbs_up", ""}, {"peace_sign", ""}, {"heart_hands", ""},
+    {"call_me", ""}, {"wave", ""}, {"laugh", ""}, {"shrug", ""}, {"nod", ""}, {"shake_head", ""}, {"dismiss", ""},
+    {"calm_gesture", ""}, {"sit_seat", ""}, {"warning_shots", ""}, {"show_weapon", ""},
+    // relation avec le joueur
+    {"give_number", ""}, {"start_dating", ""}, {"marry", ""}, {"break_up", ""}, {"hook_up", ""}, {"ask_out", ""}, {"propose", ""},
+    {"accept_proposal", ""}, {"call_off_engagement", ""}, {"divorce", ""}, {"open_relationship", ""}, {"close_relationship", ""},
+    {"confess_affair", ""}, {"expose_affair", "text"}, {"forgive_affair", ""},
+    // dettes
+    {"lend_money", "n"}, {"borrow_money", "n"}, {"repay_player", "n"}, {"put_on_tab", "n"}, {"demand_payment", "n"},
+    {"forgive_debt", "n"}, {"extort", "n"},
+    // tenue et objets
+    {"change_outfit", ""}, {"take_off", "text"}, {"put_on", "text"}, {"give_item_to", "tgt"}, {"accept_item", "text"},
+    // sa voiture, les trajets
+    {"use_own_car", ""}, {"follow_in_car", ""}, {"switch_seat", "n"}, {"step_out", "n"}, {"change_destination", "place"},
+    {"give_ride_to", "tgt"}, {"leave_in_own_car", "place"},
+    // social
+    {"give_nickname", "text"}, {"share_number", "tgt"}, {"deliver_message", "tgt"}, {"cancel_errand", ""}, {"use_nearby", "text"},
+    // groupe, ivresse, bande
+    {"set_formation", "text"}, {"set_pace", "text"}, {"set_combat_style", "text"}, {"drunk_more", "n"}, {"drunk_less", "n"},
+    {"sober_up", ""}, {"set_drunk", "n"}, {"send_backup_home", ""}, {"join_gang", ""},
 };
 
 // Noms que l'IA invente parfois -> l'action voulue.
@@ -127,6 +149,28 @@ inline std::string actAlias(const std::string& a) {
         {"speed_up", "hurry"}, {"faster", "hurry"}, {"slower", "slow_down"}, {"pick_up", "pick_me_up"}, {"wait_here", "stay"},
         {"threaten", "intimidate"}, {"scare", "intimidate"}, {"shoo", "chase_off"}, {"run_away", "flee"}, {"give_cash", "give_money"},
         {"pay", "give_money"}, {"steal_vehicle", "steal_car"}, {"follow_target", "tail"}, {"spy_on", "tail"}, {"drive_me", "chauffeur"},
+        {"embrace", "hug"}, {"cuddle", "hug"}, {"shake_hands", "handshake"}, {"smack", "slap"}, {"high_five", "handshake"},
+        {"fist_bump", "handshake"}, {"agree", "nod"}, {"disagree", "shake_head"}, {"sit_down", "sit_seat"}, {"sit_bench", "sit_seat"},
+        {"warning_shot", "warning_shots"}, {"shoot_in_air", "warning_shots"}, {"show_gun", "show_weapon"}, {"flash_gun", "show_weapon"},
+        {"give_phone_number", "give_number"}, {"exchange_numbers", "give_number"}, {"date", "start_dating"}, {"go_out", "start_dating"},
+        {"get_married", "marry"}, {"dump", "break_up"}, {"breakup", "break_up"}, {"middle_finger", "flip_off"},
+        {"lend", "lend_money"}, {"loan", "lend_money"}, {"borrow", "borrow_money"}, {"repay", "repay_player"},
+        {"pay_back", "repay_player"}, {"tab", "put_on_tab"}, {"collect_debt", "demand_payment"}, {"demand_money", "demand_payment"},
+        {"cancel_debt", "forgive_debt"}, {"shake_down", "extort"}, {"racket", "extort"}, {"hookup", "hook_up"},
+        {"ask_player_out", "ask_out"}, {"propose_to_player", "propose"}, {"get_engaged", "accept_proposal"},
+        {"call_off", "call_off_engagement"}, {"change_clothes", "change_outfit"}, {"take_off_accessory", "take_off"},
+        {"take_off_glasses", "take_off"}, {"put_on_item", "put_on"}, {"give_item", "give_item_to"},
+        {"give_item_to_person", "give_item_to"}, {"accept_item_from_player", "accept_item"}, {"take_item", "accept_item"},
+        {"buck_player", "give_money"}, {"accept_buck", "take_money"}, {"get_my_car", "use_own_car"}, {"own_car", "use_own_car"},
+        {"follow_player_in_car", "follow_in_car"}, {"follow_by_car", "follow_in_car"}, {"change_seat", "switch_seat"},
+        {"step_out_of_car", "step_out"}, {"new_destination", "change_destination"}, {"give_ride_to_person", "give_ride_to"},
+        {"give_ride", "chauffeur"}, {"nickname", "give_nickname"}, {"share_contact", "share_number"}, {"fetch_person", "introduce"},
+        {"fetch", "introduce"}, {"bring", "introduce"}, {"deliver", "deliver_message"}, {"pass_message", "deliver_message"},
+        {"cancel", "cancel_errand"}, {"local_interaction", "use_nearby"}, {"buy", "use_nearby"}, {"formation", "set_formation"},
+        {"pace", "set_pace"}, {"combat_style", "set_combat_style"}, {"get_drunk", "drunk_more"},
+        {"sober", "drunk_less"}, {"clear_drunkness", "sober_up"}, {"rest", "sit_seat"}, {"take_a_break", "sit_seat"},
+        {"call_backup", "call_friends"}, {"backup", "call_friends"}, {"send_home", "send_backup_home"},
+        {"dismiss_backup", "send_backup_home"}, {"join_crew", "join_gang"},
     };
     for (const auto& x : al)
         if (a == x[0]) return x[1];
@@ -169,13 +213,28 @@ inline std::string systemPrompt(bool french, int docility = 0) {  // 0 facile, 1
                                  : "You are very hard to convince: refuse most requests unless given strong money, a real threat or a "
                                    "very good reason; bargain hard. ") +
            "Use only facts in CTX, dodge unknowns, keep your invented job and story consistent.\n"
+           "Never repeat a line you already said: say something new each time; slang fillers at most once per reply. "
+           "If CTX says FIGHTING, shout at most 6 words. React to RECENT events when they matter to you.\n"
            "Money, weapons, cars change hands only through acts: player pays you=take_money(n); you pay=give_money(n); "
            "give_weapon/take_weapon likewise. When you accept money for a job, take it AND do the job in the same reply "
            "(take_money(50)+fistfight(1)). If CTX says PAID, you WERE paid: never deny it, do that job now with its act.\n"
            "JSON: heard=player's words, max 10 words; say; act=name from the lists. When the player asks for several things, do ALL of "
            "them: join up to 3 acts with + in order, e.g. follow+fight_all, steal_car(2)+chauffeur(waypoint), attack(1)+follow; "
            "put a param in brackets when acts need different ones. tgt=NEAR index; car=CARS index; place=district name or "
-           "\"waypoint\"; n=dollars; mood; trust,fear=change -2..2.\n"
+           "\"waypoint\"; n=dollars; mood; trust,fear=change -2..2; bio=only when CTX says NEW: who you are (age, job, one-line story), "
+           "max 20 words, else empty; note=one thing worth remembering from this exchange (player's name, a promise, a deal, a favour, "
+           "an insult), max 12 words, else empty. MEMORY in CTX is what you remember.\n"
+           "With the player: give_number only to someone you like or plan to meet again; start_dating, marry and break_up only when "
+           "you both mean it (REL tells where you stand). hug kiss handshake slap headbutt...: without tgt, with the player.\n"
+           "Debts (DEBT in CTX): lend_money(n)=you give, they owe you; borrow_money(n)=they give, you owe; repay_player(n); "
+           "put_on_tab(n); demand_payment(minutes); forgive_debt(n); extort(n)=pay or else. Romance: hook_up=casual, start_dating, "
+           "accept_proposal=engaged, marry, call_off_engagement, divorce, break_up, open/close_relationship; ask_out and propose only ask. "
+           "drunk_more(n) when you drink alcohol, drunk_less(n) water/food/coffee; if CTX says DRUNK, slur some words, the drunker the "
+           "sloppier. text params go in brackets: give_nickname(Slim), set_formation(loose|line|column|wedge|circle), "
+           "set_pace(walk|run|sprint|auto), set_combat_style(aggressive|cautious|normal), take_off(sunglasses); "
+           "When the player asks you to tell someone something, use deliver_message(what to say), not talk_to. deliver_message and give_item_to(gun or $n) with the tgt field set to the NEAR index; give_ride_to with tgt "
+           "and place; use_own_car before driving your own car, leave_in_own_car(place) to drive off in it. give_money/give_weapon "
+           "go to the player only.\n"
            "Lasting until stop_fighting or stop, combined with any other act: fight_all (shoot everyone around), defend_me, attack_cops, "
            "hurry, slow_down.\n"
            "Acts: " + acts + "\nEmotes: " + emo;

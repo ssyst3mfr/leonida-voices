@@ -22,7 +22,10 @@
 #include <random>
 #include <string>
 #include <thread>
+#include <type_traits>
+#include <unordered_map>
 #include <vector>
+#include <cctype>
 
 #include "main.h"
 #include "nativecaller.h"
@@ -77,6 +80,9 @@ struct Config {
     bool enabled = true;
     int menuKey = VK_F3;
     int talkKey = 'B';
+    int typeKey = 'T';         // ecrire au PNJ au lieu de parler
+    bool muteAmbient = true;   // couper les repliques du jeu des gens autour pendant une discussion
+    bool remarks = true;       // reactions spontanees (ce qu'ils voient, les compagnons qui lancent un sujet)
     bool french = true;       // langue des PNJ
     bool subtitles = true;
     bool spatial = true;      // voix placees dans l'espace (distance, gauche / droite)
@@ -124,6 +130,9 @@ void loadConfig() {
     C.enabled = iniInt(L"general", L"enabled", 1) != 0;
     C.menuKey = iniInt(L"general", L"menu_key", VK_F3);
     C.talkKey = iniInt(L"general", L"talk_key", 'B');
+    C.typeKey = iniInt(L"general", L"type_key", 'T');
+    C.muteAmbient = iniInt(L"general", L"mute_ambient", 1) != 0;
+    C.remarks = iniInt(L"general", L"remarks", 1) != 0;
     C.french = iniStr(L"general", L"language", L"en") == L"fr";  // anglais par defaut
     C.subtitles = iniInt(L"general", L"subtitles", 1) != 0;
     C.spatial = iniInt(L"general", L"spatial", 1) != 0;
@@ -148,6 +157,9 @@ void saveConfig() {
     iniSet(L"general", L"enabled", C.enabled ? L"1" : L"0");
     iniSet(L"general", L"menu_key", std::to_wstring(C.menuKey));
     iniSet(L"general", L"talk_key", std::to_wstring(C.talkKey));
+    iniSet(L"general", L"type_key", std::to_wstring(C.typeKey));
+    iniSet(L"general", L"mute_ambient", C.muteAmbient ? L"1" : L"0");
+    iniSet(L"general", L"remarks", C.remarks ? L"1" : L"0");
     iniSet(L"general", L"language", C.french ? L"fr" : L"en");
     iniSet(L"general", L"subtitles", C.subtitles ? L"1" : L"0");
     iniSet(L"general", L"spatial", C.spatial ? L"1" : L"0");
@@ -377,7 +389,7 @@ struct Npc {
     bool mission = false;
     // enchainements (voler une voiture, chauffeur, racket...) : etape, cible, vehicule, destination
     enum class Chain { None, StealCar, Carjack, Chauffeur, Drive, Rob, Pickpocket, Introduce, Lookout, Goto, Heal, CarWork, Scare, Hide,
-                       RobPlayer, Tail, PickUp } chain = Chain::None;
+                       RobPlayer, Tail, PickUp, Wait } chain = Chain::None;
     int step = 0, loot = 0;
     bool fast = false, nemesis = false, hasDest = false, followDest = false;
     Entity veh, target;
@@ -408,6 +420,31 @@ struct Npc {
     std::vector<Entity> skip;
     std::vector<Act> queue;      // actions demandees pour apres l'enchainement en cours
     std::string postAct;         // poste tenu (stay, guard_area, patrol, defend_me) : repris apres un combat
+    // memoire (idee de ViceNET) : qui il est, ce qu'il retient, sa relation avec le joueur ; numero de contact
+    std::string bio, rel;            // rel : "", contact, dating, married, ex
+    std::vector<std::string> notes;  // souvenirs, les plus recents a la fin (12 au plus)
+    int pid = 0;                     // fiche dans le repertoire (0 : aucune)
+    std::string fightNote;           // comment s'est fini son dernier combat
+    uint64_t fightAt = 0;
+    int hpMe0 = 0, hpFoe0 = 0;       // vie au debut d'une bagarre a mains nues (elle s'arrete a la moitie)
+    bool greetOnArrive = false;      // appele depuis le repertoire : il te salue en arrivant
+    // levres : repliques muettes du jeu (sinon animation de visage)
+    bool lipGame = true, lipWas = false;
+    int lipFails = 0;
+    uint64_t nextRemark = 0;
+    // reprises de ViceNET (more.inc) : dette, surnoms, couple libre, ivresse, voiture a soi, trajets, commissions
+    int owed = 0;                    // > 0 : le joueur lui doit ; < 0 : il doit au joueur
+    uint64_t dueAt = 0;              // echeance de la dette (0 : aucune)
+    std::string nick, aka;           // comment il appelle le joueur ; comment les autres l'appellent
+    bool openRel = false, carFollow = false, leaving = false, errandStop = false;
+    float drunk = 0.f;               // 0 sobre ... 100 ivre mort
+    uint64_t drunkAt = 0, outfitAt = 0, stepOutUntil = 0, nextCarFollow = 0, carFollowAt = 0, waitUntil = 0;
+    uint64_t carModel = 0;           // le modele de sa voiture
+    Vehicle ownCar, rideVeh;
+    Entity carTarget, lead;          // lead : celui qui l'a appele en renfort
+    Ped ridePax;
+    std::string ridePlace;
+    int rideStage = 0, cstyle = 0;
 };
 std::vector<Npc> g_npcs;
 
@@ -421,45 +458,169 @@ const char* kTraits[] = {"naive", "suspicious", "brave", "cowardly", "aggressive
 
 void requestVoice(const std::string& bucket, bool urgent);  // voix Gemini de cet accent et de ce sexe (creee au besoin)
 
-// Memoire des personnages nommes (LeonidaVoices-memoire.ini) : prenom, caractere, accent, 4 derniers echanges.
+#include "world.inc"
+
+// Memoire (LeonidaVoices-memoire.ini) : les personnages du scenario (une section par modele : ils sont uniques) et le
+// repertoire de contacts (une section par fiche, idee de ViceNET) : prenom, caractere, accent, qui il est, ses souvenirs,
+// sa relation avec le joueur et les 4 derniers echanges.
 std::wstring memoryPath() { return g_dir + L"\\LeonidaVoices-memoire.ini"; }
-void loadMemory(Npc& n) {
-    const std::wstring sec = widen(fmt("m%016llX", (unsigned long long)n.model)), file = memoryPath();
-    wchar_t b[8192];
-    auto get = [&](const wchar_t* k) {
-        GetPrivateProfileStringW(sec.c_str(), k, L"", b, 8192, file.c_str());
-        return narrow(b);
-    };
-    const std::string name = get(L"name");
-    if (name.empty()) return;
-    n.name = name;
-    n.traits = get(L"traits");
-    n.accent = get(L"accent");
-    n.bucket = n.accent + "_" + (n.male ? "m" : "f");
-    n.trust = atoi(get(L"trust").c_str());
+std::string memGet(const std::wstring& sec, const wchar_t* k) {
+    static wchar_t b[16384];
+    GetPrivateProfileStringW(sec.c_str(), k, L"", b, 16384, memoryPath().c_str());
+    return narrow(b);
+}
+void memSet(const std::wstring& sec, const wchar_t* k, const std::string& v) {
+    WritePrivateProfileStringW(sec.c_str(), k, widen(v).c_str(), memoryPath().c_str());
+}
+std::string packList(const std::vector<std::string>& v) {
+    std::string j;
+    for (const std::string& x : v) j += (j.empty() ? "" : "\x1e") + x;
+    return base64(reinterpret_cast<const uint8_t*>(j.data()), j.size());
+}
+std::vector<std::string> unpackList(const std::string& b64) {
+    const std::vector<uint8_t> raw = unbase64(b64);
+    const std::string t(raw.begin(), raw.end());
+    std::vector<std::string> out;
+    size_t at = 0;
+    while (at <= t.size() && !t.empty()) {
+        const size_t e = t.find('\x1e', at);
+        out.push_back(t.substr(at, e == std::string::npos ? std::string::npos : e - at));
+        if (e == std::string::npos) break;
+        at = e + 1;
+    }
+    return out;
+}
+void readMind(Npc& n, const std::wstring& sec) {
+    if (const std::string t = memGet(sec, L"traits"); !t.empty()) n.traits = t;
+    if (const std::string a = memGet(sec, L"accent"); !a.empty()) n.accent = a, n.bucket = n.accent + "_" + (n.male ? "m" : "f");
+    n.trust = atoi(memGet(sec, L"trust").c_str());
+    n.bio = memGet(sec, L"bio");
+    n.rel = memGet(sec, L"rel");
+    n.notes = unpackList(memGet(sec, L"notes"));
+    n.owed = atoi(memGet(sec, L"owed").c_str());
+    n.nick = memGet(sec, L"nick");
+    n.aka = memGet(sec, L"aka");
+    n.openRel = memGet(sec, L"open") == "1";
+    n.carModel = strtoull(memGet(sec, L"car").c_str(), nullptr, 16);
+    n.hist.clear();
     for (int i = 0; i < 4; ++i) {
-        const std::vector<uint8_t> raw = unbase64(get(widen(fmt("t%d", i)).c_str()));
+        const std::vector<uint8_t> raw = unbase64(memGet(sec, widen(fmt("t%d", i)).c_str()));
         const std::string t(raw.begin(), raw.end());
         const size_t sep = t.find('\x1f');
         if (sep != std::string::npos) n.hist.push_back({t.substr(0, sep), t.substr(sep + 1)});
     }
-    logf("memoire : %s se souvient de %zu echange(s)", n.name.c_str(), n.hist.size());
 }
-void saveMemory(const Npc& n) {
-    if (!n.named) return;
-    const std::wstring sec = widen(fmt("m%016llX", (unsigned long long)n.model)), file = memoryPath();
-    WritePrivateProfileStringW(sec.c_str(), L"name", widen(n.name).c_str(), file.c_str());
-    WritePrivateProfileStringW(sec.c_str(), L"traits", widen(n.traits).c_str(), file.c_str());
-    WritePrivateProfileStringW(sec.c_str(), L"accent", widen(n.accent).c_str(), file.c_str());
-    WritePrivateProfileStringW(sec.c_str(), L"trust", std::to_wstring(n.trust).c_str(), file.c_str());
+void writeMind(const Npc& n, const std::wstring& sec) {
+    memSet(sec, L"name", n.name);
+    memSet(sec, L"traits", n.traits);
+    memSet(sec, L"accent", n.accent);
+    memSet(sec, L"trust", std::to_string(n.trust));
+    memSet(sec, L"bio", n.bio);
+    memSet(sec, L"rel", n.rel);
+    memSet(sec, L"notes", packList(n.notes));
+    memSet(sec, L"owed", n.owed ? std::to_string(n.owed) : std::string());
+    memSet(sec, L"nick", n.nick);
+    memSet(sec, L"aka", n.aka);
+    memSet(sec, L"open", n.openRel ? "1" : "");
+    memSet(sec, L"car", n.carModel ? fmt("%016llX", (unsigned long long)n.carModel) : std::string());
     for (int i = 0; i < 4; ++i) {
         std::string v;
         if (i < int(n.hist.size())) {
             const std::string t = n.hist[size_t(i)].heard + "\x1f" + n.hist[size_t(i)].reply;
             v = base64(reinterpret_cast<const uint8_t*>(t.data()), t.size());
         }
-        WritePrivateProfileStringW(sec.c_str(), widen(fmt("t%d", i)).c_str(), widen(v).c_str(), file.c_str());
+        memSet(sec, widen(fmt("t%d", i)).c_str(), v);
     }
+}
+std::wstring modelSec(const Npc& n) { return widen(fmt("m%016llX", (unsigned long long)n.model)); }
+std::wstring contactSec(int id) { return widen(fmt("c%d", id)); }
+
+void loadMemory(Npc& n) {
+    const std::wstring sec = modelSec(n);
+    const std::string name = memGet(sec, L"name");
+    if (name.empty()) return;
+    n.name = name;
+    readMind(n, sec);
+    logf("memoire : %s se souvient de %zu echange(s), %zu souvenir(s)", n.name.c_str(), n.hist.size(), n.notes.size());
+}
+
+// Repertoire : les gens qui t'ont donne leur numero. On peut les faire venir depuis le menu (F3).
+struct Contact {
+    int id = 0;
+    std::string name, rel;
+    uint64_t model = 0;
+    bool male = true;
+    char age = 'm';
+};
+std::vector<Contact> g_contacts;
+void writeContactList() {
+    std::string l;
+    for (const Contact& c : g_contacts) l += (l.empty() ? "" : ",") + std::to_string(c.id);
+    memSet(L"contacts", L"list", l);
+}
+void loadContacts() {
+    g_contacts.clear();
+    const std::string l = memGet(L"contacts", L"list");
+    for (size_t at = 0; at < l.size();) {
+        const size_t e = l.find(',', at);
+        const int id = atoi(l.substr(at, e == std::string::npos ? std::string::npos : e - at).c_str());
+        if (id > 0) {
+            const std::wstring sec = contactSec(id);
+            Contact c;
+            c.id = id, c.name = memGet(sec, L"name"), c.rel = memGet(sec, L"rel");
+            c.model = std::strtoull(memGet(sec, L"model").c_str(), nullptr, 16);
+            c.male = memGet(sec, L"male") != "0";
+            const std::string ag = memGet(sec, L"age");
+            c.age = ag.empty() ? 'm' : ag[0];
+            if (c.model && !c.name.empty()) g_contacts.push_back(c);
+        }
+        if (e == std::string::npos) break;
+        at = e + 1;
+    }
+    logf("repertoire : %zu contact(s)", g_contacts.size());
+}
+void saveContact(const Npc& n) {
+    if (!n.pid) return;
+    const std::wstring sec = contactSec(n.pid);
+    memSet(sec, L"model", fmt("%016llX", (unsigned long long)n.model));
+    memSet(sec, L"male", n.male ? "1" : "0");
+    memSet(sec, L"age", std::string(1, n.age));
+    writeMind(n, sec);
+    for (Contact& c : g_contacts)
+        if (c.id == n.pid) c.name = n.name, c.rel = n.rel;
+}
+void addContact(Npc& n) {
+    if (n.pid || !n.model || n.named) return;  // personnage du scenario : sa memoire est deja gardee (et on ne le duplique pas)
+    int next = std::max(1, atoi(memGet(L"contacts", L"next").c_str()));
+    for (const Contact& c : g_contacts) next = std::max(next, c.id + 1);
+    memSet(L"contacts", L"next", std::to_string(next + 1));
+    n.pid = next;
+    if (n.rel.empty()) n.rel = "contact";
+    g_contacts.push_back({n.pid, n.name, n.rel, n.model, n.male, n.age});
+    writeContactList();
+    saveContact(n);
+    logf("repertoire : %s ajoute (fiche %d)", n.name.c_str(), n.pid);
+}
+void forgetContact(int id) {
+    g_contacts.erase(std::remove_if(g_contacts.begin(), g_contacts.end(), [id](const Contact& c) { return c.id == id; }), g_contacts.end());
+    writeContactList();
+    WritePrivateProfileStringW(contactSec(id).c_str(), nullptr, nullptr, memoryPath().c_str());  // efface la section
+}
+void applyContact(Npc& n, int id) {
+    const std::wstring sec = contactSec(id);
+    n.pid = id;
+    n.name = memGet(sec, L"name");
+    const std::string ag = memGet(sec, L"age");
+    if (!ag.empty()) n.age = ag[0];
+    readMind(n, sec);
+}
+
+void saveMemory(const Npc& n) {
+    if (n.named) {
+        const std::wstring sec = modelSec(n);
+        writeMind(n, sec);
+    }
+    saveContact(n);
 }
 
 Npc* findNpc(const Ped& p) {
@@ -571,7 +732,9 @@ void hold(Npc& n) {
         n.mission = true;
     }
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, n.ped, TRUE);
-    vh::invoke<void>(id::STOP_PED_SPEAKING, n.ped, TRUE);
+    // ses repliques du jeu : muettes (volume 0) plutot que bloquees, pour que la bouche puisse les jouer sous la voix IA
+    if (nativeOk(id::SET_PED_VOICE_VOLUME)) safe<void>(id::SET_PED_VOICE_VOLUME, n.ped, 0.f);
+    if (!nativeOk(id::SET_PED_VOICE_VOLUME)) vh::invoke<void>(id::STOP_PED_SPEAKING, n.ped, TRUE);
 }
 
 void letGo(Npc& n, bool wander) {
@@ -582,6 +745,7 @@ void letGo(Npc& n, bool wander) {
     if (!exists(n.ped)) return;
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, n.ped, FALSE);
     vh::invoke<void>(id::STOP_PED_SPEAKING, n.ped, FALSE);
+    safe<void>(id::SET_PED_VOICE_VOLUME, n.ped, 1.f);
     if (wander) {
         vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
         vh::invoke<void>(id::TASK_WANDER_STANDARD, n.ped, 10.f, 10);
@@ -609,6 +773,7 @@ std::string direction(const Ped& from, Vector3 to) {
     return ang > 0 ? "left" : "right";
 }
 
+const char* drunkWord(float v);  // more.inc
 std::string context(Npc& n) {
     const Ped p = me();
     const Vector3 pc = coords(p), nc = coords(n.ped);
@@ -616,11 +781,25 @@ std::string context(Npc& n) {
     const int h = vh::invoke<int>(id::GET_CLOCK_HOURS), m = vh::invoke<int>(id::GET_CLOCK_MINUTES);
     const int d = vh::invoke<int>(id::GET_CLOCK_DAY_OF_WEEK);
     std::string s = fmt("CTX %02d:%02d %s", h, m, d >= 0 && d < 7 ? days[d] : "");
-    if (vh::invoke<float>(id::GET_RAIN_LEVEL) > 0.05f) s += ", raining";
+    if (const std::string w = weatherNow(); !w.empty()) s += ", " + w;
     const std::string where = districtAt(nc.x, nc.y);
     if (!where.empty()) s += ". Place " + where;
+    if (safe<int>(id::GET_INTERIOR_FROM_ENTITY, n.ped) != 0) s += ", indoors";
     s += fmt(". YOU %s, %s, %s%s, %s, $%d, mood %s, trust %d, fear %d, was %s", n.name.c_str(), n.male ? "man" : "woman", n.role.c_str(),
              isCop(n.group) ? " on duty" : "", n.traits.c_str(), n.wallet, n.mood.c_str(), n.trust, n.fear, n.was.c_str());
+    if (n.bio.empty()) s += ". NEW: fill bio";
+    else s += ". BIO " + n.bio;
+    if (!n.rel.empty()) s += ". REL " + n.rel + (n.rel == "contact" ? " (you gave the player your number)" : "") + (n.openRel ? " (open)" : "");
+    if (!n.nick.empty()) s += ". YOU CALL THE PLAYER \"" + n.nick + "\"";
+    if (n.owed > 0) s += fmt(". DEBT the player owes you $%d%s", n.owed, n.dueAt ? fmt(", due in %d min", int((n.dueAt > now() ? n.dueAt - now() : 0) / 60000) + 1).c_str() : "");
+    if (n.owed < 0) s += fmt(". DEBT you owe the player $%d", -n.owed);
+    if (n.drunk >= 1.f) s += fmt(". DRUNK %s (%.0f/100)", drunkWord(n.drunk), n.drunk);
+    if (!n.notes.empty()) {
+        std::string mem;
+        for (size_t i = n.notes.size() > 6 ? n.notes.size() - 6 : 0; i < n.notes.size(); ++i) mem += (mem.empty() ? "" : " | ") + n.notes[i];
+        s += ". MEMORY " + mem;
+    }
+    if (!n.fightNote.empty() && now() - n.fightAt < 300000) s += ". LAST FIGHT " + n.fightNote;
     if (n.paid > 0 && now() - n.paidAt < 600000)
         s += fmt(". PAID: the player already gave you $%d for \"%s\": do it now when asked", n.paid, n.paidFor.c_str());
     if (n.mode == Mode::Following) s += ", now following the player";
@@ -628,7 +807,7 @@ std::string context(Npc& n) {
     if (n.aggro) s += ", shooting everyone around";
     if (n.copHunter) s += ", attacking cops";
     if (n.defend && n.mode != Mode::Bodyguard) s += ", protecting the player";
-    if (n.foe.valid() && alive(n.foe)) s += n.foe == p ? ", fighting the player" : ", in a fight";
+    if (n.foe.valid() && alive(n.foe)) s += n.foe == p ? ", FIGHTING the player" : ", FIGHTING someone";
     if (n.hurry) s += ", hurrying";
     if (n.chain != Npc::Chain::None && !n.chainAct.empty()) s += ", busy: " + n.chainAct;
     if (inVehicle(n.ped)) s += ", in a vehicle";
@@ -642,6 +821,10 @@ std::string context(Npc& n) {
         s += ", holding " + w;
         if (vh::invoke<bool>(id::IS_PLAYER_FREE_AIMING_AT_ENTITY, vh::invoke<int>(id::GET_PLAYER_INDEX), n.ped)) s += " AIMED AT YOU";
     }
+    {
+        const int hpP = vh::invoke<int>(id::GET_ENTITY_HEALTH, p), maxP = vh::invoke<int>(id::GET_ENTITY_MAX_HEALTH, p, FALSE);
+        if (maxP > 0 && hpP * 100 < maxP * 40) s += ", badly hurt";
+    }
     const int wanted = vh::invoke<int>(id::GET_PLAYER_WANTED_LEVEL, p);
     if (wanted > 0) s += fmt(", wanted %d", wanted);
     int64_t cash = 0;
@@ -649,19 +832,33 @@ std::string context(Npc& n) {
     if (vh::invoke<bool>(id::IS_WAYPOINT_ACTIVE)) s += ", has a map waypoint";
     // les autres autour (8 au plus, du plus proche au plus loin)
     std::vector<std::pair<float, Ped>> others;
-    for (const Ped& o : nearbyPeds(p))
-        if (o != n.ped && alive(o) && vh::invoke<bool>(id::IS_PED_HUMAN, o)) others.push_back({dist(nc, coords(o)), o});
+    int bodies = 0;
+    float bodyAt = 1e9f;
+    for (const Ped& o : nearbyPeds(p)) {
+        if (o == n.ped || !vh::invoke<bool>(id::IS_PED_HUMAN, o)) continue;
+        const float dd = dist(nc, coords(o));
+        if (!alive(o)) {
+            if (dd < 30.f) ++bodies, bodyAt = std::min(bodyAt, dd);
+            continue;
+        }
+        others.push_back({dd, o});
+    }
     std::sort(others.begin(), others.end(), [](auto& a, auto& b) { return a.first < b.first; });
     g_near.clear();
     std::string nearTxt;
     for (const auto& [dd, o] : others) {
         if (g_near.size() >= 8 || dd > 40.f) break;
         g_near.push_back(o);
-        nearTxt += fmt("%s%zu %s%s %.0fm %s%s", nearTxt.empty() ? "" : "; ", g_near.size(), isCop(groupOf(o)) ? "cop " : "",
-                       vh::invoke<bool>(id::IS_PED_MALE, o) ? "man" : "woman", dd, direction(n.ped, coords(o)).c_str(),
-                       inVehicle(o) ? " in car" : "");
+        const Npc* k = findNpc(o);  // quelqu'un qu'on connait : son prenom
+        const std::string doing = g_near.size() <= 5 ? pedDoing(o) : std::string();
+        nearTxt += fmt("%s%zu %s%s%s %.0fm %s%s%s%s", nearTxt.empty() ? "" : "; ", g_near.size(), isCop(groupOf(o)) ? "cop " : "",
+                       vh::invoke<bool>(id::IS_PED_MALE, o) ? "man" : "woman", k ? (" " + k->name + (k->aka.empty() ? "" : " aka " + k->aka)).c_str() : "", dd,
+                       direction(n.ped, coords(o)).c_str(), inVehicle(o) ? " in car" : "",
+                       vh::invoke<bool>(id::IS_PED_ARMED, o, 6) ? " armed" : "", doing.empty() ? "" : (" " + doing).c_str());
     }
     if (!nearTxt.empty()) s += ". NEAR " + nearTxt;
+    if (bodies) s += fmt(". %d dead bod%s nearby (%.0fm)", bodies, bodies > 1 ? "ies" : "y", bodyAt);
+    if (const std::string ev = recentEvents(nc); !ev.empty()) s += ". RECENT " + ev;
     // voitures autour (5 au plus) : pour voler, chasser, percuter
     std::vector<std::pair<float, Vehicle>> cars;
     const Vehicle mine = inVehicle(p) ? vehicleOf(p) : Vehicle{};
@@ -1312,12 +1509,41 @@ struct TurnIn {
     bool greet = false, male = true;
     std::vector<uint8_t> wav;
     std::string ctx, sys, key, groqKey, bucket;
+    std::string typed;  // ecrit au clavier, ou reaction spontanee ("[...]") : remplace la voix
+    std::string hint;   // prenoms autour, pour que Whisper les ecrive juste
     std::vector<Turn> hist;
     std::vector<std::string> acts;
     int first = 0;
 };
 
 void onReply(Ped who, const Reply& r, bool greet, int used, uint64_t ms, bool spoken, const std::string& groqModel = {});
+
+// Anti-repetition (idee de ViceNET) : une reponse presque identique a une de ses repliques recentes est redemandee une fois.
+std::vector<std::string> wordsOf(const std::string& t) {
+    std::vector<std::string> w;
+    std::string cur;
+    for (char c : t) {
+        const unsigned char u = uint8_t(c);
+        if (std::isalnum(u) || u >= 0x80 || c == '\'') cur += char(std::tolower(u));
+        else if (!cur.empty()) w.push_back(cur), cur.clear();
+    }
+    if (!cur.empty()) w.push_back(cur);
+    return w;
+}
+float likeness(const std::string& a, const std::string& b) {
+    const std::vector<std::string> x = wordsOf(a), y = wordsOf(b);
+    if (x.size() < 3 || y.size() < 3) return a == b ? 1.f : 0.f;
+    int same = 0;
+    for (const std::string& w : x) same += std::find(y.begin(), y.end(), w) != y.end();
+    return float(same) / float(std::max(x.size(), y.size()));
+}
+bool repeatsItself(const std::string& say, const std::vector<Turn>& hist) {
+    for (const Turn& t : hist) {
+        Json j;
+        if (parseJson(t.reply, j) && likeness(say, j["say"].str()) > 0.7f) return true;
+    }
+    return false;
+}
 
 // Gemini ecoute la voix du joueur et repond ; la voix du PNJ est faite ensuite (Gemini TTS ou Windows).
 void cloudTurn(const TurnIn& in) {
@@ -1330,8 +1556,15 @@ void cloudTurn(const TurnIn& in) {
         const uint64_t t0 = now();
         for (int k = 0; k < count; ++k) {
             used = (in.first + k) % count;
-            r = askGemini(in.key, kGeminiModels[used], in.sys, in.hist, in.ctx, in.greet ? nullptr : &in.wav,
-                          "[walks up and greets you without words]", in.acts);
+            const std::string said = in.greet ? std::string("[walks up and greets you without words]") : in.typed;
+            const std::vector<uint8_t>* voice = in.wav.empty() ? nullptr : &in.wav;
+            r = askGemini(in.key, kGeminiModels[used], in.sys, in.hist, in.ctx, voice, said, in.acts);
+            if (r.ok && repeatsItself(r.say, in.hist)) {
+                logf("IA : \"%s\" repete une replique recente, redemande", r.say.c_str());
+                Reply again = askGemini(in.key, kGeminiModels[used], in.sys, in.hist,
+                                        in.ctx + " NOTE: your last answer repeated what you already said: say something new.", voice, said, in.acts);
+                if (again.ok) again.heard = r.heard, r = again;
+            }
             if (r.ok) break;
             logf("IA %s : %s", kGeminiModels[used].id, r.error.c_str());
             const bool retry = r.error.find("429") != std::string::npos || r.error.find("503") != std::string::npos ||
@@ -1367,6 +1600,12 @@ void onReply(Ped who, const Reply& r, bool greet, int used, uint64_t ms, bool sp
     if (!m || !exists(m->ped)) return;
     m->hist.push_back({greet ? "(greets you without words)" : r.heard, r.raw});
     if (m->hist.size() > 4) m->hist.erase(m->hist.begin());
+    if (m->bio.empty() && !r.bio.empty()) m->bio = r.bio.substr(0, 200), logf("fiche de %s : %s", m->name.c_str(), m->bio.c_str());
+    if (!r.note.empty() && r.note != "none" && r.note != "-") {
+        m->notes.push_back(r.note.substr(0, 120));
+        if (m->notes.size() > 12) m->notes.erase(m->notes.begin());
+        logf("souvenir de %s : %s", m->name.c_str(), r.note.c_str());
+    }
     saveMemory(*m);
     m->trust = std::clamp(m->trust + std::clamp(r.trust, -2, 2), -5, 5);
     m->fear = std::clamp(m->fear + std::clamp(r.fear, -2, 2), -5, 5);
@@ -1385,9 +1624,10 @@ void onReply(Ped who, const Reply& r, bool greet, int used, uint64_t ms, bool sp
             }
         }
         if (!r.say.empty()) {
-            std::string style = moodStyle(r.mood);
+            const std::string mood = m->drunk >= 45.f ? std::string("drunk") : r.mood;  // ivre : sa voix aussi
+            std::string style = moodStyle(mood);
             if (*ageStyle(m->age)) style += std::string(", ") + ageStyle(m->age);
-            speak(m->voice, m->pitch, m->rate, r.say, C.voiceMode == 1 ? m->voiceId : std::string(), style, m->bucket, m->ped, r.mood);
+            speak(m->voice, m->pitch, m->rate, r.say, C.voiceMode == 1 ? m->voiceId : std::string(), style, m->bucket, m->ped, mood);
         }
     }
     // une vraie action (mains en l'air, s'asseoir, suivre...) garde sa propre animation ; parler seulement : attitude
@@ -1400,21 +1640,23 @@ void onReply(Ped who, const Reply& r, bool greet, int used, uint64_t ms, bool sp
 
 #include "local.inc"
 
-void finishTalk() {
-    if (!g_recording) return;
-    g_recording = false;
-    std::vector<int16_t> pcm = g_cap.stop();
-    Npc* np = findNpc(g_talkTo);
-    if (!np || !exists(np->ped)) {
-        status(C.french ? "La personne est partie" : "They are gone");
-        return;
-    }
-    Npc& n = *np;
-    if (!g_cap.error().empty()) status("Micro : " + g_cap.error(), 6000);
+// Prenoms des gens autour (et de la personne a qui on parle) : indice pour Whisper.
+std::string namesHint(const Npc& n) {
+    std::string h = n.name;
+    const Vector3 c = coords(n.ped);
+    for (const Npc& o : g_npcs)
+        if (&o != &n && exists(o.ped) && dist(c, coords(o.ped)) < 25.f && h.find(o.name) == std::string::npos) h += ", " + o.name;
+    return h + ".";
+}
+
+// Un tour de parole : la voix enregistree (pcm), un texte ecrit au clavier, ou une reaction spontanee ("[...]").
+void sendTurn(Npc& n, const std::vector<int16_t>* pcm, const std::string& typed, bool greet) {
     TurnIn in;
     in.who = n.ped;
-    in.greet = now() - g_talkSince < 300 || pcm.size() < 16000 / 4;
-    if (!in.greet) in.wav = wavBytes(pcm, 16000);
+    in.greet = greet;
+    if (pcm && !greet) in.wav = wavBytes(*pcm, 16000);
+    in.typed = typed;
+    in.hint = namesHint(n);
     in.ctx = context(n);
     in.sys = systemPrompt(C.french, C.docility);
     in.hist = n.hist;
@@ -1427,9 +1669,10 @@ void finishTalk() {
     if (n.mode == Mode::Idle || n.mode == Mode::Listening) n.mode = Mode::Thinking;  // garde suivre / garde du corps / action
     n.lastTalk = now();
     const bool local = svcReady();
-    logf("question : %s, %.1f s de voix, contexte %zu car., %s", n.name.c_str(), double(pcm.size()) / 16000.0, in.ctx.size(),
-         local ? "service local" : "Gemini (voix)");
-    if (!local && in.key.empty()) {  // Groq seul : il lui faut Whisper (service local) pour comprendre la voix
+    logf("question : %s, %s, contexte %zu car., %s", n.name.c_str(),
+         !typed.empty() ? ("ecrit \"" + typed + "\"").c_str() : pcm ? fmt("%.1f s de voix", double(pcm->size()) / 16000.0).c_str() : "salut",
+         in.ctx.size(), local ? "service local" : "Gemini (voix)");
+    if (!local && in.key.empty()) {  // Groq seul : il lui faut le service local (Whisper pour la voix, Qwen pour parler)
         status(C.french ? "Le service local n'est pas pr\xC3\xAAt : sans lui, Groq ne peut pas t'entendre" : "The local service isn't ready: Groq can't hear you without it", 6000);
         if (n.mode == Mode::Thinking) n.mode = Mode::Listening;
         return;
@@ -1439,14 +1682,37 @@ void finishTalk() {
     else cloudTurn(in);
 }
 
+void finishTalk() {
+    if (!g_recording) return;
+    g_recording = false;
+    std::vector<int16_t> pcm = g_cap.stop();
+    Npc* np = findNpc(g_talkTo);
+    if (!np || !exists(np->ped)) {
+        status(C.french ? "La personne est partie" : "They are gone");
+        return;
+    }
+    if (!g_cap.error().empty()) status("Micro : " + g_cap.error(), 6000);
+    const bool greet = now() - g_talkSince < 300 || pcm.size() < 16000 / 4;
+    sendTurn(*np, &pcm, "", greet);
+}
+
 #include "actions.inc"
+#include "living.inc"
+#include "more.inc"
 
 // ---------------------------------------------------------------------------------------------------------------
 // Menu
 // ---------------------------------------------------------------------------------------------------------------
 bool g_menuOpen = false, g_waitKey = false;
+int g_waitWhich = 0;  // touche attendue : 0 parler, 1 ecrire
 int g_sel = 0;
-std::deque<std::pair<DWORD, bool>> g_keys;  // touche, appuyee (false = relachee)
+struct KeyEv {
+    DWORD key;
+    bool down;
+    wchar_t ch;  // caractere tape (seulement pendant la saisie au clavier)
+};
+std::deque<KeyEv> g_keys;
+std::atomic<bool> g_typingNow{false};  // copie de g_typing lisible depuis le fil du clavier
 std::mutex g_keysM;
 
 enum class MicTest { Off, Recording, Playing };
@@ -1628,10 +1894,16 @@ std::vector<Row> rows() {
                            id, "annoyed", bucket);
                  }});
     r.push_back(section("PNJ & CONTR\xC3\x94LES", "NPCS & CONTROLS"));
-    r.push_back({fr ? "Touche pour parler (maintenir)" : "Push-to-talk key (hold)", g_waitKey ? (fr ? "appuie..." : "press...") : keyName(C.talkKey),
+    r.push_back({fr ? "Touche pour parler (maintenir)" : "Push-to-talk key (hold)", g_waitKey && g_waitWhich == 0 ? (fr ? "appuie..." : "press...") : keyName(C.talkKey),
                  [](int d) {
-                     if (!d) g_waitKey = true;
+                     if (!d) g_waitKey = true, g_waitWhich = 0;
                  }});
+    r.push_back({fr ? "Touche pour \xC3\xA9" "crire" : "Type-to-talk key", g_waitKey && g_waitWhich == 1 ? (fr ? "appuie..." : "press...") : keyName(C.typeKey),
+                 [](int d) {
+                     if (!d) g_waitKey = true, g_waitWhich = 1;
+                 }});
+    r.back().hint = fr ? "Ouvre une case pour \xC3\xA9" "crire au PNJ : Entr\xC3\xA9" "e envoie, \xE2\x86\x90/\xE2\x86\x92 change de personne"
+                       : "Opens a box to type to the NPC: Enter sends, \xE2\x86\x90/\xE2\x86\x92 picks someone else";
     r.push_back({fr ? "Langue des PNJ" : "NPC language", C.french ? "Fran\xC3\xA7" "ais" : "English", [](int) {
                      C.french = !C.french;
                      saveConfig();
@@ -1652,6 +1924,33 @@ std::vector<Row> rows() {
                      C.volume = std::clamp(C.volume + (d ? d : 1) * 10, 0, 100);
                      saveConfig();
                  }});
+    r.push_back({fr ? "Couper les voix du jeu autour" : "Mute game voices around", C.muteAmbient ? (fr ? "Oui" : "Yes") : (fr ? "Non" : "No"),
+                 [](int) { C.muteAmbient = !C.muteAmbient, saveConfig(); }});
+    r.back().hint = fr ? "Pendant une discussion, les passants se taisent (jamais les personnages de l'histoire)" : "While you talk, passers-by go quiet (never story characters)";
+    r.push_back({fr ? "R\xC3\xA9" "actions spontan\xC3\xA9" "es" : "Spontaneous reactions", C.remarks ? (fr ? "Oui" : "Yes") : (fr ? "Non" : "No"),
+                 [](int) { C.remarks = !C.remarks, saveConfig(); }});
+    r.back().hint = fr ? "Ils r\xC3\xA9" "agissent aux tirs, morts, accidents, police ; tes compagnons lancent des sujets" : "They react to gunfire, deaths, crashes, cops; companions bring things up";
+    r.push_back(section("CONTACTS", "CONTACTS"));
+    if (g_contacts.empty())
+        r.push_back({fr ? "Aucun contact pour l'instant" : "No contacts yet", "", nullptr}), r.back().hint = fr ? "Demande son num\xC3\xA9ro \xC3\xA0 un PNJ qui t'aime bien" : "Ask an NPC who likes you for their number";
+    for (const Contact& c : g_contacts) {
+        static const std::map<std::string, std::pair<const char*, const char*>> relName = {
+            {"contact", {"", ""}}, {"dating", {" (couple)", " (dating)"}}, {"married", {" (mari\xC3\xA9)", " (married)"}}, {"ex", {" (ex)", " (ex)"}},
+            {"lover", {" (aventure)", " (lover)"}}, {"engaged", {" (fianc\xC3\xA9)", " (engaged)"}}};
+        auto it = relName.find(c.rel);
+        const std::string label = c.name + (it != relName.end() ? (fr ? it->second.first : it->second.second) : "");
+        const int id = c.id;
+        r.push_back({label, fr ? "Appeler" : "Call", [id](int d) {
+                         if (d == 2) {
+                             for (const Contact& x : g_contacts)
+                                 if (x.id == id) status(fmt(C.french ? "%s supprim\xC3\xA9(e) du r\xC3\xA9pertoire" : "%s removed from contacts", x.name.c_str()));
+                             return forgetContact(id);
+                         }
+                         if (!d) g_menuOpen = false, callContact(id);
+                     }});
+        r.back().clearable = true;
+        r.back().hint = fr ? "Entr\xC3\xA9" "e : il ou elle vient te voir. Suppr : oublier ce contact" : "Enter: they come to you. Delete: forget this contact";
+    }
     r.push_back(section("DONN\xC3\x89" "ES", "DATA"));
     r.push_back({fr ? "Oublier les conversations" : "Forget conversations", std::to_string(g_npcs.size()), [](int d) {
                      if (d) return;
@@ -1879,24 +2178,159 @@ void drawMenu() {
     }
 }
 
-void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) {
+// ---- Ecrire au PNJ (idee de ViceNET) : une case de texte en bas de l'ecran ----
+std::string g_typed;           // UTF-8
+std::vector<Ped> g_typeCands;  // gens a qui ecrire, du plus probable au moins probable
+size_t g_typeSel = 0;
+uint64_t g_typeAt = 0;
+
+// Gens a portee, du plus en face au moins en face (le meme calcul que pour parler, plus loin).
+std::vector<Ped> talkCandidates(float range) {
+    const Ped p = me();
+    const Vector3 pc = coords(p), cam = vh::invoke<Vector3>(id::GET_FINAL_RENDERED_CAM_COORD);
+    float fx = pc.x - cam.x, fy = pc.y - cam.y, len = std::sqrt(fx * fx + fy * fy);
+    if (len < 0.5f) {
+        const Vector3 f = vh::invoke<Vector3>(id::GET_ENTITY_FORWARD_VECTOR, p);
+        fx = f.x, fy = f.y, len = std::sqrt(fx * fx + fy * fy);
+    }
+    if (len > 0.f) fx /= len, fy /= len;
+    std::vector<std::pair<float, Ped>> l;
+    for (const Ped& o : nearbyPeds(p)) {
+        if (!alive(o) || !vh::invoke<bool>(id::IS_PED_HUMAN, o) || vh::invoke<bool>(id::IS_PED_A_PLAYER, o)) continue;
+        const Vector3 oc = coords(o);
+        const float dx = oc.x - pc.x, dy = oc.y - pc.y, d = std::sqrt(dx * dx + dy * dy);
+        if (d > range || d < 0.1f) continue;
+        const float cosA = (dx * fx + dy * fy) / d;
+        float score = d * (2.f - cosA);
+        if (o == g_talkTo) score *= 0.6f;
+        l.push_back({score, o});
+    }
+    std::sort(l.begin(), l.end(), [](auto& a, auto& b) { return a.first < b.first; });
+    std::vector<Ped> out;
+    for (auto& [sc, o] : l)
+        if (out.size() < 6) out.push_back(o);
+    return out;
+}
+
+void setTyping(bool on) {
+    g_typing = on;
+    g_typingNow = on;
+}
+
+void openTyping() {
+    if (!C.enabled) return;
+    if (C.keyGemini.empty() && (C.keyGroq.empty() || C.voiceMode != 2))
+        return status(C.french ? "Ajoute ta cl\xC3\xA9 API dans le menu (F3)" : "Add your API key in the menu (F3)", 6000);
+    g_typeCands = talkCandidates(14.f);
+    if (g_typeCands.empty()) return status(C.french ? "Personne \xC3\xA0 qui \xC3\xA9" "crire autour de toi" : "Nobody around to type to");
+    g_typeSel = 0, g_typed.clear(), g_typeAt = now();
+    setTyping(true);
+}
+
+void sendTyped() {
+    std::string text = g_typed;
+    while (!text.empty() && text.back() == ' ') text.pop_back();
+    while (!text.empty() && text.front() == ' ') text.erase(0, 1);
+    if (text.empty()) return setTyping(false);
+    const Ped t = g_typeSel < g_typeCands.size() ? g_typeCands[g_typeSel] : Ped{};
+    if (!alive(t)) return status(C.french ? "La personne est partie" : "They are gone"), setTyping(false);
+    if (C.voiceMode == 2 && (g_waiting || speechPending())) interruptSpeech();
+    if (g_waiting) return status(C.french ? "Attends sa r\xC3\xA9ponse..." : "Wait for the answer...");
+    setTyping(false);
+    Npc& n = meet(t);
+    faceAndListen(n);
+    g_talkTo = t;
+    g_talkSince = now();
+    sendTurn(n, nullptr, text, false);
+}
+
+void typingKey(DWORD k, wchar_t ch) {
+    if (k == VK_ESCAPE) return setTyping(false);
+    if (k == VK_RETURN) return sendTyped();
+    if (k == VK_BACK) {
+        while (!g_typed.empty() && (uint8_t(g_typed.back()) & 0xC0) == 0x80) g_typed.pop_back();  // octets de suite UTF-8
+        if (!g_typed.empty()) g_typed.pop_back();
+        return;
+    }
+    if ((k == VK_LEFT || k == VK_RIGHT || k == VK_TAB) && !g_typeCands.empty()) {
+        g_typeSel = (g_typeSel + (k == VK_LEFT ? g_typeCands.size() - 1 : 1)) % g_typeCands.size();
+        return;
+    }
+    if (!ch || g_typed.size() > 240) return;
+    const unsigned c = ch;
+    if (c < 0x80) g_typed += char(c);
+    else if (c < 0x800) g_typed += char(0xC0 | (c >> 6)), g_typed += char(0x80 | (c & 0x3F));
+    else g_typed += char(0xE0 | (c >> 12)), g_typed += char(0x80 | ((c >> 6) & 0x3F)), g_typed += char(0x80 | (c & 0x3F));
+}
+
+void drawTyping() {
+    if (!g_typing) return;
+    blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
+    // la personne choisie est partie : la suivante
+    while (g_typeSel < g_typeCands.size() && !alive(g_typeCands[g_typeSel])) g_typeCands.erase(g_typeCands.begin() + long(g_typeSel));
+    if (g_typeCands.empty()) return status(C.french ? "La personne est partie" : "They are gone"), setTyping(false);
+    if (g_typeSel >= g_typeCands.size()) g_typeSel = 0;
+    const Npc* n = findNpc(g_typeCands[g_typeSel]);
+    const std::string who = n ? n->name : std::string(vh::invoke<bool>(id::IS_PED_MALE, g_typeCands[g_typeSel]) ? (C.french ? "cet homme" : "this man") : (C.french ? "cette femme" : "this woman"));
+    const float W = 0.42f, H = 0.088f, x = 0.5f - W / 2.f, y = 0.80f;
+    updateAspect();
+    roundRect(x, y, W, H, 0.010f, 0x0D1014EE);
+    roundRect(x, y, 0.0032f / g_aspect * 1.6f, H, 0.0016f, kAccent);
+    std::string title = (C.french ? "\xC3\x89" "crire \xC3\xA0 " : "Type to ") + who;
+    if (g_typeCands.size() > 1) title += fmt("   \xE2\x86\x90 %zu/%zu \xE2\x86\x92", g_typeSel + 1, g_typeCands.size());
+    menuText(title, x + 0.012f, y + 0.008f, 0.0125f, kAccent, 0, 4);
+    std::string shown = g_typed;
+    while (textW(shown, 0.0175f) > W - 0.03f && !shown.empty()) {  // trop long : on montre la fin
+        shown.erase(0, 1);
+        while (!shown.empty() && (uint8_t(shown.front()) & 0xC0) == 0x80) shown.erase(0, 1);
+    }
+    if ((now() - g_typeAt) / 500 % 2 == 0) shown += "|";
+    menuText(shown.empty() && (now() - g_typeAt) / 500 % 2 ? (C.french ? "..." : "...") : shown, x + 0.012f, y + 0.032f, 0.0175f, kText, 0, 0);
+    menuText(C.french ? "Entr\xC3\xA9" "e envoyer   \xC2\xB7   \xC3\x89" "chap annuler   \xC2\xB7   \xE2\x86\x90/\xE2\x86\x92 autre personne"
+                      : "Enter send   \xC2\xB7   Esc cancel   \xC2\xB7   \xE2\x86\x90/\xE2\x86\x92 someone else",
+             x + 0.012f, y + H - 0.022f, 0.0105f, kGrey, 0, 0);
+}
+
+void onKey(DWORD key, WORD, BYTE scan, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) {
+    wchar_t ch = 0;
+    const bool typing = g_typingNow.load();
+    if (typing && !isUpNow) {  // le caractere selon la disposition du clavier (AZERTY, accents)
+        BYTE st[256] = {};
+        for (int k : {VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU, VK_LMENU, VK_RMENU})
+            st[k] = (GetAsyncKeyState(k) & 0x8000) ? 0x80 : 0;
+        st[VK_CAPITAL] = BYTE(GetKeyState(VK_CAPITAL) & 1);
+        wchar_t buf[8] = {};
+        const HKL kl = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
+        const int got = ToUnicodeEx(UINT(key), UINT(scan), st, buf, 8, 0, kl);
+        if (got >= 1 && buf[got - 1] >= 32) ch = buf[got - 1];
+    }
     std::lock_guard<std::mutex> l(g_keysM);
     if (g_keys.size() >= 32) return;
-    if (isUpNow) g_keys.push_back({key, false});
-    else if (!wasDownBefore) g_keys.push_back({key, true});
+    if (isUpNow) g_keys.push_back({key, false, 0});
+    else if (!wasDownBefore || typing) g_keys.push_back({key, true, ch});
 }
 
 void handleKeys() {
-    std::deque<std::pair<DWORD, bool>> keys;
+    std::deque<KeyEv> keys;
     {
         std::lock_guard<std::mutex> l(g_keysM);
         keys.swap(g_keys);
     }
-    for (const auto& [k, down] : keys) {
+    for (const KeyEv& ev : keys) {
+        const DWORD k = ev.key;
+        const bool down = ev.down;
         if (g_waitKey) {
             if (!down) continue;
             g_waitKey = false;
-            if (k != VK_ESCAPE && int(k) != C.menuKey) C.talkKey = int(k), saveConfig();
+            if (k != VK_ESCAPE && int(k) != C.menuKey) (g_waitWhich ? C.typeKey : C.talkKey) = int(k), saveConfig();
+            continue;
+        }
+        if (g_typing) {
+            if (down) typingKey(k, ev.ch);
+            continue;
+        }
+        if (int(k) == C.typeKey && !g_menuOpen && down && !g_recording) {
+            openTyping();
             continue;
         }
         if (int(k) == C.talkKey && !g_menuOpen) {
@@ -2039,6 +2473,19 @@ void lipsTick(Npc& n, uint64_t t) {
     if (vh::invoke<bool>(id::HAS_ANIM_DICT_LOADED, g_lips.dict)) vh::invoke<void>(id::PLAY_FACIAL_ANIM, n.ped, g_lips.anim, g_lips.dict);
 }
 
+// Bouche de ceux que l'IA fait parler : repliques muettes du jeu (living.inc), sinon animation de visage.
+void lipsAll() {
+    const uint64_t t = now();
+    probeLips();
+    for (Npc& n : g_npcs) {
+        if (!exists(n.ped)) continue;
+        const bool talking = g_player.speaking(audioKey(n.ped));
+        if (talking && !silentLineTick(n, t)) lipsTick(n, t);
+        if (!talking && n.lipWas) safe<void>(id::STOP_CURRENT_PLAYING_AMBIENT_SPEECH, n.ped, 0);  // fin de replique : bouche fermee
+        n.lipWas = talking;
+    }
+}
+
 void updateVoices3d() {
     if (!C.spatial) return;
     const Ped p = me();
@@ -2075,7 +2522,6 @@ void updateVoices3d() {
     static uint64_t last = t;
     const float k = std::min(1.f, float(t - last) / 1000.f * 6.f);  // lissage (~170 ms) : pas de saut de volume
     last = t;
-    probeLips();
     for (Npc& n : g_npcs) {
         if (!exists(n.ped)) continue;
         const Vector3 c = coords(n.ped);
@@ -2083,10 +2529,7 @@ void updateVoices3d() {
         const bool talking = g_player.speaking(tag);
         float gain = 1.f, range = 1.f;
         const char* tone = "normal";
-        if (talking) {
-            voiceSituation(n, p, dist(pc, c), gain, range, tone);
-            lipsTick(n, t);
-        }
+        if (talking) voiceSituation(n, p, dist(pc, c), gain, range, tone);
         if (talking && !n.wasSpeaking) {  // debut de replique : de quoi verifier en jeu
             n.vGain = gain, n.vRange = range;  // pas de lissage au premier mot
             logf("voix de %s : %.0f m, %s, humeur %s", n.name.c_str(), dist(pc, c), tone, n.mood.c_str());
@@ -2116,15 +2559,22 @@ void mainFiber() {
         if (g_recording) {  // le PNJ reste tourne vers nous pendant qu'on parle
             if (Npc* n = findNpc(g_talkTo); n && !exists(n->ped)) g_recording = false, g_cap.stop();
         }
+        pauseTick();
         updateMicTest();
         svcTick();
         pumpSpeech();
         updateNpcs();
         updateVoices3d();
+        lipsAll();
+        hushTick(speechPending());
+        eventsTick();
+        remarkTick();
+        moreTick();
         updateBodies();
         drawSubtitle();
         drawRecording();
         drawThinking();
+        drawTyping();
         if (g_menuOpen) {
             drawMenu();
             blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
@@ -2143,8 +2593,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 0.4 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.1.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
+        loadContacts();
         loadData();
         loadVoiceIds();
         g_quit = false;
@@ -2152,6 +2603,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         refreshDevices();  // traite des que la fibre lance le thread de travail
         scriptRegister(module, mainFiber);
         scriptRegister(module, actionFiber);
+        scriptRegister(module, animFiber);
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH) {
         // Ici, plus aucun thread du mod ne tourne (ils tiennent une reference sur le module). Fin du processus :

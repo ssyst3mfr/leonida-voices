@@ -81,7 +81,8 @@ void localTurn(const TurnIn& in) {
     std::string req = "{\"key\":" + jstr(in.key) + ",\"groq_key\":" + jstr(in.groqKey) + ",\"lang\":\"" + (C.french ? "fr" : "en") + "\",\"voice\":" + jstr(localVoiceName(in.bucket)) +
                       ",\"sex\":\"" + (in.male ? "m" : "f") + "\",\"body\":" + jstr(body) + ",\"models\":[" + models + "]";
     if (in.greet) req += ",\"text\":" + jstr("[walks up and greets you without words]");
-    else req += ",\"wav\":\"" + base64(in.wav.data(), in.wav.size()) + "\"";
+    else if (in.wav.empty()) req += ",\"text\":" + jstr(in.typed);
+    else req += ",\"wav\":\"" + base64(in.wav.data(), in.wav.size()) + "\",\"hint\":" + jstr(in.hint);
     req += "}";
     spawnTask([in, seq, req = std::move(req), count] {
         const uint64_t t0 = now();

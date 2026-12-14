@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leonida Voices images</title>
+<!-- Images of the GitHub page, black and white only. Rendered by tools/make_readme_images.py with headless Chrome:
+     index.html?view=<name>&w=<px>&h=<px>. Fonts: Bahnschrift, Segoe UI Variable, Consolas (Windows). -->
+<style>
+  :root {
+    --bg: #060606; --panel: #0d0d0d; --panel2: #121212; --line: rgba(255,255,255,.11); --line2: rgba(255,255,255,.22);
+    --text: #f4f4f4; --muted: #9a9a9a; --dim: #5c5c5c; --faint: #2a2a2a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); overflow: hidden; }
+  body { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  .stage { position: relative; overflow: hidden; background: var(--bg); }
+  /* fond : grille de points tres discrete + halo central + vignette */
+  .stage::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(255,255,255,.075) 1px, transparent 1.2px); background-size: 26px 26px;
+    mask-image: radial-gradient(ellipse 75% 85% at 50% 45%, #000 30%, transparent 100%); }
+  .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 60% 70% at 50% 40%, rgba(255,255,255,.05), transparent 70%),
+                radial-gradient(ellipse 120% 120% at 50% 50%, transparent 55%, rgba(0,0,0,.65) 100%); }
+  .stage.plain::before, .stage.plain::after { display: none; }
+  .layer { position: absolute; inset: 0; z-index: 1; }
+  .mono { font-family: Consolas, monospace; text-transform: uppercase; letter-spacing: .2em; font-size: 13px; color: var(--muted); }
+  .cond { font-family: Bahnschrift, sans-serif; font-weight: 700; font-stretch: condensed; letter-spacing: -.005em; line-height: .86; }
+  .light { font-family: Bahnschrift, sans-serif; font-weight: 300; }
+  .disp { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .corner { position: absolute; width: 18px; height: 18px; border-color: var(--line2); border-style: solid; }
+  .c-tl { top: 28px; left: 28px; border-width: 1px 0 0 1px; } .c-tr { top: 28px; right: 28px; border-width: 1px 1px 0 0; }
+  .c-bl { bottom: 28px; left: 28px; border-width: 0 0 1px 1px; } .c-br { bottom: 28px; right: 28px; border-width: 0 1px 1px 0; }
+  .topbar { position: absolute; top: 40px; left: 64px; right: 64px; display: flex; justify-content: space-between; align-items: center; }
+  .botbar { position: absolute; bottom: 40px; left: 64px; right: 64px; display: flex; justify-content: space-between; align-items: center; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--text); margin-right: 10px; vertical-align: 1px;
+    box-shadow: 0 0 10px rgba(255,255,255,.7); }
+  .wave { display: flex; align-items: center; gap: 4px; height: 100%; }
+  .wave i { display: block; width: 3px; border-radius: 2px; background: var(--text); }
+  .hair { height: 1px; background: linear-gradient(90deg, transparent, var(--line2) 15%, var(--line2) 85%, transparent); }
+  .pill { display: inline-block; font-family: Consolas, monospace; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--text);
+    border: 1px solid var(--line2); border-radius: 999px; padding: 6px 12px; white-space: nowrap; background: rgba(255,255,255,.02); }
+  .pill.solid { background: var(--text); color: #000; border-color: var(--text); }
+  .card { background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.012)); border: 1px solid var(--line);
+    border-radius: 14px; position: relative; }
+  .h2 { font-family: Bahnschrift, sans-serif; font-weight: 600; font-stretch: semi-condensed; font-size: 54px; line-height: 1; letter-spacing: -.005em; }
+  .sub { color: var(--muted); font-size: 18px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const view = q.get('view') || 'banner', W = +q.get('w') || 1600, H = +q.get('h') || 560;
+const root = document.getElementById('root');
+const el = (tag, cls, html, style) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (style) e.style.cssText = style; return e; };
+const stage = el('div', 'stage', null, `width:${W}px;height:${H}px`);
+root.appendChild(stage);
+const L = el('div', 'layer'); stage.appendChild(L);
+const VERSION = 'v1.1.0';
+
+function corners(parent) { for (const c of ['tl', 'tr', 'bl', 'br']) parent.appendChild(el('div', 'corner c-' + c)); }
+// onde : barres deterministes, plus hautes au centre, qui s'effacent sur les bords
+function wave(n, h, opts = {}) {
+  const w = el('div', 'wave', null, `height:${h}px;gap:${opts.gap ?? 4}px`);
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), env = Math.pow(Math.sin(Math.PI * t), opts.flat ? 0.35 : 0.9);
+    const v = 0.18 + 0.82 * Math.abs(Math.sin(i * 0.57) * 0.55 + Math.sin(i * 1.31 + 1.7) * 0.3 + Math.sin(i * 0.13) * 0.25);
+    const b = el('i', null, null, `height:${Math.max(2, h * env * v).toFixed(1)}px;width:${opts.bw ?? 3}px;opacity:${(0.25 + 0.75 * env).toFixed(2)}`);
+    w.appendChild(b);
+  }
+  return w;
+}
+function bars(top, bot) {
+  const t = el('div', 'topbar'); t.appendChild(el('div', 'mono', top[0])); t.appendChild(el('div', 'mono', top[1])); L.appendChild(t);
+  if (bot) { const b = el('div', 'botbar'); b.appendChild(el('div', 'mono', bot[0])); b.appendChild(el('div', 'mono', bot[1])); L.appendChild(b); }
+}
+
+// ---------------------------------------------------------------- hero (banner, cover, 16:9)
+function hero() {
+  corners(L);
+  bars(['<span class="dot"></span>GTA VI Mod · Leonida', VERSION + ' · by syst3m']);
+  const big = Math.min(W * 0.155, H * 0.36);
+  const box = el('div', null, null, `position:absolute;left:0;right:0;top:${H * 0.17}px;text-align:center`);
+  box.appendChild(el('div', 'light', 'L E O N I D A', `font-size:${big * 0.2}px;letter-spacing:.55em;color:var(--muted);margin-bottom:${big * 0.06}px;padding-left:.55em`));
+  box.appendChild(el('div', 'cond', 'VOICES', `font-size:${big}px;text-shadow:0 0 60px rgba(255,255,255,.18)`));
+  box.appendChild(el('div', 'disp', 'Talk to anyone in Leonida. They answer with their own voice &mdash; and they act.',
+    `font-size:${Math.max(17, big * 0.135)}px;color:#d6d6d6;margin-top:${big * 0.17}px;font-weight:350;letter-spacing:.005em`));
+  L.appendChild(box);
+  const wh = big * 0.95;
+  const wv = el('div', null, null, `position:absolute;left:${W * 0.04}px;right:${W * 0.04}px;top:${H * 0.17 + big * 0.24 + (big * 0.86 - wh) / 2 + big * 0.06}px;height:${wh}px;display:flex;justify-content:center;opacity:.16;z-index:0`);
+  wv.appendChild(wave(Math.round(W * 0.92 / 9), wh, { gap: 6 }));
+  L.insertBefore(wv, L.firstChild);
+  const stats = [['177', 'actions'], ['Voice', 'or keyboard'], ['Local', 'voices on your PC'], ['Free', 'AI keys']];
+  const row = el('div', null, null, `position:absolute;left:50%;transform:translateX(-50%);bottom:${H * 0.085}px;display:flex;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)`);
+  stats.forEach(([a, b], i) => {
+    const c = el('div', null, null, `padding:${H * 0.022}px ${W * 0.022}px;text-align:center;${i ? 'border-left:1px solid var(--line)' : ''}`);
+    c.appendChild(el('div', 'cond', a, `font-size:${H * 0.065}px;line-height:1`));
+    c.appendChild(el('div', 'mono', b, `font-size:${Math.max(10, H * 0.02)}px;margin-top:6px;letter-spacing:.16em`));
+    row.appendChild(c);
+  });
+  L.appendChild(row);
+}
+
+// ---------------------------------------------------------------- conversations
+const CONVOS = [
+  { tag: 'Their own car', who: 'Marco', role: 'Little Haiti · hustler', input: 'voice', you: 'Get your car and follow me.',
+    npc: 'Say less. My ride’s right round the corner.', acts: ['use_own_car', 'follow_in_car'] },
+  { tag: 'Money & debts', who: 'Keisha', role: 'Vice Beach · bartender', input: 'voice', you: 'Lend me 200, I’ll pay you back tomorrow.',
+    npc: 'Tomorrow. Not the day after. I know where you drink.', acts: ['lend_money $200', 'debt due'] },
+  { tag: 'Cars', who: 'Luis', role: 'Little Cuba · mechanic', input: 'voice', you: 'Steal that empty car and drive me to my waypoint.',
+    npc: 'Hop in. Seatbelt optional, cops not invited.', acts: ['steal_car', 'chauffeur → waypoint'] },
+  { tag: 'Errands', who: 'Rosa', role: 'Ocean Drive · tourist', input: 'typed', you: 'Tell the guy on the left I’m waiting at the bar.',
+    npc: 'On it. Don’t keep him waiting too long, papi.', acts: ['deliver_message'] },
+  { tag: 'Fighting', who: 'Dwayne', role: 'Port Gellhorn · dock worker', input: 'voice', you: 'Follow me and shoot anyone who comes at us.',
+    npc: 'I got your back. Anybody tries it, they’re done.', acts: ['follow', 'defend_me'] },
+  { tag: 'Face to face', who: 'Carmen', role: 'Leonida Keys · fisher', input: 'voice', you: 'Come here, give me a hug.',
+    npc: '<span class="mono" style="font-size:12px;letter-spacing:.1em">&lt;laugh&gt;</span> Ay, come here, you big softie.', acts: ['hug', 'paired animation'] },
+];
+function convoCard(c, i, pad, fs) {
+  const k = el('div', 'card', null, `padding:${pad}px;display:flex;flex-direction:column;gap:${pad * 0.55}px;overflow:hidden`);
+  const head = el('div', null, null, 'display:flex;justify-content:space-between;align-items:center');
+  head.appendChild(el('div', 'mono', String(i + 1).padStart(2, '0') + ' &mdash; ' + c.tag, `font-size:${fs * 0.62}px;color:var(--text)`));
+  head.appendChild(el('div', 'pill', c.input === 'typed' ? '⌨ typed' : '● voice', `font-size:${fs * 0.55}px;padding:4px 9px;color:var(--muted)`));
+  k.appendChild(head);
+  const you = el('div', null, null, 'display:flex;gap:12px;align-items:flex-start');
+  you.appendChild(el('div', 'mono', 'You', `font-size:${fs * 0.58}px;min-width:${fs * 4.2}px;padding-top:${fs * 0.22}px;color:var(--dim)`));
+  you.appendChild(el('div', 'disp', '“' + c.you + '”', `font-size:${fs}px;color:#bdbdbd;line-height:1.35`));
+  k.appendChild(you);
+  const npc = el('div', null, null, 'display:flex;gap:12px;align-items:flex-start');
+  npc.appendChild(el('div', 'mono', c.who, `font-size:${fs * 0.58}px;min-width:${fs * 4.2}px;padding-top:${fs * 0.22}px;color:var(--text)`));
+  const right = el('div');
+  right.appendChild(el('div', 'disp', c.npc, `font-size:${fs * 1.08}px;color:var(--text);line-height:1.35;font-weight:600`));
+  right.appendChild(el('div', 'mono', c.role, `font-size:${fs * 0.52}px;margin-top:6px;color:var(--dim);letter-spacing:.14em`));
+  npc.appendChild(right);
+  k.appendChild(npc);
+  const acts = el('div', null, null, `display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:${pad * 0.45}px;border-top:1px solid var(--line)`);
+  acts.appendChild(el('div', 'mono', 'Does →', `font-size:${fs * 0.55}px;padding-top:6px;margin-right:4px;color:var(--dim)`));
+  c.acts.forEach((a, j) => acts.appendChild(el('div', 'pill' + (j === 0 ? ' solid' : ''), a, `font-size:${fs * 0.55}px;text-transform:none;letter-spacing:.06em`)));
+  k.appendChild(acts);
+  return k;
+}
+function conversations(n, cols) {
+  corners(L);
+  bars(['<span class="dot"></span>Example conversations', 'One reply = words + up to 3 actions']);
+  const top = H * 0.13;
+  L.appendChild(el('div', 'h2', 'Say it. They do it.', `position:absolute;left:64px;top:${top}px;font-size:${H * 0.065}px`));
+  L.appendChild(el('div', 'sub', 'Examples of what you can say. Every NPC has a name, a job, a mood and a memory of you.', `position:absolute;left:64px;top:${top + H * 0.075}px;font-size:${H * 0.021}px`));
+  const rows = Math.ceil(n / cols);
+  const grid = el('div', null, null, `position:absolute;left:64px;right:64px;top:${top + H * 0.135}px;bottom:${H * 0.075}px;display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:18px`);
+  CONVOS.slice(0, n).forEach((c, i) => grid.appendChild(convoCard(c, i, H * 0.028, Math.max(14, H * 0.0205))));
+  L.appendChild(grid);
+}
+
+// ---------------------------------------------------------------- how it works
+const STEPS = [
+  ['You', 'Hold B and speak — or press T and type. English or French.', 'mic · keyboard'],
+  ['Whisper', 'Turns your voice into text, with the names around as hints.', 'local · your PC'],
+  ['Gemini / Groq', 'Writes the reply, the mood, a memory and up to 3 actions.', 'cloud · free keys'],
+  ['Qwen3-TTS', 'Speaks it in their voice and accent, with their mood.', 'local · your PC'],
+  ['The game', 'Voice in 3D, moving lips, and the actions done for real.', 'GTA VI · VODKA'],
+];
+function how(vertical) {
+  corners(L);
+  bars(['<span class="dot"></span>How a line works', 'About 1–2 s from your last word to theirs']);
+  const top = H * (vertical ? 0.13 : 0.17);
+  L.appendChild(el('div', 'h2', 'From your mouth to their actions.', `position:absolute;left:64px;top:${top}px;font-size:${H * (vertical ? 0.06 : 0.075)}px`));
+  const wrap = el('div', null, null, `position:absolute;left:64px;right:64px;top:${top + H * (vertical ? 0.1 : 0.15)}px;bottom:${H * (vertical ? 0.14 : 0.19)}px;display:grid;` +
+    (vertical ? 'grid-template-columns:repeat(5,1fr);gap:14px' : 'grid-template-columns:repeat(5,1fr);gap:22px'));
+  STEPS.forEach(([t, d, tag], i) => {
+    const k = el('div', 'card', null, `padding:${H * 0.035}px ${H * 0.03}px;display:flex;flex-direction:column`);
+    k.appendChild(el('div', 'cond', String(i + 1).padStart(2, '0'), `font-size:${H * 0.1}px;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.45);line-height:1`));
+    k.appendChild(el('div', 'disp', t, `font-size:${H * 0.04}px;font-weight:650;margin-top:${H * 0.03}px`));
+    k.appendChild(el('div', 'sub', d, `font-size:${H * 0.024}px;margin-top:${H * 0.015}px`));
+    k.appendChild(el('div', 'pill' + (tag.startsWith('cloud') ? ' solid' : ''), tag, `margin-top:auto;align-self:flex-start;font-size:${H * 0.018}px`));
+    if (i < 4) k.appendChild(el('div', null, '→', `position:absolute;right:-${vertical ? 13 : 17}px;top:50%;transform:translateY(-50%);font-size:${H * 0.03}px;color:var(--muted);background:var(--bg);padding:2px 0;z-index:2`));
+    wrap.appendChild(k);
+  });
+  L.appendChild(wrap);
+  const legend = el('div', null, null, `position:absolute;left:64px;bottom:${H * (vertical ? 0.075 : 0.1)}px;display:flex;gap:24px;align-items:center`);
+  legend.appendChild(el('div', 'mono', 'With the local service, only text goes online: your voice and theirs stay on your PC', `font-size:${H * 0.019}px;color:var(--dim)`));
+  L.appendChild(legend);
+}
+
+// ---------------------------------------------------------------- menu F3
+const MENU = [
+  ['', 'Mod enabled', 'Yes'],
+  ['Artificial intelligence', 'AI priority', 'Gemini → Groq'], ['', 'Model', 'Flash-Lite'], ['', 'Gemini key', '•••• set'], ['', 'Groq key', '•••• set'],
+  ['NPC voices', 'Voice engine', 'Local (PC)'], ['', 'Local service', 'Ready'],
+  ['NPCs & controls', 'Push-to-talk key (hold)', 'B'], ['', 'Type-to-talk key', 'T'], ['', 'NPC language', 'English'], ['', 'NPC compliance', 'Normal'],
+  ['Display & sound', 'Mute game voices around', 'Yes'], ['', 'Spontaneous reactions', 'Yes'],
+  ['Contacts', 'Keisha (dating)', 'Call'], ['', 'Marco', 'Call'],
+];
+function menu(scale, cx, cy) {
+  const w = 560 * scale, rowH = 31 * scale;
+  const m = el('div', null, null, `position:absolute;left:${cx - w / 2}px;top:${cy}px;width:${w}px;background:rgba(10,10,10,.96);border:1px solid var(--line2);border-radius:${14 * scale}px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.8),0 0 0 1px rgba(0,0,0,.6)`);
+  const head = el('div', null, null, `padding:${16 * scale}px ${22 * scale}px ${14 * scale}px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end`);
+  const ht = el('div');
+  ht.appendChild(el('div', 'light', 'L E O N I D A', `font-size:${11 * scale}px;letter-spacing:.5em;color:var(--muted)`));
+  ht.appendChild(el('div', 'cond', 'VOICES', `font-size:${34 * scale}px;margin-top:${4 * scale}px`));
+  head.appendChild(ht);
+  const hr = el('div', null, null, 'text-align:right');
+  hr.appendChild(el('div', 'pill solid', '● Local', `font-size:${10 * scale}px;padding:${3 * scale}px ${9 * scale}px`));
+  hr.appendChild(el('div', 'mono', 'dev by syst3m', `font-size:${9 * scale}px;margin-top:${7 * scale}px;color:var(--dim)`));
+  head.appendChild(hr);
+  m.appendChild(head);
+  const body = el('div', null, null, `padding:${8 * scale}px 0`);
+  MENU.forEach(([sec, label, val], i) => {
+    if (sec) body.appendChild(el('div', 'mono', sec, `font-size:${9.5 * scale}px;padding:${11 * scale}px ${22 * scale}px ${5 * scale}px;color:var(--dim);letter-spacing:.24em`));
+    const sel = label === 'Type-to-talk key';
+    const r = el('div', null, null, `display:flex;justify-content:space-between;align-items:center;height:${rowH}px;margin:0 ${8 * scale}px;padding:0 ${14 * scale}px;border-radius:${7 * scale}px;` +
+      (sel ? 'background:rgba(255,255,255,.09);box-shadow:inset 3px 0 0 #fff' : ''));
+    r.appendChild(el('div', 'disp', label, `font-size:${14 * scale}px;color:${sel ? '#fff' : '#d0d0d0'}`));
+    r.appendChild(el('div', sel ? 'pill' : 'mono', sel ? '‹ ' + val + ' ›' : val, sel ? `font-size:${11 * scale}px;padding:${2 * scale}px ${9 * scale}px` : `font-size:${11 * scale}px;letter-spacing:.08em;color:var(--muted);text-transform:none`));
+    body.appendChild(r);
+  });
+  m.appendChild(body);
+  const foot = el('div', null, null, `border-top:1px solid var(--line);padding:${11 * scale}px ${22 * scale}px`);
+  foot.appendChild(el('div', 'sub', 'The key that opens the text box: Enter sends, ← / → picks who you talk to.', `font-size:${11.5 * scale}px`));
+  foot.appendChild(el('div', 'mono', '↑↓ move · ←→ change · enter select · del clear · F3 close', `font-size:${9 * scale}px;margin-top:${8 * scale}px;color:var(--dim);letter-spacing:.14em;text-transform:none`));
+  m.appendChild(foot);
+  L.appendChild(m);
+  return m;
+}
+function menuView(gallery) {
+  if (gallery) {
+    corners(L);
+    bars(['<span class="dot"></span>The F3 menu', 'Everything in one place, in game']);
+    L.appendChild(el('div', 'h2', 'Set it up in&nbsp;game.', `position:absolute;left:64px;top:${H * 0.2}px;font-size:${H * 0.08}px;width:${W * 0.34}px;line-height:1.02`));
+    L.appendChild(el('div', 'sub', 'Paste your free keys, pick the voice engine, the talk keys and the NPCs’ language. Call your contacts from here.', `position:absolute;left:64px;top:${H * 0.34}px;width:${W * 0.3}px;font-size:${H * 0.027}px`));
+    const m = menu(H / 860, W * 0.68, H * 0.075);
+    m.style.transformOrigin = 'top center';
+  } else {
+    stage.classList.add('plain');
+    menu(W / 640, W / 2, 24);
+  }
+}
+
+// ---------------------------------------------------------------- features (177 actions)
+const FEATS = [
+  ['Moving', 'follow · stay · come here · go to a place · guide you · hide · flee · patrol · lookout · fetch someone'],
+  ['Cars', 'steal · carjack · pick you up · drive you anywhere · race · chase · ram · drive-by · burnout · fix · wash · blow up'],
+  ['Their own car', 'bring it round · follow you in it · give someone a ride · leave in it · switch seats · step out · new destination'],
+  ['Fighting', 'attack · fist fight to half health · shoot everyone · defend you · bodyguard · warning shots · combat style'],
+  ['Money & debts', 'pay · get paid · rob · pickpocket · lend · borrow · pay back · tab · deadline · forgive · shake down'],
+  ['Relationships', 'number · fling · dating · engaged · married · open · break-up · divorce · affairs · nicknames'],
+  ['Face to face', 'hug · kiss · handshake · slap · headbutt · chest bump · stare-down · wave · laugh · nod · shrug'],
+  ['Errands & group', 'pass a message · hand an item · use what’s nearby · formation · pace · call backup · join their gang'],
+  ['World & memory', 'weather · indoors · who’s armed · gunshots, deaths, crashes, cops · a bio, memories and contacts'],
+];
+function features(gallery) {
+  corners(L);
+  bars(['<span class="dot"></span>What they can do', 'Up to 3 actions in one reply']);
+  const top = H * 0.14;
+  const left = el('div', null, null, `position:absolute;left:64px;top:${top}px;width:${W * 0.25}px`);
+  left.appendChild(el('div', 'cond', '177', `font-size:${H * 0.26}px;text-shadow:0 0 50px rgba(255,255,255,.15)`));
+  left.appendChild(el('div', 'mono', 'actions', `font-size:${H * 0.022}px;color:var(--text);margin-top:${H * 0.01}px`));
+  left.appendChild(el('div', 'sub', '+ 60 animations. Ask for several things at once: they do them in order, and the lasting ones (shoot everyone, defend me, hurry) stay on.', `font-size:${H * 0.022}px;margin-top:${H * 0.04}px`));
+  left.appendChild(el('div', 'mono', '“follow me and shoot anyone who attacks us”', `font-size:${H * 0.016}px;margin-top:${H * 0.04}px;color:var(--text);text-transform:none;letter-spacing:.04em;line-height:1.6`));
+  left.appendChild(el('div', 'mono', '→ follow + defend_me', `font-size:${H * 0.016}px;margin-top:4px;color:var(--dim);text-transform:none;letter-spacing:.04em`));
+  L.appendChild(left);
+  const grid = el('div', null, null, `position:absolute;left:${64 + W * 0.28}px;right:64px;top:${top}px;bottom:${H * 0.1}px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:14px`);
+  FEATS.forEach(([t, d], i) => {
+    const k = el('div', 'card', null, `padding:${H * 0.028}px;display:flex;flex-direction:column`);
+    k.appendChild(el('div', 'mono', String(i + 1).padStart(2, '0'), `font-size:${H * 0.015}px;color:var(--dim)`));
+    k.appendChild(el('div', 'disp', t, `font-size:${H * 0.03}px;font-weight:650;margin-top:${H * 0.012}px`));
+    k.appendChild(el('div', 'sub', d, `font-size:${H * 0.019}px;margin-top:${H * 0.012}px;line-height:1.5`));
+    grid.appendChild(k);
+  });
+  L.appendChild(grid);
+}
+
+// ---------------------------------------------------------------- icon
+function icon() {
+  stage.style.borderRadius = '0';
+  const box = el('div', null, null, `position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#1a1a1a,#050505 70%)`);
+  box.appendChild(el('div', 'cond', 'LV', `font-size:${W * 0.46}px;letter-spacing:-.02em`));
+  const wv = el('div', null, null, `height:${H * 0.13}px;margin-top:${H * 0.03}px`);
+  wv.appendChild(wave(15, H * 0.13, { gap: W * 0.018, bw: W * 0.016 }));
+  box.appendChild(wv);
+  L.appendChild(box);
+}
+
+const views = {
+  banner: hero, cover: hero, banner169: hero,
+  conversations: () => conversations(6, 3), galleryConversations: () => conversations(4, 2),
+  how: () => how(false), galleryHow: () => how(true),
+  menu: () => menuView(false), galleryMenu: () => menuView(true),
+  features: () => features(false), galleryFeatures: () => features(true),
+  icon,
+};
+(views[view] || hero)();
+</script>
+</body>
+</html>

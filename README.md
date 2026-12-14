@@ -5,11 +5,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?color=2EC4B6&label=release" alt="Release"></a>
-  <img src="https://img.shields.io/badge/GTA%20VI-story%20mode%20%C2%B7%20offline-1a1a1a" alt="GTA VI story mode, offline">
-  <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b" alt="VODKA + ViceHook">
-  <img src="https://img.shields.io/badge/AI-Gemini%20%C2%B7%20Groq-6a2c91" alt="Gemini, Groq">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-30363d" alt="MIT"></a>
+  <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?label=release&color=f4f4f4&style=flat-square&labelColor=0a0a0a" alt="Release"></a>
+  <img src="https://img.shields.io/badge/actions-177-f4f4f4?style=flat-square&labelColor=0a0a0a" alt="177 actions">
+  <img src="https://img.shields.io/badge/GTA%20VI-story%20mode%20%C2%B7%20offline-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GTA VI">
+  <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="VODKA + ViceHook">
+  <img src="https://img.shields.io/badge/AI-Gemini%20%C2%B7%20Groq-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="Gemini, Groq">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="MIT"></a>
 </p>
 
 <p align="center">
@@ -22,6 +23,9 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
+
+> **New in 1.1.0** — type with **T**, lips that move, memories and contacts, NPCs aware of what happens around them,
+> debts, romance, their own car, errands, drinks… **177 actions** in all. See the [changelog](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -38,20 +42,26 @@ them, threaten them or lie to them: it depends on who they are.
 - [Troubleshooting](#troubleshooting)
 - [Privacy](#privacy)
 - [Build from source](#build-from-source)
+- [Changelog](CHANGELOG.md)
 - [Credits](#credits)
 
 ## What it can do
 
 **Talk naturally.** Push-to-talk (**B** by default), speak in **English or French**. The NPC in front of you (up to
-about 9 m) listens, turns to you and answers. Subtitles show what you said and what they answer.
+about 9 m) listens, turns to you and answers. Subtitles show what you said and what they answer. Rather type? Press
+**T**: a text box opens, **← →** picks who you talk to, **Enter** sends.
 
 **Real voices with accents.** Each NPC gets a voice that fits them — Haitian, Cuban, Latino, Jamaican, Southern,
 New York, British, Brazilian, Russian, Italian, West African, French Caribbean, Quebec… — chosen from who they
 are (their model in the game). Their voice carries their mood: angry, scared, flirty, drunk, whispering. Voices are
-placed **in 3D**: farther away is quieter, left is left.
+placed **in 3D**: farther away is quieter, left is left. **Their lips move**: while the AI voice plays, the NPC says one
+of their own game lines at volume 0, so the game animates the mouth and face. Passers-by stop their own chatter while
+you talk (never story characters).
 
-**They act, not only talk.** Over **100 actions** and **60 animations** the AI can trigger, up to **3 at once**
+**They act, not only talk.** **177 actions** and **60 animations** the AI can trigger, up to **3 at once**
 ("follow me and shoot everyone" = follow + fight all):
+
+<p align="center"><img src="docs/images/features.png" alt="177 actions in 9 families" width="100%"></p>
 
 | | Examples |
 |---|---|
@@ -60,10 +70,27 @@ placed **in 3D**: farther away is quieter, left is left.
 | **Fighting** | attack someone, fist fight, shoot everyone around, defend you, bodyguard, attack the cops, intimidate, stop |
 | **Money & items** | give you money, take your money (real cash in your wallet), rob, pickpocket, give / take a weapon, give ammo, heal you |
 | **Police** | call the police, add or clear your wanted level, arrest |
+| **Face to face** | hug, side hug, kiss, handshake, slap, headbutt, chest bump, stare-down, flip off — with you or someone nearby |
+| **Gestures** | wave, laugh, shrug, nod, shake head, thumbs up, peace sign, heart hands, "call me", calm down, sit on a bench, show their gun, warning shots |
+| **Relationship** | give you their number (or someone else's), casual fling, dating, engagement, marriage, open relationship, break-up, divorce, confessing or forgiving an affair |
+| **Debts** | lend you money, borrow from you, pay you back, put it on your tab, demand payment by a deadline (or they come for you), forgive the debt, shake you down |
+| **Their own car** | go get their car (the one you saw them drive, brought to the road), follow you in it, drive someone somewhere, leave in it, switch seats, step out for a few minutes, change destination on the way |
+| **Errands & group** | pass a message to someone, fetch someone, hand an item or money to someone, use what's nearby (vending machine, bench…), give you a nickname, change outfit, group formation (line, file, V, circle) and pace, combat style, call backup and send it home, let you join their gang |
+| **Drinks** | they get tipsy, drunk or wasted as they drink (and it shows in how they talk and sound), and sober up over time |
 | **Animations** | dance (several styles), twerk, cheer, smoke, take a photo, push-ups, stretch, sit, lean, sleep, cry… |
 
-**Personalities and memory.** Each NPC has a role, traits, a wallet, trust and fear that change as you talk. They
-remember the last lines of your conversation. Story characters you meet are remembered between sessions.
+**Personalities and memory.** Each NPC has a role, traits, a wallet, trust and fear that change as you talk. On your
+first words they make up who they are (age, job, a line of story) and stick to it. They keep **memories** of what
+matters (your name, a promise, a deal, an insult) and the last lines of your conversation. Story characters you meet
+are remembered between sessions.
+
+**Contacts.** Someone who likes you can give you their number. They go in **F3 → Contacts** with their name, voice,
+memories and relationship (contact, dating, married, ex): pick them and they come to you, even after you restart the
+game. Fist fights stop when one of them is down to half health, and both remember who won.
+
+**Aware of the world.** NPCs know the weather (and whether it is really raining), if they are indoors, if you are hurt,
+who around is armed and what people are doing, and what just happened nearby: gunshots, deaths, explosions, crashes, the
+cops. Someone you talked to reacts on their own when something happens, and companions bring things up by themselves.
 
 **Choose how obedient they are.** *Easy*: they agree to (almost) everything. *Normal*: convince them — money,
 threats, charm and lies work on the right person. *Hard*: they refuse most things.
@@ -87,7 +114,7 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 
 ## Installation
 
-1. Download **`LeonidaVoices-v1.0.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Download **`LeonidaVoices-v1.1.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
@@ -236,7 +263,7 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 
 ## The F3 menu
 
-<p align="center"><img src="docs/images/menu.png" alt="The F3 menu" width="80%"></p>
+<p align="center"><img src="docs/images/menu.png" alt="The F3 menu" width="60%"></p>
 
 **↑ ↓** move · **← →** change · **Enter** select · **Delete** clear a key · **F3** close.
 
@@ -253,9 +280,13 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 | | **Accent voices ready** | How many accent voices exist; **Enter** creates the common ones |
 | | **Listen to an accent** | Plays a sample of each accent |
 | **NPCs & controls** | **Push-to-talk key** | **Enter**, then press the key you want |
+| | **Type-to-talk key** | The key that opens the text box (**T** by default) |
 | | **NPC language** | English or French (also the menu's language) |
 | | **NPC compliance** | Easy · Normal · Hard |
 | **Display & sound** | **Subtitles · Voices in 3D space · Voice volume** | |
+| | **Mute game voices around** | Passers-by go quiet while you talk |
+| | **Spontaneous reactions** | NPCs react to what happens; companions bring things up |
+| **Contacts** | *(one line per contact)* | **Enter**: they come to you · **Delete**: forget them |
 | **Data** | **Forget conversations** | Clears what NPCs remember of this session |
 | | **Usage** | Tokens used and their estimated cost if you were on a paid plan |
 
@@ -269,7 +300,10 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 - **Speed.** With local voices, the first words come about 1 to 2 seconds after you release the key.
 - **Animations.** GTA VI only lets mods play "scenario" animations. If the game has an animation only for women
   (or only for men), the NPC does the closest one.
-- **Lips do not move** yet: GTA VI's facial animations are not known yet.
+- **Lips.** If the game won't play an NPC's own lines (some characters), the mod falls back to a facial animation.
+- **Contacts** come back with the same model, voice and memories, but the game may dress them differently.
+- **Not everything is perfect.** "Put on" a hat is only remembered, gangs you join only last for the session, a changed
+  outfit is picked by the game, and drunk NPCs talk drunk but do not walk drunk.
 - **Single-player only.** Play offline.
 
 ## Troubleshooting
@@ -309,10 +343,10 @@ ViceHook SDK headers; the import library is made from `ViceHook.def`).
 
 | Folder | What is inside |
 |---|---|
-| `src/` | The mod: `voices.cpp` (main loop, menu, NPCs), `actions.inc` (what NPCs do), `persona.h` (the AI's instructions and the list of actions), `llm.h` (Gemini requests), `audio.h` (microphone, 3D voices), `local*.inc` (talks to the local service) |
+| `src/` | The mod: `voices.cpp` (main loop, menu, NPCs), `actions.inc`, `living.inc`, `more.inc` (what NPCs do), `world.inc` (what they see around them), `persona.h` (the AI's instructions and the list of actions), `llm.h` (Gemini requests), `audio.h` (microphone, 3D voices), `local*.inc` (talks to the local service) |
 | `service/` | The local voice service (`server.py`: Whisper, Qwen3-TTS, Groq) and its installer |
 | `data/` | Animation labels, scenario names, district points |
-| `tools/` | `gen_ids.py` (native ids), `gen_peds.py` (NPC profiles), test programs, `make_readme_images.py` (the images of this page) |
+| `tools/` | `gen_ids.py` (native ids), `gen_peds.py` (NPC profiles), test programs, `make_readme_images.py` + `readme-images/` (the images of this page, HTML rendered by Chrome) |
 
 ## Credits
 
@@ -321,7 +355,8 @@ Leonida Voices is made by **syst3m**, with the help of these projects — thank 
 | Project | By | Licence | Used for |
 |---|---|---|---|
 | [ViceHook](https://github.com/0x000NULL/vicehook) · [`larp-support`](https://github.com/ACDevkit/vicehook) | Ethan Aldrich (0x000NULL) · ACDevkit | MIT | Script hook, `.asi` loader, natives, overlay menu, keys |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit & contributors | MIT | Player cash, weapons, the 1,424 labelled animations, GTA VI combat settings |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit & contributors | MIT | Player cash, weapons, the 1,424 labelled animations, GTA VI combat settings, weather names |
+| [ViceNET](https://github.com/trevaun23/ViceNET) | trevaun23 & contributors (paired-anim catalog: RageMC) | MIT | Ideas and methods: lip sync with silent game lines, muting nearby chatter, paired animations and gestures, memories and contacts, world events, fist fights to half health, the native crash guard, and its other actions (debts, romance, own car, errands, nicknames, formation, drunkness, combat style, outfit change) |
 | [ScriptHook VI](https://github.com/modpapi/scripthook-vi) NativeDB | modpapi & contributors | CC BY 4.0 | GTA VI native names and ids |
 | [ai-npcs](https://github.com/AvixWinner/ai-npcs) | AvixWinner | GPL-3.0 | Scenario names and Leonida district points (data files) |
 | [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) | joeplenty | — | The game's model names, used to give each NPC a profile |
@@ -334,7 +369,7 @@ Leonida Voices is made by **syst3m**, with the help of these projects — thank 
 | [VODKA](https://github.com/skuza-oss/vodka) | skuza | — | The runtime the mod is made and tested on |
 
 - Inspiration: *Scam With Your Friends*, for the idea of doing the voice locally and sending only text to the AI.
-- Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · fonts Bahnschrift and Segoe UI (Windows, not redistributed).
+- Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · fonts Bahnschrift, Segoe UI and Consolas (Windows, not redistributed).
 - Made with the help of [Claude Code](https://claude.com/claude-code) (Anthropic).
 
 Full licences and details: [THIRD-PARTY.md](THIRD-PARTY.md).

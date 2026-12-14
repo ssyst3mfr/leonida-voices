@@ -129,14 +129,15 @@ int freePassengerSeat(const Vehicle& v) {
 
 bool isDriving(const Npc& n) { return inVehicle(n.ped) && isDriverOf(n.ped, vehicleOf(n.ped)); }
 
+Vector3 followOffset(const Npc& n);  // more.inc : formation du groupe
+float followSpeed(const Npc& n);
 void startFollow(Npc& n) {
     if (inVehicle(n.ped)) {  // en voiture : updateNpcs le fait descendre (ou le garde assis si le joueur est dedans)
         n.nextFollow = now();
         return;
     }
     vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
-    const float speed = n.hurry ? 3.0f : n.slow ? 1.0f : 1.6f;
-    vh::invoke<void>(id::TASK_FOLLOW_TO_OFFSET_OF_ENTITY, n.ped, me(), vec(0.9f, -1.3f, 0.f), speed, -1, 2.0f, TRUE, FALSE, FALSE, FALSE, FALSE);
+    vh::invoke<void>(id::TASK_FOLLOW_TO_OFFSET_OF_ENTITY, n.ped, me(), followOffset(n), followSpeed(n), -1, 2.0f, TRUE, FALSE, FALSE, FALSE, FALSE);
     vh::invoke<void>(id::SET_PED_KEEP_TASK, n.ped, TRUE);
     n.nextFollow = now() + 4000;
 }
@@ -380,6 +381,7 @@ int hp(const Ped& p) { return vh::invoke<int>(id::GET_ENTITY_HEALTH, p); }
 void engage(Npc& n, const Ped& f) {
     n.foe = f, n.foeAt = now(), n.nextFight = now() + 3000;
     n.foeHp = hp(f), n.foeCheck = now() + 12000;
+    n.hpMe0 = hp(n.ped), n.hpFoe0 = n.foeHp;
     // sa bande (ex. la copine avec qui il se promene) : le jeu empeche de se battre dans son propre groupe
     vh::invoke<void>(id::REMOVE_PED_FROM_GROUP, n.ped);
     logf("combat %s : cible %llX a %.0f m, %d PV%s", n.name.c_str(), (unsigned long long)vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, f),
@@ -388,11 +390,6 @@ void engage(Npc& n, const Ped& f) {
 }
 
 // Jason et Lucia (l'autre heros, qui nous accompagne) : le jeu les rend increvables, inutile de les viser.
-bool storyHero(const Ped& o) {
-    const uint64_t m = vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, o);
-    return m == 0x6B13B6B43F959856ull || m == 0xFBF1DAE41545B75Dull;  // player_story000_00 / _01 (liste de Menyoo)
-}
-
 // Prochaine cible : celui que vise le joueur (s'il le defend), ceux qui s'en prennent au joueur ou a lui, puis selon le reglage
 // (tout le monde / les flics), le plus proche d'abord.
 Ped scanFoe(Npc& n) {
@@ -440,6 +437,7 @@ void resume(Npc& n) {
 void runActs(Npc& n, const std::vector<Act>& acts);
 
 // Vrai tant qu'il se bat (le suivi attend).
+void calm(Npc& n);
 bool combatTick(Npc& n, uint64_t t) {
     const Ped p = me();
     if (n.nemesis && !n.foe.valid() && t >= n.nextScan && dist(coords(n.ped), coords(p)) < 40.f) engage(n, p);
@@ -456,7 +454,42 @@ bool combatTick(Npc& n, uint64_t t) {
             }
             n.foeHp = h, n.foeCheck = t + 12000;
         }
+        // bagarre a mains nues : finie quand l'un des deux est a la moitie de sa vie (idee de ViceNET ; les PNJ meurent a
+        // 100 sur 200 : ce plancher n'est pas compte)
+        if (n.fists && !down) {
+            auto left = [](int h, int start) {
+                const int floor = start > 120 ? 100 : 0;
+                return start - floor <= 0 ? 1.f : std::max(0.f, float(h - floor) / float(start - floor));
+            };
+            const float me2 = left(hp(n.ped), n.hpMe0), foe2 = left(hp(n.foe), n.hpFoe0);
+            if (me2 <= 0.5f || foe2 <= 0.5f) {
+                const bool won = foe2 <= me2;
+                const Npc* other = findNpc(n.foe);
+                const std::string who = atPlayer ? std::string("the player") : other ? other->name : std::string("someone");
+                n.fightNote = std::string(won ? "you won a fistfight against " : "you lost a fistfight against ") + who;
+                n.fightAt = t;
+                if (other) {
+                    Npc* o = findNpc(n.foe);
+                    o->fightNote = std::string(won ? "you lost a fistfight against " : "you won a fistfight against ") + n.name, o->fightAt = t;
+                }
+                logf("bagarre %s : finie (%s, %.0f%% / %.0f%%)", n.name.c_str(), won ? "gagnee" : "perdue", me2 * 100, foe2 * 100);
+                status(won ? fmt(C.french ? "%s a gagn\xC3\xA9 la bagarre" : "%s won the fight", n.name.c_str())
+                           : fmt(C.french ? "%s a perdu la bagarre" : "%s lost the fight", n.name.c_str()), 5000);
+                const Ped f = n.foe;
+                calm(n);
+                vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
+                if (!atPlayer && exists(f)) {
+                    vh::invoke<void>(id::CLEAR_PED_TASKS, f, FALSE, FALSE);
+                    if (!won) vh::invoke<void>(id::TASK_TURN_PED_TO_FACE_ENTITY, f, n.ped, 4000, 0.f, 0.f, 0.f);
+                    else vh::invoke<void>(id::TASK_COWER, f, 6000, n.ped, 0);
+                }
+                vh::invoke<void>(id::TASK_TURN_PED_TO_FACE_ENTITY, n.ped, me(), 4000, 0.f, 0.f, 0.f);
+                resume(n);
+                return false;
+            }
+        }
         if (down || stuck || dist(coords(n.ped), coords(n.foe)) > 90.f || t - n.foeAt > (atPlayer ? 180000ull : 90000ull)) {
+            if (down) n.fightNote = std::string("you took down ") + (atPlayer ? "the player" : "the one you fought"), n.fightAt = t;
             logf("combat %s : %s", n.name.c_str(), down ? "cible a terre" : stuck ? "n'arrive pas a la blesser, cible suivante" : "abandonne");
             n.foe = Entity{};
             n.nextScan = t + (n.nemesis ? 8000 : 500);
@@ -521,6 +554,7 @@ void callFriends(Npc& n) {
             const Entity foe = lead && lead->foe.valid() && alive(lead->foe) ? lead->foe : Entity{};
             Npc& m = meet(f);  // peut deplacer g_npcs : plus de pointeur sur le chef apres ca
             m.mission = true;
+            m.lead = ped;
             m.mode = Mode::Bodyguard;
             m.defend = true, m.aggro = aggro, m.copHunter = cops, m.hurry = hurry;
             m.lastTalk = now();
@@ -572,7 +606,11 @@ void refreshDrive(Npc& n) {
 }
 
 // Gestes et reglages immediats : ils ne coupent pas ce qu'il fait (conduire, suivre, un enchainement en cours).
+bool livingAct(Npc& n, const Act& r);  // living.inc : gestes, a deux, relation...
+bool gestureAct(const std::string& a);
+bool moreInstant(const std::string& a);  // more.inc
 bool instantAct(const std::string& a) {
+    if (gestureAct(a) || moreInstant(a)) return true;
     static const char* const k[] = {"give_money", "take_money", "give_weapon", "take_weapon", "give_ammo", "clear_wanted", "add_wanted",
                                     "bribe", "call_friends", "arm_up", "holster", "lights_on", "lights_off", "lock_car", "unlock_car",
                                     "start_car", "reload", "hat_off", "stop_fighting", "fight_all", "defend_me", "attack_cops", "hurry",
@@ -907,10 +945,17 @@ void applyOne(Npc& n, const Act& r) {
             const int amount = r.n;
             const std::string what = n.hist.empty() ? std::string() : n.hist.back().heard;  // la demande du joueur a ce tour
             chargePlayer(n, r.n, [who, amount, what] {
-                if (Npc* m = findNpc(who)) m->paid += amount, m->paidAt = now(), m->paidFor = what.substr(0, 80);
+                if (Npc* m = findNpc(who)) {
+                    m->paid += amount, m->paidAt = now(), m->paidFor = what.substr(0, 80);
+                    if (m->owed > 0) {  // il te devait de l'argent : ca rembourse d'abord
+                        m->owed = std::max(0, m->owed - amount);
+                        if (!m->owed) m->dueAt = 0;
+                    }
+                }
             });
         }
     }
+    else if (livingAct(n, r)) {}
     else logf("action inconnue : %s", a.c_str());
     logf("action : %s -> %s (tgt %d, car %d, place \"%s\", n %d)", n.name.c_str(), a.c_str(), r.tgt, r.car, r.place.c_str(), r.n);
 }
@@ -935,10 +980,20 @@ void runActs(Npc& n, const std::vector<Act>& acts) {
 
 void applyAction(Npc& n, const Reply& r) {
     if (n.mode == Mode::Thinking) n.mode = Mode::Listening;
+    // une meme action deux fois ne compte qu'une fois ; "donne ton flingue a la fille" : give_item_to, pas give_weapon (au joueur)
+    std::vector<Act> acts;
+    bool toOther = false;
+    for (const Act& a : r.acts) toOther = toOther || a.name == "give_item_to";
+    for (const Act& a : r.acts) {
+        if (toOther && (a.name == "give_weapon" || a.name == "give_money")) continue;
+        bool dup = false;
+        for (const Act& b : acts) dup = dup || b.name == a.name;
+        if (!dup) acts.push_back(a);
+    }
     bool task = false;
-    for (const Act& a : r.acts) task = task || !instantAct(a.name);
-    if (task) n.queue.clear();  // nouvel ordre : l'ancienne file est oubliee
-    runActs(n, r.acts);
+    for (const Act& a : acts) task = task || !instantAct(a.name);
+    if (task) n.queue.clear(), n.carFollow = false;  // nouvel ordre : l'ancienne file est oubliee
+    runActs(n, acts);
 }
 
 // Fin d'un enchainement : les actions en attente, sinon il reprend le suivi s'il suivait le joueur.
@@ -984,6 +1039,9 @@ void stepChain(Npc& n) {
     const uint64_t limit = n.chain == C_::Goto || n.chain == C_::Tail || n.chain == C_::PickUp ? 360000 : 120000;
     if (tm - n.chainAt > limit && n.chain != C_::Lookout && n.chain != C_::Chauffeur) return endChain(n, "trop long");
     switch (n.chain) {
+    case C_::Wait:  // une tache qui se fait ailleurs (more.inc) : elle finit la chaine elle-meme
+        if (tm > n.waitUntil + 5000) return endChain(n, "trop long");
+        break;
     case C_::StealCar:
     case C_::Carjack: {
         if (!exists(n.veh)) return endChain(n, "voiture disparue");
@@ -1427,7 +1485,7 @@ void updateNpcs() {
         const bool fighting = combatTick(n, t);
         const bool follows = n.mode == Mode::Following || n.mode == Mode::Bodyguard;
         if (follows && n.emoteUntil && t >= n.emoteUntil) n.emoteUntil = 0, startFollow(n);  // fin de l'animation : il reprend
-        if (follows && !fighting && n.chain == Npc::Chain::None && !n.emoteUntil && t >= n.nextFollow) {
+        if (follows && !fighting && n.chain == Npc::Chain::None && !n.emoteUntil && t >= n.nextFollow && t >= n.stepOutUntil) {
             n.nextFollow = t + 1500;
             const bool pIn = inVehicle(p), nIn = inVehicle(n.ped);
             if (pIn && !nIn) {

@@ -5,11 +5,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?color=2EC4B6&label=release" alt="Release"></a>
-  <img src="https://img.shields.io/badge/GTA%20VI-mode%20histoire%20%C2%B7%20hors%20ligne-1a1a1a" alt="GTA VI mode histoire, hors ligne">
-  <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b" alt="VODKA + ViceHook">
-  <img src="https://img.shields.io/badge/IA-Gemini%20%C2%B7%20Groq-6a2c91" alt="Gemini, Groq">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-30363d" alt="MIT"></a>
+  <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?label=release&color=f4f4f4&style=flat-square&labelColor=0a0a0a" alt="Release"></a>
+  <img src="https://img.shields.io/badge/actions-177-f4f4f4?style=flat-square&labelColor=0a0a0a" alt="177 actions">
+  <img src="https://img.shields.io/badge/GTA%20VI-mode%20histoire%20%C2%B7%20hors%20ligne-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GTA VI mode histoire, hors ligne">
+  <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="VODKA + ViceHook">
+  <img src="https://img.shields.io/badge/IA-Gemini%20%C2%B7%20Groq-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="Gemini, Groq">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="MIT"></a>
 </p>
 
 <p align="center">
@@ -23,6 +24,10 @@ point GPS, danser, te payer, se battre, s'enfuir…
 
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
+
+> **Nouveau dans la 1.1.0** — écrire avec **T**, des lèvres qui bougent, souvenirs et contacts, des PNJ au courant de ce
+> qui se passe autour, dettes, amours, leur propre voiture, commissions, alcool… **177 actions** en tout. Voir le
+> [journal des changements](CHANGELOG.md) (en anglais).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -39,6 +44,7 @@ peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de 
 - [Problèmes courants](#problèmes-courants)
 - [Vie privée](#vie-privée)
 - [Compiler le code source](#compiler-le-code-source)
+- [Journal des changements](CHANGELOG.md)
 - [Crédits](#crédits)
 
 ## Ce qu'il sait faire
@@ -52,8 +58,10 @@ new-yorkais, britannique, brésilien, russe, italien, ouest-africain, antillais,
 est (son modèle dans le jeu). Sa voix suit son humeur : en colère, effrayé, dragueur, ivre, chuchoté. Les voix sont
 placées **en 3D** : plus loin c'est moins fort, à gauche c'est à gauche.
 
-**Ils agissent, pas seulement ils parlent.** Plus de **100 actions** et **60 animations** que l'IA peut déclencher,
+**Ils agissent, pas seulement ils parlent.** **177 actions** et **60 animations** que l'IA peut déclencher,
 jusqu'à **3 à la fois** (« suis-moi et tire sur tout le monde » = suivre + tout attaquer) :
+
+<p align="center"><img src="docs/images/features.png" alt="177 actions en 9 familles" width="100%"></p>
 
 | | Exemples |
 |---|---|
@@ -62,17 +70,39 @@ jusqu'à **3 à la fois** (« suis-moi et tire sur tout le monde » = suivre + t
 | **Combat** | attaquer quelqu'un, se battre à mains nues, tirer sur tout le monde autour, te défendre, garde du corps, attaquer les flics, intimider, arrêter |
 | **Argent et objets** | te donner de l'argent, prendre ton argent (vrai argent de ton portefeuille), voler, faire les poches, donner / prendre une arme, donner des munitions, te soigner |
 | **Police** | appeler la police, augmenter ou effacer ton niveau de recherche, arrêter |
+| **Face à face** | câlin, accolade, bisou, poignée de main, gifle, coup de boule, torse contre torse, se toiser, doigt d'honneur — avec toi ou quelqu'un d'autre |
+| **Gestes** | saluer, rire, hausser les épaules, oui / non de la tête, pouce levé, signe de paix, cœur avec les mains, « appelle-moi », calmer, s'asseoir sur un banc, montrer son flingue, tirs de sommation |
+| **Relation** | te donner son numéro (ou celui de quelqu'un d'autre), aventure, couple, fiançailles, mariage, couple libre, rupture, divorce, avouer ou pardonner une tromperie |
+| **Dettes** | te prêter de l'argent, t'en emprunter, te rembourser, te faire une ardoise, réclamer avant une échéance (sinon il vient te chercher), effacer la dette, te racketter |
+| **Sa voiture** | aller chercher sa voiture (celle avec laquelle tu l'as vu rouler, amenée sur la route), te suivre avec, emmener quelqu'un, partir avec, changer de place, sortir quelques minutes, changer de destination en route |
+| **Commissions et groupe** | transmettre un message, aller chercher quelqu'un, donner un objet ou de l'argent à quelqu'un, utiliser ce qu'il y a autour (distributeur, banc…), te donner un surnom, changer de tenue, formation du groupe (ligne, file, V, cercle) et allure, style de combat, appeler des renforts et les renvoyer, te faire entrer dans sa bande |
+| **Alcool** | il devient pompette, saoul ou ivre mort en buvant (ça s'entend dans sa façon de parler et dans sa voix), puis dessoûle avec le temps |
 | **Animations** | danser (plusieurs styles), twerker, applaudir, fumer, prendre une photo, pompes, étirements, s'asseoir, s'adosser, dormir, pleurer… |
 
 **Personnalités et mémoire.** Chaque PNJ a un métier, des traits de caractère, un portefeuille, une confiance et une
-peur qui changent selon la discussion. Il se souvient des dernières répliques. Les personnages de l'histoire que tu
-rencontres sont retenus d'une session à l'autre.
+peur qui changent selon la discussion. Dès tes premiers mots, il s'invente qui il est (âge, métier, une ligne
+d'histoire) et s'y tient. Il garde des **souvenirs** de ce qui compte (ton prénom, une promesse, un deal, une insulte)
+et les dernières répliques. Les personnages de l'histoire que tu rencontres sont retenus d'une session à l'autre.
+
+**Contacts.** Quelqu'un qui t'aime bien peut te donner son numéro. Il va dans **F3 → Contacts** avec son prénom, sa
+voix, ses souvenirs et votre relation (contact, couple, marié, ex) : choisis-le et il vient te voir, même après avoir
+relancé le jeu. Les bagarres à mains nues s'arrêtent quand l'un des deux est à mi-vie, et les deux retiennent qui a gagné.
+
+**Conscients du monde.** Les PNJ savent le temps qu'il fait (et s'il pleut vraiment), s'ils sont à l'intérieur, si tu
+es blessé, qui est armé autour et ce que font les gens, et ce qui vient de se passer près d'eux : coups de feu, morts,
+explosions, accidents, la police. Quelqu'un à qui tu as parlé réagit tout seul quand il se passe quelque chose, et tes
+compagnons lancent des sujets d'eux-mêmes.
 
 **Choisis leur docilité.** *Facile* : ils acceptent (presque) tout. *Normal* : il faut les convaincre — l'argent, les
 menaces, le charme et les mensonges marchent sur la bonne personne. *Difficile* : ils refusent presque tout.
 
 **Vivants pendant qu'ils parlent.** Les PNJ te font face et changent de posture selon leur humeur pendant qu'ils
-écoutent et réfléchissent.
+écoutent et réfléchissent. **Leurs lèvres bougent** : pendant la voix IA, le PNJ dit une de ses propres répliques du jeu
+à volume 0, et le jeu anime sa bouche et son visage. Les passants se taisent pendant que tu parles (jamais les
+personnages de l'histoire).
+
+**Écrire au lieu de parler.** Appuie sur **T** : une case de texte s'ouvre, **← →** choisit à qui tu écris, **Entrée**
+envoie.
 
 <p align="center"><img src="docs/images/how-it-works.png" alt="Comment marche une réplique : toi, Whisper, Gemini ou Groq, Qwen3-TTS, le jeu" width="100%"></p>
 
@@ -90,7 +120,7 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 
 ## Installation
 
-1. Télécharge **`LeonidaVoices-v1.0.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.1.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
@@ -241,7 +271,7 @@ police**, de **se cacher**… Plusieurs choses à la fois, ça marche : *« Suis
 
 ## Le menu F3
 
-<p align="center"><img src="docs/images/menu.png" alt="Le menu F3" width="80%"></p>
+<p align="center"><img src="docs/images/menu.png" alt="Le menu F3" width="60%"></p>
 
 **↑ ↓** naviguer · **← →** régler · **Entrée** valider · **Suppr** effacer une clé · **F3** fermer.
 L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ**.
@@ -259,9 +289,13 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 | | **Voix d'accent prêtes** | Combien de voix d'accent existent ; **Entrée** crée les plus courantes |
 | | **Écouter un accent** | Fait entendre chaque accent |
 | **PNJ & contrôles** | **Touche pour parler** | **Entrée**, puis appuie sur la touche voulue |
+| | **Touche pour écrire** | La touche qui ouvre la case de texte (**T** par défaut) |
 | | **Langue des PNJ** | Français ou anglais (aussi la langue du menu) |
 | | **Docilité des PNJ** | Facile · Normal · Difficile |
 | **Affichage & son** | **Sous-titres · Voix dans l'espace (3D) · Volume des voix** | |
+| | **Couper les voix du jeu autour** | Les passants se taisent pendant que tu parles |
+| | **Réactions spontanées** | Les PNJ réagissent à ce qui se passe ; tes compagnons lancent des sujets |
+| **Contacts** | *(une ligne par contact)* | **Entrée** : il vient te voir · **Suppr** : l'oublier |
 | **Données** | **Oublier les conversations** | Efface ce dont les PNJ se souviennent pour cette session |
 | | **Utilisation** | Jetons utilisés et leur coût estimé si tu étais sur une offre payante |
 
@@ -275,7 +309,10 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 - **Vitesse.** Avec les voix locales, les premiers mots arrivent environ 1 à 2 secondes après avoir relâché la touche.
 - **Animations.** GTA VI ne laisse les mods jouer que des animations de « scénario ». Si le jeu n'a une animation que
   pour les femmes (ou que pour les hommes), le PNJ fait la plus proche.
-- **Les lèvres ne bougent pas** encore : les animations du visage de GTA VI ne sont pas encore connues.
+- **Lèvres.** Si le jeu refuse de jouer les répliques d'un PNJ (certains personnages), le mod passe à une animation du visage.
+- **Les contacts** reviennent avec le même modèle, la même voix et leurs souvenirs, mais le jeu peut les habiller autrement.
+- **Tout n'est pas parfait.** « Remettre » un chapeau est seulement retenu, un gang rejoint ne dure que la session, la
+  nouvelle tenue est choisie par le jeu, et un PNJ ivre parle ivre mais ne marche pas ivre.
 - **Solo uniquement.** Joue hors ligne.
 
 ## Problèmes courants
@@ -315,10 +352,10 @@ du SDK ViceHook ; la bibliothèque d'import est faite à partir de `ViceHook.def
 
 | Dossier | Contenu |
 |---|---|
-| `src/` | Le mod : `voices.cpp` (boucle, menu, PNJ), `actions.inc` (ce que font les PNJ), `persona.h` (les consignes de l'IA et la liste des actions), `llm.h` (requêtes Gemini), `audio.h` (micro, voix 3D), `local*.inc` (dialogue avec le service local) |
+| `src/` | Le mod : `voices.cpp` (boucle, menu, PNJ), `actions.inc`, `living.inc`, `more.inc` (ce que font les PNJ), `world.inc` (ce qu'ils voient autour), `persona.h` (les consignes de l'IA et la liste des actions), `llm.h` (requêtes Gemini), `audio.h` (micro, voix 3D), `local*.inc` (dialogue avec le service local) |
 | `service/` | Le service de voix locales (`server.py` : Whisper, Qwen3-TTS, Groq) et son installateur |
 | `data/` | Étiquettes des animations, noms des scénarios, points des quartiers |
-| `tools/` | `gen_ids.py` (identifiants des natives), `gen_peds.py` (profils des PNJ), programmes de test, `make_readme_images.py` (les images de cette page) |
+| `tools/` | `gen_ids.py` (identifiants des natives), `gen_peds.py` (profils des PNJ), programmes de test, `make_readme_images.py` + `readme-images/` (les images de cette page, du HTML rendu par Chrome) |
 
 ## Crédits
 
@@ -327,7 +364,8 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 | Projet | Par | Licence | Sert à |
 |---|---|---|---|
 | [ViceHook](https://github.com/0x000NULL/vicehook) · [`larp-support`](https://github.com/ACDevkit/vicehook) | Ethan Aldrich (0x000NULL) · ACDevkit | MIT | Script hook, chargeur de `.asi`, natives, menu à l'écran, touches |
-| [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit et contributeurs | MIT | Argent du joueur, armes, les 1 424 animations étiquetées, réglages de combat de GTA VI |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit et contributeurs | MIT | Argent du joueur, armes, les 1 424 animations étiquetées, réglages de combat de GTA VI, noms de la météo |
+| [ViceNET](https://github.com/trevaun23/ViceNET) | trevaun23 et contributeurs (catalogue d'animations à deux : RageMC) | MIT | Idées et méthodes : lèvres par répliques muettes du jeu, passants qui se taisent, animations à deux et gestes, souvenirs et contacts, événements du monde, bagarres jusqu'à mi-vie, protection contre les natives qui plantent, et ses autres actions (dettes, couple, voiture à soi, commissions, surnoms, formation, ivresse, style de combat, changement de tenue) |
 | [ScriptHook VI](https://github.com/modpapi/scripthook-vi) NativeDB | modpapi et contributeurs | CC BY 4.0 | Noms et identifiants des natives de GTA VI |
 | [ai-npcs](https://github.com/AvixWinner/ai-npcs) | AvixWinner | GPL-3.0 | Noms des scénarios et points des quartiers de Leonida (fichiers de données) |
 | [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) | joeplenty | — | Les noms des modèles du jeu, pour donner un profil à chaque PNJ |
@@ -340,7 +378,7 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 | [VODKA](https://github.com/skuza-oss/vodka) | skuza | — | Le runtime sur lequel le mod est fait et testé |
 
 - Inspiration : *Scam With Your Friends*, pour l'idée de faire la voix en local et de n'envoyer que du texte à l'IA.
-- Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · polices Bahnschrift et Segoe UI (Windows, non redistribuées).
+- Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · polices Bahnschrift, Segoe UI et Consolas (Windows, non redistribuées).
 - Fait avec l'aide de [Claude Code](https://claude.com/claude-code) (Anthropic).
 
 Licences complètes et détails : [THIRD-PARTY.md](THIRD-PARTY.md).

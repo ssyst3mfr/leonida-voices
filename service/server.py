@@ -65,13 +65,27 @@ class Stt:
             self.error = f"{type(e).__name__}: {e}"
             LOG.exception("whisper indisponible")
 
-    def transcribe(self, audio, lang="fr", timestamps=False):
+    def transcribe(self, audio, lang="fr", timestamps=False, hint=""):
         if self.pipe is None:
             raise RuntimeError("whisper pas pret" + (f" ({self.error})" if self.error else ""))
+        gk = {"language": "french" if lang == "fr" else "english", "task": "transcribe"}
+        if hint:  # prenoms des gens autour : Whisper les ecrit juste (idee de ViceNET)
+            try:
+                gk["prompt_ids"] = self.pipe.tokenizer.get_prompt_ids(hint, return_tensors="pt").to(self.pipe.device)
+            except Exception:
+                LOG.warning("indice Whisper ignore", exc_info=True)
         with GPU:
-            out = self.pipe({"raw": audio, "sampling_rate": 16000}, return_timestamps=timestamps,
-                            generate_kwargs={"language": "french" if lang == "fr" else "english", "task": "transcribe"})
-        return out if timestamps else out["text"].strip()
+            try:
+                out = self.pipe({"raw": audio, "sampling_rate": 16000}, return_timestamps=timestamps, generate_kwargs=gk)
+            except Exception:
+                if "prompt_ids" not in gk:
+                    raise
+                gk.pop("prompt_ids")
+                out = self.pipe({"raw": audio, "sampling_rate": 16000}, return_timestamps=timestamps, generate_kwargs=gk)
+        text = out if timestamps else out["text"].strip()
+        if hint and not timestamps and text.startswith(hint.strip()):  # certaines versions recopient l'indice
+            text = text[len(hint.strip()):].strip()
+        return text
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -305,8 +319,9 @@ def groq_messages(gbody):
     system = "\n".join(p.get("text", "") for p in g.get("systemInstruction", {}).get("parts", []))
     sch = g.get("generationConfig", {}).get("responseSchema", {})
     moods = sch.get("properties", {}).get("mood", {}).get("enum", [])
-    system += ("\nAnswer with ONE JSON object only, keys in this order: " + REPLY_KEYS +
-               ". heard, say, act, place: strings; tgt, car, n, trust, fear: integers" +
+    keys = ", ".join(sch.get("propertyOrdering") or []) or REPLY_KEYS  # le mod donne l'ordre (bio, note...)
+    system += ("\nAnswer with ONE JSON object only, keys in this order: " + keys +
+               ". heard, say, act, place, note, bio: strings; tgt, car, n, trust, fear: integers" +
                (". mood: one of " + "/".join(moods) if moods else "") + ".")
     msgs = [{"role": "system", "content": system}]
     for c in g.get("contents", []):
@@ -435,7 +450,7 @@ def run_turn(req, turn_id, stop, with_voice=True):
     heard = req.get("text", "")
     if req.get("wav"):
         try:
-            heard = STT.transcribe(decode_wav(req["wav"]), lang)
+            heard = STT.transcribe(decode_wav(req["wav"]), lang, hint=req.get("hint", ""))
         except Exception as e:
             yield ev(t="error", msg=f"micro (Whisper) : {e}")
             return

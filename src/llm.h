@@ -100,6 +100,7 @@ struct Reply {
     std::vector<Act> acts;
     int tgt = -1, car = -1, n = 0, trust = 0, fear = 0;
     std::string place;
+    std::string bio, note;  // qui il est (premiere rencontre) ; ce qu'il retient de cet echange
     std::string raw;  // JSON du PNJ (garde pour l'historique)
     int inTokens = 0, outTokens = 0;
 };
@@ -123,11 +124,11 @@ inline std::string replySchema(const std::vector<std::string>&) {
            "\"heard\":{\"type\":\"STRING\"},\"say\":{\"type\":\"STRING\"},\"act\":{\"type\":\"STRING\"},"
            "\"tgt\":{\"type\":\"INTEGER\"},\"car\":{\"type\":\"INTEGER\"},\"place\":{\"type\":\"STRING\"},\"n\":{\"type\":\"INTEGER\"},"
            "\"mood\":{\"type\":\"STRING\",\"enum\":[\"calm\",\"happy\",\"amused\",\"scared\",\"angry\",\"suspicious\",\"sad\",\"flirty\",\"drunk\"]},"
-           "\"trust\":{\"type\":\"INTEGER\"},\"fear\":{\"type\":\"INTEGER\"}},"
+           "\"trust\":{\"type\":\"INTEGER\"},\"fear\":{\"type\":\"INTEGER\"},\"bio\":{\"type\":\"STRING\"},\"note\":{\"type\":\"STRING\"}},"
            "\"required\":[\"heard\",\"say\",\"act\",\"mood\",\"trust\",\"fear\"],"
            // "mood" puis "say" juste apres "heard" : en flux (service local), la voix part des la premiere phrase ecrite, deja
            // avec le ton de l'humeur
-           "\"propertyOrdering\":[\"heard\",\"mood\",\"say\",\"act\",\"tgt\",\"car\",\"place\",\"n\",\"trust\",\"fear\"]}";
+           "\"propertyOrdering\":[\"heard\",\"mood\",\"say\",\"act\",\"tgt\",\"car\",\"place\",\"n\",\"trust\",\"fear\",\"note\",\"bio\"]}";
 }
 
 inline std::string geminiBody(const std::string& system, const std::vector<Turn>& history, const std::string& context,
@@ -145,7 +146,7 @@ inline std::string geminiBody(const std::string& system, const std::vector<Turn>
     else b += "{\"text\":" + jstr("PLAYER: " + typed) + "},";
     b += "{\"text\":" + jstr(context) + "}]}],";
     b += "\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":" + replySchema(actions) +
-         ",\"maxOutputTokens\":160,\"thinkingConfig\":{\"thinkingLevel\":\"" + model.thinking + "\"}}}";
+         ",\"maxOutputTokens\":300,\"thinkingConfig\":{\"thinkingLevel\":\"" + model.thinking + "\"}}}";
     return b;
 }
 
@@ -182,7 +183,24 @@ inline void splitActs(Reply& r) {
         while (!name.empty() && name.front() == '_') name.erase(0, 1);
         while (!name.empty() && name.back() == '_') name.pop_back();
         if (name.empty() || name == "none" || name == "listen") continue;
+        if (name.find_first_not_of("0123456789") == std::string::npos) {  // "give_item_to(gun)+1" : le 1 est la cible
+            if (!r.acts.empty()) r.acts.back().tgt = atoi(name.c_str());
+            continue;
+        }
         if (!actParam(name)) name = actAlias(name);
+        if (!actParam(name)) {  // "give_ride_to1" : l'action collee a son numero
+            const size_t e = name.find_last_not_of("0123456789_");
+            if (e != std::string::npos && e + 1 < name.size()) {
+                std::string base = name.substr(0, e + 1), digits;
+                for (char c : name.substr(e + 1))
+                    if (c != '_') digits += c;
+                if (!actParam(base)) base = actAlias(base);
+                if (actParam(base)) {
+                    name = base;
+                    if (param.empty()) param = digits;
+                }
+            }
+        }
         Act a;
         a.name = name, a.tgt = r.tgt, a.car = r.car, a.place = r.place, a.n = r.n;
         while (!param.empty() && param.front() == ' ') param.erase(0, 1);
@@ -225,6 +243,8 @@ inline Reply parseReplyJson(const std::string& text) {
     r.n = int(j["n"].num(0));
     r.trust = int(j["trust"].num(0));
     r.fear = int(j["fear"].num(0));
+    r.bio = j["bio"].str();
+    r.note = j["note"].str();
     splitActs(r);
     // memoire compacte : seulement ce que le PNJ a dit et fait
     r.raw = "{\"say\":" + jstr(r.say) + ",\"act\":" + jstr(r.act) + "}";
