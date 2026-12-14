@@ -14,9 +14,12 @@ if (-not (Test-Path $uv)) {
 New-Item -ItemType Directory -Force $Dest, "$Dest\piper" | Out-Null
 $env:UV_CACHE_DIR = "$Dest\uv-cache"
 & $uv venv --python 3.12 "$Dest\venv"
+if ($LASTEXITCODE) { throw "uv venv failed" }
 $py = "$Dest\venv\Scripts\python.exe"
 & $uv pip install --python $py "torch==2.11.0" "torchaudio==2.11.0" --index-url https://download.pytorch.org/whl/cu128
+if ($LASTEXITCODE) { throw "PyTorch install failed" }
 & $uv pip install --python $py -r "$PSScriptRoot\requirements.txt"
+if ($LASTEXITCODE) { throw "package install failed" }
 if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) { Copy-Item "$PSScriptRoot\server.py", "$PSScriptRoot\fastloop.py" $Dest -Force }
 $hf = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 foreach ($v in "fr/fr_FR/tom/medium/fr_FR-tom-medium", "fr/fr_FR/siwis/medium/fr_FR-siwis-medium",

@@ -109,6 +109,62 @@ vodka\
 
 Au premier lancement, le mod crée `mods\LeonidaVoices.ini` (tes réglages) et `mods\LeonidaVoices.log` (ce qu'il fait).
 
+#### Installation complète en une commande (mod + voix locales)
+
+Ferme le jeu, ouvre **PowerShell**, remplace la première ligne par le dossier qui contient `vodka.exe`, puis colle
+tout le bloc et appuie sur Entrée. Il télécharge la dernière release, la copie dans `mods` (tes réglages sont gardés),
+installe les voix locales (10 à 30 minutes, ~10 Go) et règle le **Moteur de voix** sur **Local (PC)**. Pas de carte
+NVIDIA ? Mets `$voices = $false`. Pas assez de place sur `C:` ? Mets un autre dossier dans `$voicesDir`.
+
+```powershell
+& {
+    $vodka  = "C:\vodka"   # dossier qui contient vodka.exe
+    $voices = $true        # $false = sans les voix locales (pas de carte NVIDIA)
+    $voicesDir = ""        # vide = dans mods ; ou un autre disque, ex. "E:\LeonidaVoices" (~10 Go)
+
+    $ErrorActionPreference = "Stop"
+    $ProgressPreference = "SilentlyContinue"
+    if (-not (Test-Path "$vodka\vodka.exe")) { Write-Warning "vodka.exe not found in $vodka : fix the first line."; return }
+    if (Get-Process vodka -ErrorAction SilentlyContinue) { Write-Warning "Close the game first."; return }
+    [Net.ServicePointManager]::SecurityProtocol = "Tls12"
+
+    # 1. le mod
+    $rel = Invoke-RestMethod "https://api.github.com/repos/ssyst3mfr/leonida-voices/releases/latest"
+    $zip = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
+    $tmp = Join-Path $env:TEMP "LeonidaVoices-setup"
+    if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+    New-Item -ItemType Directory $tmp | Out-Null
+    Write-Host "Downloading Leonida Voices $($rel.tag_name)..." -ForegroundColor Cyan
+    Invoke-WebRequest $zip.browser_download_url -OutFile "$tmp\mod.zip" -UseBasicParsing
+    Expand-Archive "$tmp\mod.zip" "$tmp\x"
+    $src = (Get-ChildItem "$tmp\x" -Recurse -Directory -Filter mods | Select-Object -First 1).FullName
+    $dst = Join-Path $vodka "mods"
+    New-Item -ItemType Directory $dst -Force | Out-Null
+    if (Test-Path "$dst\ViceHook.dll") { Remove-Item "$src\ViceHook.dll" }   # garde le ViceHook que tu as déjà
+    Copy-Item "$src\*" $dst -Recurse -Force
+    Remove-Item $tmp -Recurse -Force
+    Write-Host "Mod installed in $dst" -ForegroundColor Green
+
+    # 2. les voix locales (Whisper + Qwen3-TTS sur ta carte NVIDIA)
+    if ($voices) {
+        $svc = "$dst\LeonidaVoices\service"
+        $args2 = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-File", "$svc\install.ps1")
+        if ($voicesDir) { $args2 += @("-Dest", $voicesDir) }
+        Write-Host "Installing the local voices (10 to 30 min, ~10 GB)..." -ForegroundColor Cyan
+        & powershell @args2
+        if ($LASTEXITCODE) { Write-Warning "Local voices: install failed (see above). The mod works without them."; return }
+        # le mod utilise les voix locales, et les trouve si elles sont sur un autre disque
+        Add-Type -Namespace LV -Name Ini -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool WritePrivateProfileString(string s, string k, string v, string f);'
+        [LV.Ini]::WritePrivateProfileString("voice", "engine", "local", "$dst\LeonidaVoices.ini") | Out-Null
+        if ($voicesDir) { [LV.Ini]::WritePrivateProfileString("local", "home", $voicesDir, "$dst\LeonidaVoices.ini") | Out-Null }
+    }
+    Write-Host "Done. Start the game, press F3, paste your Gemini and/or Groq key, then hold B near someone." -ForegroundColor Green
+}
+```
+
+Ensuite, lance le jeu, appuie sur **F3** et colle ta ou tes clés : voir la section suivante. Relance la même commande
+pour mettre à jour.
+
 ## Obtenir tes clés API gratuites
 
 L'IA qui fait réfléchir les PNJ tourne en ligne. Les deux services ont une **offre gratuite**, sans carte bancaire.
