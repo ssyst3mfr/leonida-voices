@@ -1,0 +1,18 @@
+# build
+build/
+*.obj
+*.exe
+*.lib
+*.exp
+*.pdb
+__pycache__/
+# local files, never published (keys live in LeonidaVoices.ini, encrypted, outside the repo)
+*.ini
+*.log
+release/
+dist/
+service/venv/
+service/hf/
+service/voices/
+service/piper/
+service/uv-cache/

@@ -1,0 +1,296 @@
+<sub>⚠️ Leonida Voices n'encourage pas le piratage. Ne télécharge et ne partage pas de copie piratée de GTA VI : achète ta propre copie du jeu, légalement, et joue au mod avec elle.</sub>
+
+<p align="center">
+  <img src="docs/images/banner.png" alt="Leonida Voices — parle à n'importe quel PNJ de GTA VI avec ta voix" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?color=2EC4B6&label=release" alt="Release"></a>
+  <img src="https://img.shields.io/badge/GTA%20VI-mode%20histoire%20%C2%B7%20hors%20ligne-1a1a1a" alt="GTA VI mode histoire, hors ligne">
+  <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b" alt="VODKA + ViceHook">
+  <img src="https://img.shields.io/badge/IA-Gemini%20%C2%B7%20Groq-6a2c91" alt="Gemini, Groq">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-30363d" alt="MIT"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> &nbsp;·&nbsp; <b>Français</b>
+</p>
+
+**Leonida Voices** est un mod GTA VI qui te permet de **parler à n'importe quel PNJ avec ton propre micro**. Tu
+maintiens une touche, tu dis ce que tu veux, et la personne en face de toi **te répond à voix haute, avec sa propre
+voix et son accent** — puis **fait vraiment ce qu'elle a accepté** : te suivre, voler une voiture, te conduire à ton
+point GPS, danser, te payer, se battre, s'enfuir…
+
+Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
+peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
+
+<p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
+
+## Sommaire
+
+- [Ce qu'il sait faire](#ce-quil-sait-faire)
+- [Ce qu'il faut](#ce-quil-faut)
+- [Installation](#installation)
+- [Obtenir tes clés API gratuites](#obtenir-tes-clés-api-gratuites)
+- [Voix locales (conseillé)](#voix-locales-conseillé)
+- [Première conversation](#première-conversation)
+- [Le menu F3](#le-menu-f3)
+- [Conseils et limites](#conseils-et-limites)
+- [Problèmes courants](#problèmes-courants)
+- [Vie privée](#vie-privée)
+- [Compiler le code source](#compiler-le-code-source)
+- [Crédits](#crédits)
+
+## Ce qu'il sait faire
+
+**Parler naturellement.** Appuyer pour parler (**B** par défaut), en **français ou en anglais**. Le PNJ devant toi
+(jusqu'à 9 m environ) t'écoute, se tourne vers toi et répond. Les sous-titres affichent ce que tu as dit et sa
+réponse.
+
+**De vraies voix, avec des accents.** Chaque PNJ a une voix qui lui va — haïtien, cubain, latino, jamaïcain, du Sud,
+new-yorkais, britannique, brésilien, russe, italien, ouest-africain, antillais, québécois… — choisie d'après qui il
+est (son modèle dans le jeu). Sa voix suit son humeur : en colère, effrayé, dragueur, ivre, chuchoté. Les voix sont
+placées **en 3D** : plus loin c'est moins fort, à gauche c'est à gauche.
+
+**Ils agissent, pas seulement ils parlent.** Plus de **100 actions** et **60 animations** que l'IA peut déclencher,
+jusqu'à **3 à la fois** (« suis-moi et tire sur tout le monde » = suivre + tout attaquer) :
+
+| | Exemples |
+|---|---|
+| **Déplacements** | suivre, rester, venir, aller à un endroit ou à ton point GPS, te guider, se cacher, fuir, patrouiller, faire le guet |
+| **Voitures** | monter, voler une voiture, braquer un conducteur, venir te chercher, te conduire n'importe où (GPS ou quartier), faire la course, poursuivre, percuter, tirer depuis la voiture, burnout, réparer, laver, saboter, faire exploser |
+| **Combat** | attaquer quelqu'un, se battre à mains nues, tirer sur tout le monde autour, te défendre, garde du corps, attaquer les flics, intimider, arrêter |
+| **Argent et objets** | te donner de l'argent, prendre ton argent (vrai argent de ton portefeuille), voler, faire les poches, donner / prendre une arme, donner des munitions, te soigner |
+| **Police** | appeler la police, augmenter ou effacer ton niveau de recherche, arrêter |
+| **Animations** | danser (plusieurs styles), twerker, applaudir, fumer, prendre une photo, pompes, étirements, s'asseoir, s'adosser, dormir, pleurer… |
+
+**Personnalités et mémoire.** Chaque PNJ a un métier, des traits de caractère, un portefeuille, une confiance et une
+peur qui changent selon la discussion. Il se souvient des dernières répliques. Les personnages de l'histoire que tu
+rencontres sont retenus d'une session à l'autre.
+
+**Choisis leur docilité.** *Facile* : ils acceptent (presque) tout. *Normal* : il faut les convaincre — l'argent, les
+menaces, le charme et les mensonges marchent sur la bonne personne. *Difficile* : ils refusent presque tout.
+
+**Vivants pendant qu'ils parlent.** Les PNJ te font face et changent de posture selon leur humeur pendant qu'ils
+écoutent et réfléchissent.
+
+<p align="center"><img src="docs/images/how-it-works.png" alt="Comment marche une réplique : toi, Whisper, Gemini ou Groq, Qwen3-TTS, le jeu" width="100%"></p>
+
+## Ce qu'il faut
+
+| | Nécessaire |
+|---|---|
+| **Jeu** | Ta propre copie légale de **GTA VI** (PC), mode histoire, hors ligne |
+| **Runtime** | [VODKA](https://github.com/skuza-oss/vodka) (ou un autre runtime qui charge [ViceHook](https://github.com/ACDevkit/vicehook)) |
+| **Système** | Windows 10 ou 11, 64 bits, un **micro** |
+| **IA** | Une clé **Gemini** et/ou une clé **Groq**, gratuites ([comment les avoir](#obtenir-tes-clés-api-gratuites)) |
+| **Voix locales** *(conseillé)* | Une carte graphique **NVIDIA** (RTX série 20 ou plus récente, ~5 Go de mémoire vidéo libre en jeu, pilote récent), **~10 Go** d'espace disque |
+
+Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windows**.
+
+## Installation
+
+1. Télécharge **`LeonidaVoices-v1.0.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+2. Ferme le jeu.
+3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
+   s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
+4. *(Conseillé)* Installe les voix locales : voir [Voix locales](#voix-locales-conseillé).
+5. Lance le jeu, charge ta partie, appuie sur **F3** et ajoute ta ou tes clés.
+
+```
+vodka\
+└─ mods\
+   ├─ ViceHook.dll
+   ├─ LeonidaVoices.asi
+   └─ LeonidaVoices\
+      ├─ anims.tsv, scenarios.tsv, districts.tsv
+      └─ service\          (voix locales : install.bat, server.py…)
+```
+
+Au premier lancement, le mod crée `mods\LeonidaVoices.ini` (tes réglages) et `mods\LeonidaVoices.log` (ce qu'il fait).
+
+## Obtenir tes clés API gratuites
+
+L'IA qui fait réfléchir les PNJ tourne en ligne. Les deux services ont une **offre gratuite**, sans carte bancaire.
+Il te faut au moins une clé ; avec les deux, le mod passe à l'autre quand l'une atteint sa limite.
+
+### Gemini (Google)
+
+1. Va sur **[aistudio.google.com/apikey](https://aistudio.google.com/apikey)** et connecte-toi avec un compte Google.
+2. Clique sur **Create API key** (créer une clé), puis **copie**-la.
+3. En jeu : **F3** → **Clé Gemini** → **Entrée**. Le mod colle la clé depuis ton presse-papiers.
+
+Gemini peut aussi **t'entendre** et **parler** pour les PNJ tout seul (sans voix locales), et c'est lui qui crée les
+voix d'accent que les voix locales imitent (une fois, voir plus bas).
+
+### Groq
+
+1. Va sur **[console.groq.com/keys](https://console.groq.com/keys)** et connecte-toi.
+2. Clique sur **Create API Key**, donne-lui un nom, puis **copie**-la (elle commence par `gsk_`).
+3. En jeu : **F3** → **Clé Groq** → **Entrée**.
+
+Groq répond très vite (environ une demi-seconde) et refuse moins. Il ne lit que du texte : il lui faut donc les
+[voix locales](#voix-locales-conseillé) (elles transforment ta voix en texte sur ton PC).
+
+### Lequel répond en premier ?
+
+**F3** → **Priorité IA** : *Gemini → Groq* ou *Groq → Gemini*. Quand le premier atteint sa limite gratuite ou échoue,
+le suivant répond, et le premier est réessayé une minute plus tard.
+
+Tes clés sont **chiffrées avec ton compte Windows** (DPAPI de Windows) dans `LeonidaVoices.ini` : copier ce fichier
+sur un autre PC ne les révèle pas. Pour retirer une clé, choisis-la dans **F3** et appuie sur **Suppr**.
+
+## Voix locales (conseillé)
+
+Avec les voix locales, c'est ta carte graphique qui écoute et qui parle : **Whisper** transforme ta voix en texte,
+**Qwen3-TTS** dit la réplique de chaque PNJ avec son accent. Seul le texte part vers Gemini ou Groq. C'est plus
+rapide, sans limite de voix par jour, et c'est obligatoire pour Groq.
+
+**Installation (une fois, ~10 Go, 10 à 30 minutes) :**
+
+1. Ouvre `vodka\mods\LeonidaVoices\service\` et double-clique sur **`install.bat`**.
+   Il installe [uv](https://docs.astral.sh/uv/), Python 3.12, PyTorch pour cartes NVIDIA et les paquets de voix dans
+   ce dossier. Rien n'est installé ailleurs sur ton PC.
+2. Lance le jeu. **F3** → **Moteur de voix** → **Local (PC)**.
+3. Le premier lancement télécharge Whisper et Qwen3-TTS (~4 Go) — la ligne **Service local** du menu affiche
+   *chargement des modèles…*, puis *prêt*.
+4. **Voix d'accent** : avec une **clé Gemini**, le mod crée avec Gemini une voix par accent, âge et sexe (une seule
+   fois, quelques-unes à la fois), et le service local les imite. **F3** → **Voix d'accent prêtes** → **Entrée**
+   prépare tout de suite les plus courantes. Tant qu'un accent n'est pas prêt, le PNJ prend la voix prête la plus
+   proche, ou une voix de secours (Piper).
+
+Pas assez de place sur `C:` ? Installe-le sur un autre disque : ouvre PowerShell dans le dossier `service` et lance
+`powershell -ExecutionPolicy Bypass -File install.ps1 -Dest E:\LeonidaVoices`, puis ajoute ceci dans
+`mods\LeonidaVoices.ini` :
+
+```ini
+[local]
+home=E:\LeonidaVoices
+```
+
+Le mod démarre le service tout seul au lancement du jeu, et le service se ferme quand le jeu se ferme. Il met les
+voix en priorité temps réel sur la carte graphique pour qu'elles restent rapides pendant que le jeu l'utilise.
+
+## Première conversation
+
+1. Approche-toi de quelqu'un (quelques mètres).
+2. **Maintiens B**, dis *« Salut, tu t'appelles comment ? »*, **relâche B**.
+3. Il se tourne vers toi et répond. Continue : *« Suis-moi. »* — *« Monte dans la voiture et conduis-moi à mon point
+   GPS. »* — *« Je te donne 50 dollars si tu danses. »*
+4. Pour parler à quelqu'un d'autre, regarde-le et maintiens B à nouveau.
+
+Idées : demande-lui de **voler une voiture et de t'emmener quelque part**, de **te défendre**, d'**attaquer quelqu'un**
+à côté, de **voler** quelqu'un, d'**appeler ses potes**, de **danser**, de **te donner son flingue**, d'**appeler la
+police**, de **se cacher**… Plusieurs choses à la fois, ça marche : *« Suis-moi et tire sur ceux qui nous attaquent. »*
+
+## Le menu F3
+
+<p align="center"><img src="docs/images/menu.png" alt="Le menu F3" width="80%"></p>
+
+**↑ ↓** naviguer · **← →** régler · **Entrée** valider · **Suppr** effacer une clé · **F3** fermer.
+L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ**.
+
+| Section | Réglage | Ce qu'il fait |
+|---|---|---|
+| | **Mod actif** | Active ou coupe le mod |
+| **Intelligence artificielle** | **Priorité IA** | Gemini → Groq ou Groq → Gemini |
+| | **Modèle** | Le modèle Gemini (Flash-Lite est le plus rapide et a le plus de requêtes gratuites) |
+| | **Clé Gemini / Clé Groq** | **Entrée** colle ta clé depuis le presse-papiers, **Suppr** l'efface |
+| **Audio** | **Micro / Sortie de la voix** | Quels périphériques utiliser |
+| | **Tester le micro** | Enregistre 3 s et les réécoute, avec un niveau |
+| **Voix des PNJ** | **Moteur de voix** | **Local (PC)** (conseillé) · **Gemini** (accents, petite limite par jour) · **Windows** (hors ligne, basique) |
+| | **Service local** | Son état ; **Entrée** le revérifie |
+| | **Voix d'accent prêtes** | Combien de voix d'accent existent ; **Entrée** crée les plus courantes |
+| | **Écouter un accent** | Fait entendre chaque accent |
+| **PNJ & contrôles** | **Touche pour parler** | **Entrée**, puis appuie sur la touche voulue |
+| | **Langue des PNJ** | Français ou anglais (aussi la langue du menu) |
+| | **Docilité des PNJ** | Facile · Normal · Difficile |
+| **Affichage & son** | **Sous-titres · Voix dans l'espace (3D) · Volume des voix** | |
+| **Données** | **Oublier les conversations** | Efface ce dont les PNJ se souviennent pour cette session |
+| | **Utilisation** | Jetons utilisés et leur coût estimé si tu étais sur une offre payante |
+
+## Conseils et limites
+
+- **Limites gratuites.** Les offres gratuites ont des limites par minute et par jour (elles changent ; regarde tes
+  tableaux de bord Google AI Studio et Groq). Avec les deux clés, le mod passe à l'autre quand l'une est épuisée.
+  Sur Groq, chaque réplique utilise environ 1 200 jetons.
+- **Les voix Gemini** (moteur de voix *Gemini*) ont une toute petite limite gratuite par jour : après, les PNJ
+  passent aux voix Windows. Utilise **Local (PC)**.
+- **Vitesse.** Avec les voix locales, les premiers mots arrivent environ 1 à 2 secondes après avoir relâché la touche.
+- **Animations.** GTA VI ne laisse les mods jouer que des animations de « scénario ». Si le jeu n'a une animation que
+  pour les femmes (ou que pour les hommes), le PNJ fait la plus proche.
+- **Les lèvres ne bougent pas** encore : les animations du visage de GTA VI ne sont pas encore connues.
+- **Solo uniquement.** Joue hors ligne.
+
+## Problèmes courants
+
+| Problème | Solution |
+|---|---|
+| Rien ne se passe quand je maintiens B | Vérifie que **Mod actif** est allumé, que le bon **Micro** est choisi (**Tester le micro**), et regarde `mods\LeonidaVoices.log` |
+| « Ajoute ta clé API dans le menu (F3) » | Ajoute une clé : voir [Obtenir tes clés API gratuites](#obtenir-tes-clés-api-gratuites) |
+| « Groq marche avec les voix Local (PC) » | Installe les [voix locales](#voix-locales-conseillé) et choisis **Moteur de voix** → **Local (PC)** |
+| « IA : HTTP 400/403 » | Recolle ta clé (**F3** → clé → **Entrée**), après l'avoir recopiée sur le site |
+| « IA : HTTP 429 » | Limite gratuite atteinte : ajoute l'autre clé, change la **Priorité IA**, ou attends |
+| Service local : *pas installé* | Lance `mods\LeonidaVoices\service\install.bat`, ou règle `[local] home=` si tu l'as installé ailleurs |
+| Service local : *erreur* | Lis `service.log` dans le dossier du service. Vérifie que ton pilote NVIDIA est récent et que la carte a ~5 Go libres |
+| Voix robotique | Le moteur de voix est sur *Windows*, ou la voix de cet accent n'est pas encore prête (**Voix d'accent prêtes** → **Entrée**, il faut une clé Gemini) |
+| Le PNJ dit oui mais ne fait rien | Envoie les lignes de `LeonidaVoices.log` de ce moment dans une issue |
+
+## Vie privée
+
+- Avec les **voix locales**, ta voix ne quitte jamais ton PC : seuls le **texte** de ce que tu as dit et une courte
+  description de la scène (heure, lieu, qui est le PNJ) partent vers Gemini ou Groq.
+- Avec le moteur de voix **Gemini**, ta réplique enregistrée est envoyée à Gemini.
+- Aucune image de ton jeu n'est jamais envoyée. Rien n'est envoyé ailleurs. Aucune télémétrie.
+- Tes clés restent sur ton PC, chiffrées avec ton compte Windows.
+
+## Compiler le code source
+
+Il faut **Visual Studio 2022** (ou les Build Tools) avec *Développement Desktop en C++*.
+
+```bat
+git clone https://github.com/ssyst3mfr/leonida-voices
+cd leonida-voices
+build.bat
+```
+
+Ça donne `build\LeonidaVoices.asi`. Tout le nécessaire est dans le dépôt (`third_party\vicehook` contient les en-têtes
+du SDK ViceHook ; la bibliothèque d'import est faite à partir de `ViceHook.def`).
+
+| Dossier | Contenu |
+|---|---|
+| `src/` | Le mod : `voices.cpp` (boucle, menu, PNJ), `actions.inc` (ce que font les PNJ), `persona.h` (les consignes de l'IA et la liste des actions), `llm.h` (requêtes Gemini), `audio.h` (micro, voix 3D), `local*.inc` (dialogue avec le service local) |
+| `service/` | Le service de voix locales (`server.py` : Whisper, Qwen3-TTS, Groq) et son installateur |
+| `data/` | Étiquettes des animations, noms des scénarios, points des quartiers |
+| `tools/` | `gen_ids.py` (identifiants des natives), `gen_peds.py` (profils des PNJ), programmes de test, `make_readme_images.py` (les images de cette page) |
+
+## Crédits
+
+Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à eux.
+
+| Projet | Par | Licence | Sert à |
+|---|---|---|---|
+| [ViceHook](https://github.com/0x000NULL/vicehook) · [`larp-support`](https://github.com/ACDevkit/vicehook) | Ethan Aldrich (0x000NULL) · ACDevkit | MIT | Script hook, chargeur de `.asi`, natives, menu à l'écran, touches |
+| [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit et contributeurs | MIT | Argent du joueur, armes, les 1 424 animations étiquetées, réglages de combat de GTA VI |
+| [ScriptHook VI](https://github.com/modpapi/scripthook-vi) NativeDB | modpapi et contributeurs | CC BY 4.0 | Noms et identifiants des natives de GTA VI |
+| [ai-npcs](https://github.com/AvixWinner/ai-npcs) | AvixWinner | GPL-3.0 | Noms des scénarios et points des quartiers de Leonida (fichiers de données) |
+| [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) | joeplenty | — | Les noms des modèles du jeu, pour donner un profil à chaque PNJ |
+| [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT | Ta voix en texte, sur ton PC |
+| [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | équipe Qwen d'Alibaba | Apache-2.0 | Voix des PNJ, sur ton PC |
+| [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) | Andrés Marafioti | MIT | Qwen3-TTS rapide |
+| [Piper](https://github.com/OHF-voice/piper1-gpl) · [voix](https://huggingface.co/rhasspy/piper-voices) | Open Home Foundation / Rhasspy | GPL-3.0 · selon la voix | Voix de secours |
+| [PyTorch](https://pytorch.org) · [Transformers](https://github.com/huggingface/transformers) · [FastAPI](https://github.com/fastapi/fastapi) · [uv](https://docs.astral.sh/uv/) | leurs auteurs | BSD · Apache-2.0 · MIT | Le service local |
+| [API Gemini](https://ai.google.dev/) · [Groq](https://groq.com/) | Google · Groq | leurs conditions | Le cerveau des PNJ (tes propres clés) |
+| [VODKA](https://github.com/skuza-oss/vodka) | skuza | — | Le runtime sur lequel le mod est fait et testé |
+
+- Inspiration : *Scam With Your Friends*, pour l'idée de faire la voix en local et de n'envoyer que du texte à l'IA.
+- Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · polices Bahnschrift et Segoe UI (Windows, non redistribuées).
+- Fait avec l'aide de [Claude Code](https://claude.com/claude-code) (Anthropic).
+
+Licences complètes et détails : [THIRD-PARTY.md](THIRD-PARTY.md).
+
+---
+
+<sub>Leonida Voices est un mod gratuit, fait par un fan, non commercial et pour le solo. Il ne contient aucun code,
+donnée ni fichier du jeu. GTA VI est une marque de Rockstar Games / Take-Two Interactive ; ce projet n'est ni affilié
+ni approuvé par eux. Utilise les mods hors ligne uniquement, à tes risques. Code sous [licence MIT](LICENSE).</sub>

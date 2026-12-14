@@ -1,0 +1,14 @@
+# Versions verifiees le 2026-12-13 (RTX 5060 Ti, Blackwell sm_120 : il faut PyTorch cu128 ou plus recent).
+# torch et torchaudio s'installent a part depuis https://download.pytorch.org/whl/cu128 (voir install.ps1).
+transformers==5.15.1
+faster-qwen3-tts==0.5.4
+qwen-tts-hf==0.1.1.post1
+accelerate==1.12.0
+piper-tts==1.9.1
+fastapi==0.168.0
+uvicorn==0.56.0
+soundfile==0.14.0
+numpy==2.5.5
+huggingface-hub==1.33.0
+hf-xet==1.8.2
+onnxruntime==1.32.0

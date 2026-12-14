@@ -1,0 +1,49 @@
+# Third-party material / Code et données de tiers
+
+Leonida Voices' own code is MIT (see `LICENSE`). It ships, adapts or uses the following, each under its own licence.
+
+## In this repository
+
+| What | Author / source | Licence | Used for |
+|---|---|---|---|
+| **ViceHook SDK** (`third_party/vicehook/sdk`) | Ethan Aldrich ([0x000NULL/vicehook](https://github.com/0x000NULL/vicehook)), `larp-support` branch by [ACDevkit/vicehook](https://github.com/ACDevkit/vicehook) | MIT — `third_party/vicehook/LICENSE`, `third_party/vicehook/NOTICE.md` | Headers to call the game's natives, draw the overlay menu and read keys. `ViceHook.def` lists its exports to make the import library. `ViceHook.dll` is shipped in the release. |
+| **GTA VI NativeDB** (`third_party/vicehook/data/natives-1794606036.json`) | [ScriptHook VI](https://github.com/modpapi/scripthook-vi) | CC BY 4.0 — `third_party/vicehook/data/LICENSE-nativedb` | Native names and ids; `tools/gen_ids.py` turns the ones the mod uses into `src/ids.inc`. Included unchanged. |
+| **Kerosene** | [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene) | MIT — `third_party/LICENSE-Kerosene` | `src/wallet.h` (player cash, from `src/wallet.cpp`); weapon give / removal method and weapon table (`src/gameitems.h`, `src/weapons_table.inc`); `data/anims.tsv` (1,424 scenario labels from `src/animations_data.inc`, used to pick a working animation); GTA VI combat attribute ids (`fighterStyle` in `src/actions.inc`). |
+| **ai-npcs** | [AvixWinner/ai-npcs](https://github.com/AvixWinner/ai-npcs) (`helper/data`) | GPL-3.0-or-later — `third_party/LICENSE-GPL-3.0.txt` | `data/scenarios.tsv` (scenario names) and `data/districts.tsv` (Leonida district points). Data files only, kept under their licence; no code from that project is used. See `data/SOURCE.txt`. |
+| **Menyoo DX12** | [joeplenty/menyoo-dx12](https://github.com/joeplenty/menyoo-dx12) | see its repository | `tools/gen_peds.py` reads the game model names from Menyoo's `names.json` at build time to make `src/peds.inc` (model key → kind of person). Only the game's model names are kept, not Menyoo's labels. No code copied. The protagonists' model keys also come from that list. |
+
+## Downloaded on the player's PC by `service/install.ps1` (not redistributed)
+
+| What | Author | Licence |
+|---|---|---|
+| [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (speech to text) | OpenAI | MIT |
+| [Qwen3-TTS 12Hz 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) (voices) · [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | Alibaba Qwen team | Apache-2.0 |
+| [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) (fast Qwen3-TTS with CUDA graphs) | Andrés Marafioti | MIT |
+| [Piper](https://github.com/OHF-voice/piper1-gpl) (backup voices on the CPU) | Open Home Foundation / Rhasspy | GPL-3.0-or-later |
+| [Piper voices](https://huggingface.co/rhasspy/piper-voices) fr_FR tom / siwis, en_US ryan / amy | Rhasspy and the voices' datasets | each voice's `MODEL_CARD` |
+| [PyTorch](https://pytorch.org), [Transformers](https://github.com/huggingface/transformers), [Accelerate](https://github.com/huggingface/accelerate), [huggingface_hub](https://github.com/huggingface/huggingface_hub) | Meta / PyTorch Foundation, Hugging Face | BSD-3-Clause, Apache-2.0 |
+| [FastAPI](https://github.com/fastapi/fastapi), [Uvicorn](https://uvicorn.dev/), [python-soundfile](https://github.com/bastibe/python-soundfile), [NumPy](https://numpy.org), [ONNX Runtime](https://onnxruntime.ai) | their authors | MIT, BSD-3-Clause |
+| [uv](https://docs.astral.sh/uv/) (installs Python and the packages, if missing) | Astral | MIT / Apache-2.0 |
+
+## Online services (your own keys)
+
+- [Google Gemini API](https://ai.google.dev/) — NPC answers, and the voice design / Gemini voices.
+- [Groq](https://console.groq.com/) — NPC answers (models such as `qwen/qwen3.8-27b`, `openai/gpt-oss-120b`).
+
+Their terms apply to what you send them. Only text goes to Groq; Gemini receives the text, or your recorded line
+when the local service is not used. Nothing is sent to anyone else.
+
+## Runtime (not included)
+
+- [VODKA](https://github.com/skuza-oss/vodka) by skuza, or another runtime that loads ViceHook.
+- Microsoft Windows APIs: XAudio2, X3DAudio, WinHTTP, DPAPI (`CryptProtectData`, to keep your API keys encrypted), SAPI / OneCore voices.
+
+## Inspiration
+
+- *Scam With Your Friends* — the idea of doing the voice locally and sending only text to the AI. No code or data
+  from it is used.
+
+## Game
+
+Leonida Voices contains no game code, data or assets. GTA VI and its names are trademarks of Rockstar Games /
+Take-Two Interactive. This project is not affiliated with, endorsed or sponsored by them.
