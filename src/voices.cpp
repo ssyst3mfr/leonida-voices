@@ -400,6 +400,7 @@ struct Npc {
     // comportements durables, qui se combinent avec suivre / garder / conduire (fight_all, defend_me, attack_cops, hurry...)
     bool aggro = false, defend = false, copHunter = false, hurry = false, slow = false, stayInCar = false, fists = false;
     Entity foe;                  // celui qu'il combat en ce moment
+    Entity lastTgt;              // la derniere personne qu'on lui a designee ("tape-le" sans redire qui)
     uint64_t foeAt = 0, nextScan = 0, nextFight = 0, posted = 0, emoteUntil = 0;
     int paid = 0;           // argent recu du joueur pour un service (rappele a l'IA : il doit le faire)
     uint64_t paidAt = 0;
@@ -2593,7 +2594,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.1.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.1.1 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

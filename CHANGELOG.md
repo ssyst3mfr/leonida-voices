@@ -2,6 +2,23 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.1.1] — 2026-12-14
+
+### Fixed
+
+- **An NPC agreed to fight someone but did nothing.** The pose they took while talking (a game scenario) kept the fight
+  order from starting. It is now stopped before the fight, and a fist fight is no longer given up while they are still
+  closing in.
+- **"Go on, hit him"** without saying who again: the NPC now goes for the last person you pointed out, instead of doing
+  nothing.
+- After you paid an NPC for something, they kept saying "you already paid" and could do unrelated things. Once the paid
+  job is started, it is no longer brought up.
+
+### Docs
+
+- The menu is in **English** by default: **F3 → NPC language** switches the menu and the NPCs to French (and back).
+- Troubleshooting: why the local voices can take a few minutes to load on the first start.
+
 ## [1.1.0] — 2026-12-14
 
 The big "living NPCs" update: NPCs now move their lips, remember you, know what is going on around them, and can do
@@ -66,5 +83,6 @@ First release: talk to any NPC with your microphone (English or French), voices 
 or Windows), Gemini and Groq with free keys, about 100 actions and 60 animations, trust, fear and short memory, the F3
 menu, one-command install.
 
+[1.1.1]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.1
 [1.1.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.0.0

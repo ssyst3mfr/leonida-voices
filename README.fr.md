@@ -120,12 +120,15 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 
 ## Installation
 
-1. Télécharge **`LeonidaVoices-v1.1.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.1.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
 4. *(Conseillé)* Installe les voix locales : voir [Voix locales](#voix-locales-conseillé).
 5. Lance le jeu, charge ta partie, appuie sur **F3** et ajoute ta ou tes clés.
+
+> **Langue du menu.** Le menu F3 et les PNJ sont en **anglais** par défaut. Pour jouer en **français** : **F3** →
+> **NPC language** → **← →**. Ce seul réglage change le menu et la langue des PNJ (anglais ou français).
 
 ```
 vodka\
@@ -274,6 +277,8 @@ police**, de **se cacher**… Plusieurs choses à la fois, ça marche : *« Suis
 <p align="center"><img src="docs/images/menu.png" alt="Le menu F3" width="60%"></p>
 
 **↑ ↓** naviguer · **← →** régler · **Entrée** valider · **Suppr** effacer une clé · **F3** fermer.
+
+Le menu est en **anglais** par défaut ; **NPC language** (*Langue des PNJ* une fois en français) le passe en **français**, et inversement.
 L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ**.
 
 | Section | Réglage | Ce qu'il fait |
@@ -325,6 +330,7 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 | « IA : HTTP 400/403 » | Recolle ta clé (**F3** → clé → **Entrée**), après l'avoir recopiée sur le site |
 | « IA : HTTP 429 » | Limite gratuite atteinte : ajoute l'autre clé, change la **Priorité IA**, ou attends |
 | Service local : *pas installé* | Lance `mods\LeonidaVoices\service\install.bat`, ou règle `[local] home=` si tu l'as installé ailleurs |
+| Le service local reste sur *chargement des modèles…* plusieurs minutes | Le premier démarrage après avoir allumé le PC peut prendre 3 à 5 minutes : Windows lit (et Windows Defender analyse) les ~4 Go de bibliothèques des voix ; les démarrages suivants sont plus rapides. Ajouter le dossier des voix aux exclusions de Defender (Sécurité Windows → Protection contre les virus et menaces → Gérer les paramètres → Exclusions) peut accélérer |
 | Service local : *erreur* | Lis `service.log` dans le dossier du service. Vérifie que ton pilote NVIDIA est récent et que la carte a ~5 Go libres |
 | Voix robotique | Le moteur de voix est sur *Windows*, ou la voix de cet accent n'est pas encore prête (**Voix d'accent prêtes** → **Entrée**, il faut une clé Gemini) |
 | Le PNJ dit oui mais ne fait rien | Envoie les lignes de `LeonidaVoices.log` de ce moment dans une issue |

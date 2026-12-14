@@ -15,6 +15,7 @@ Vector3 vec(float x, float y, float z) {
     return v;
 }
 float flat(Vector3 a, Vector3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+bool g_actFailed = false;  // la derniere action n'a pas pu se faire (cible introuvable...)
 Ped nearTarget(int idx) { return idx >= 1 && idx <= int(g_near.size()) ? g_near[size_t(idx - 1)] : Ped{}; }
 
 // Point GPS de la carte (verifie par Kerosene, autodrive.cpp).
@@ -369,6 +370,9 @@ void fightTask(Npc& n) {
     if (inVehicle(n.ped)) {  // en voiture : il tire par la fenetre au lieu de descendre
         vh::invoke<void>(id::TASK_DRIVE_BY, n.ped, n.foe, Entity{}, vec(0, 0, 0), 60.f, 70, TRUE, joaat("FIRING_PATTERN_FULL_AUTO"));
     } else {
+        // une attitude ou une animation (scenario) en cours garde la main sur l'ordre de combat : on l'arrete net
+        n.pose = 0, n.poseOk = false;
+        if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped)) vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, TRUE, FALSE);
         if (n.fists) equipFists(n.ped);
         vh::invoke<void>(id::TASK_COMBAT_PED, n.ped, n.foe, 0u, 0, 0, 0);
     }
@@ -447,7 +451,9 @@ bool combatTick(Npc& n, uint64_t t) {
         bool stuck = false;  // 12 s sans la blesser : increvable ou hors d'atteinte, il passe a la suivante
         if (!down && !atPlayer && t >= n.foeCheck) {
             const int h = hp(n.foe);
-            if (h >= n.foeHp) {
+            // aux poings, le temps d'arriver au contact : tant qu'il est au corps a corps, il n'est pas bloque
+            const bool brawling = n.fists && vh::invoke<bool>(id::IS_PED_IN_MELEE_COMBAT, n.ped) && t - n.foeAt < 40000;
+            if (h >= n.foeHp && !brawling) {
                 stuck = true;
                 if (n.skip.size() > 30) n.skip.erase(n.skip.begin());
                 n.skip.push_back(n.foe);
@@ -509,6 +515,8 @@ bool combatTick(Npc& n, uint64_t t) {
             return false;
         }
         if (t >= n.nextFight && (inVehicle(n.ped) || !vh::invoke<bool>(id::IS_PED_IN_COMBAT, n.ped, n.foe))) {
+            logf("combat %s : pas en combat, ordre relance (%.0f m, scenario %s)", n.name.c_str(), dist(coords(n.ped), coords(n.foe)),
+                 vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped) ? "oui" : "non");
             fightTask(n);
             n.nextFight = t + 4000;
         }
@@ -624,8 +632,9 @@ void applyOne(Npc& n, const Act& r) {
     const std::string& a = r.name;
     const Ped p = me();
     const Ped ped = n.ped;
-    const Ped t = nearTarget(r.tgt);
-    const bool tOk = t.valid() && exists(t);
+    Ped t = nearTarget(r.tgt);
+    bool tOk = t.valid() && exists(t);
+    if (tOk) n.lastTgt = t;
     const Vehicle myVeh = inVehicle(ped) ? vehicleOf(ped) : Vehicle{};
     const Vehicle pVeh = inVehicle(p) ? vehicleOf(p) : Vehicle{};
     const bool driving = myVeh.valid() && isDriverOf(ped, myVeh);
@@ -633,7 +642,12 @@ void applyOne(Npc& n, const Act& r) {
     const uint64_t tm = now();
     auto clear = [&] { vh::invoke<void>(id::CLEAR_PED_TASKS, ped, FALSE, FALSE); };
     auto needTarget = [&] {
-        if (!tOk) logf("action %s : cible %d inconnue", a.c_str(), r.tgt);
+        // "vas-y, tape-le" : l'IA ne redit pas qui ; c'est la derniere personne designee, si elle est encore la
+        if (!tOk && n.lastTgt.valid() && exists(n.lastTgt) && alive(n.lastTgt) && dist(coords(ped), coords(n.lastTgt)) < 40.f) {
+            t = n.lastTgt, tOk = true;
+            logf("action %s : cible %d inconnue, reprend la derniere designee", a.c_str(), r.tgt);
+        }
+        if (!tOk) logf("action %s : cible %d inconnue", a.c_str(), r.tgt), g_actFailed = true;
         return tOk;
     };
     auto post = [&](const char* what, uint64_t ms) { n.postAct = what, n.posted = tm + ms; };
@@ -966,7 +980,12 @@ bool foeAct(const std::string& a) { return a == "attack" || a == "fistfight" || 
 
 void runActs(Npc& n, const std::vector<Act>& acts) {
     for (size_t i = 0; i < acts.size(); ++i) {
+        g_actFailed = false;
         applyOne(n, acts[i]);
+        // paye pour un service : une fois une vraie action lancee, l'IA n'a plus a s'en souvenir comme "a faire"
+        const std::string& nm = acts[i].name;
+        if (n.paid > 0 && !g_actFailed && !instantAct(nm) && nm != "take_money" && nm != "talk_to" && nm != "none" && !nm.empty())
+            logf("%s : service paye fait (%s)", n.name.c_str(), nm.c_str()), n.paid = 0;
         const bool busy = n.chain != Npc::Chain::None || (foeAct(acts[i].name) && n.foe.valid());  // la suite attend la fin du combat
         if (!busy || i + 1 == acts.size()) continue;
         for (size_t j = i + 1; j < acts.size(); ++j) {

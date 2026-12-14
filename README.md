@@ -114,12 +114,15 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 
 ## Installation
 
-1. Download **`LeonidaVoices-v1.1.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Download **`LeonidaVoices-v1.1.1.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
 4. *(Recommended)* Install the local voices: see [Local voices](#local-voices-recommended).
 5. Start the game, load your save, press **F3** and add your key(s).
+
+> **Menu language.** The F3 menu and the NPCs are in **English** by default. To play in **French**: **F3** → **NPC language**
+> → **← →**. This one setting switches both the menu and what the NPCs say (English or French).
 
 ```
 vodka\
@@ -267,6 +270,8 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 
 **↑ ↓** move · **← →** change · **Enter** select · **Delete** clear a key · **F3** close.
 
+The menu is in **English** by default; **NPC language** switches it (and the NPCs) to **French** and back.
+
 | Section | Setting | What it does |
 |---|---|---|
 | | **Mod enabled** | Turns the mod on or off |
@@ -316,6 +321,7 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 | "AI: HTTP 400/403" | Paste your key again (**F3** → key → **Enter**) — copy it again from the website first |
 | "AI: HTTP 429" | Free limit reached: add the other key, change **AI priority**, or wait |
 | Local service: *not installed* | Run `mods\LeonidaVoices\service\install.bat`, or set `[local] home=` if you installed it elsewhere |
+| Local service stays on *loading models…* for minutes | The first start after turning on the PC can take 3 to 5 minutes while Windows reads (and Windows Defender scans) the ~4 GB of voice libraries; the next starts are faster. Adding the voices folder to the Defender exclusions (Windows Security → Virus & threat protection → Manage settings → Exclusions) can speed it up |
 | Local service: *error* | Read `service.log` in the service folder. Check your NVIDIA driver is recent and that the card has ~5 GB free |
 | Robotic voice | Voice engine is on *Windows*, or that accent voice is not ready yet (**Accent voices ready** → **Enter**, needs a Gemini key) |
 | The NPC agrees but does nothing | Send the lines of `LeonidaVoices.log` around that moment in an issue |
