@@ -78,24 +78,26 @@ function bars(top, bot) {
 // ---------------------------------------------------------------- hero (banner, cover, 16:9)
 function hero() {
   corners(L);
-  bars(['<span class="dot"></span>GTA VI Mod · Leonida', VERSION + ' · by syst3m']);
+  const card = view === 'banner169';  // carte PortWatch : pastilles sur les coins du haut, bandes haut/bas rognees
+  if (!card) bars(['<span class="dot"></span>GTA VI Mod · Leonida', VERSION + ' · by syst3m']);
+  const top0 = card ? H * 0.2 : H * 0.17;
   const big = Math.min(W * 0.155, H * 0.36);
-  const box = el('div', null, null, `position:absolute;left:0;right:0;top:${H * 0.17}px;text-align:center`);
+  const box = el('div', null, null, `position:absolute;left:0;right:0;top:${top0}px;text-align:center`);
   box.appendChild(el('div', 'light', 'L E O N I D A', `font-size:${big * 0.2}px;letter-spacing:.55em;color:var(--muted);margin-bottom:${big * 0.06}px;padding-left:.55em`));
   box.appendChild(el('div', 'cond', 'VOICES', `font-size:${big}px;text-shadow:0 0 60px rgba(255,255,255,.18)`));
   box.appendChild(el('div', 'disp', 'Talk to anyone in Leonida. They answer with their own voice &mdash; and they act.',
     `font-size:${Math.max(17, big * 0.135)}px;color:#d6d6d6;margin-top:${big * 0.17}px;font-weight:350;letter-spacing:.005em`));
   L.appendChild(box);
   const wh = big * 0.95;
-  const wv = el('div', null, null, `position:absolute;left:${W * 0.04}px;right:${W * 0.04}px;top:${H * 0.17 + big * 0.24 + (big * 0.86 - wh) / 2 + big * 0.06}px;height:${wh}px;display:flex;justify-content:center;opacity:.16;z-index:0`);
+  const wv = el('div', null, null, `position:absolute;left:${W * 0.04}px;right:${W * 0.04}px;top:${top0 + big * 0.24 + (big * 0.86 - wh) / 2 + big * 0.06}px;height:${wh}px;display:flex;justify-content:center;opacity:.16;z-index:0`);
   wv.appendChild(wave(Math.round(W * 0.92 / 9), wh, { gap: 6 }));
   L.insertBefore(wv, L.firstChild);
   const stats = [['177', 'actions'], ['Voice', 'or keyboard'], ['Local', 'voices on your PC'], ['Free', 'AI keys']];
-  const row = el('div', null, null, `position:absolute;left:50%;transform:translateX(-50%);bottom:${H * 0.085}px;display:flex;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)`);
+  const row = el('div', null, null, `position:absolute;left:50%;transform:translateX(-50%);bottom:${card ? H * 0.15 : H * 0.085}px;display:flex;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)`);
   stats.forEach(([a, b], i) => {
     const c = el('div', null, null, `padding:${H * 0.022}px ${W * 0.022}px;text-align:center;${i ? 'border-left:1px solid var(--line)' : ''}`);
     c.appendChild(el('div', 'cond', a, `font-size:${H * 0.065}px;line-height:1`));
-    c.appendChild(el('div', 'mono', b, `font-size:${Math.max(10, H * 0.02)}px;margin-top:6px;letter-spacing:.16em`));
+    c.appendChild(el('div', 'mono', b, `font-size:${Math.max(10, H * 0.02)}px;margin-top:6px;letter-spacing:.16em;white-space:nowrap`));
     row.appendChild(c);
   });
   L.appendChild(row);
