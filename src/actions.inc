@@ -5,6 +5,23 @@
 // ---------------------------------------------------------------------------------------------------------------
 std::deque<std::function<void()>> g_gameJobs;  // executees dans actionFiber (peuvent attendre avec WAIT)
 void gameJob(std::function<void()> f) { g_gameJobs.push_back(std::move(f)); }
+// Taches longues (police, arrestation, tenue) : leurs propres fibres, pour ne pas bloquer l'argent, les armes et les
+// autres actions pendant qu'elles attendent (la police attendait 90 s sur place et retardait tout le reste).
+std::deque<std::function<void()>> g_longJobs;
+void longJob(std::function<void()> f) { g_longJobs.push_back(std::move(f)); }
+void longLoop() {
+    while (true) {
+        if (!g_longJobs.empty()) {
+            std::function<void()> job = std::move(g_longJobs.front());
+            g_longJobs.pop_front();
+            job();
+        }
+        WAIT(0);
+    }
+}
+void longFiber1() { longLoop(); }
+void longFiber2() { longLoop(); }
+void longFiber3() { longLoop(); }
 
 constexpr uint32_t kDefaultPistol = 0x5875B5DCu;  // Klose K17, un vrai pistolet du jeu (boutique du mode zombie)
 constexpr int kCalmStyle = 786603, kFastStyle = 786468, kWildStyle = 1074528293 | 256 | 512 | 2097152;
@@ -16,6 +33,49 @@ Vector3 vec(float x, float y, float z) {
 }
 float flat(Vector3 a, Vector3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 void callCops(const Ped& caller, const Ped& suspect);
+bool downed(const Ped& p);
+// Arreter un PNJ. TASK_ARREST_PED ne marche que contre le joueur (les scripts du jeu ne l'utilisent que sur lui, vu avec
+// SixNG) : pour un PNJ, on fait comme les missions du jeu. L'agent court vers lui, le suspect leve les mains, puis
+// l'agent lui passe les menottes (CUFF_PED). Arme ou en train de se battre : l'agent le neutralise.
+void arrestJob(Ped cop, Ped suspect, std::string copName) {
+    longJob([cop, suspect, copName] {
+        if (!exists(cop) || !exists(suspect) || downed(suspect)) return;
+        const Ped p = me();
+        if (suspect == p) {  // le joueur : la vraie arrestation du jeu (reglages repris des scripts)
+            vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, cop, FALSE);
+            vh::invoke<void>(id::SET_PED_CONFIG_FLAG, cop, 146, TRUE);
+            return vh::invoke<void>(id::TASK_ARREST_PED, cop, p);
+        }
+        if (vh::invoke<bool>(id::IS_PED_ARMED, suspect, 6) || vh::invoke<bool>(id::IS_PED_SHOOTING, suspect)) {
+            logf("arrestation : le suspect est arme, %s le neutralise", copName.c_str());
+            return vh::invoke<void>(id::TASK_COMBAT_PED, cop, suspect, 0u, 0, 0, 0);
+        }
+        vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, cop, TRUE);
+        vh::invoke<void>(id::CLEAR_PED_TASKS, cop, FALSE, FALSE);
+        vh::invoke<void>(id::TASK_GO_TO_ENTITY, cop, suspect, 20000, 1.4f, 2.0f);
+        // le suspect s'arrete et leve les mains face a l'agent
+        vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, suspect, TRUE);
+        vh::invoke<void>(id::CLEAR_PED_TASKS, suspect, FALSE, FALSE);
+        vh::invoke<void>(id::TASK_HANDS_UP, suspect, 25000, cop, -1, 0);
+        const uint64_t until = now() + 20000;
+        while (now() < until && exists(cop) && exists(suspect) && alive(cop) && !downed(suspect) && dist(coords(cop), coords(suspect)) > 1.7f) WAIT(100);
+        if (!exists(cop) || !exists(suspect) || !alive(cop) || downed(suspect)) return;
+        if (dist(coords(cop), coords(suspect)) > 3.f) {
+            vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, suspect, FALSE);
+            return logf("arrestation : %s n'arrive pas jusqu'au suspect", copName.c_str());
+        }
+        vh::invoke<void>(id::TASK_TURN_PED_TO_FACE_ENTITY, cop, suspect, 3000, 0.f, 0.f, 0.f);
+        WAIT(800);
+        vh::invoke<void>(id::SET_PED_CONFIG_FLAG, suspect, 237, TRUE);  // comme le script du jeu avant les menottes
+        vh::invoke<void>(id::CLEAR_PED_TASKS, suspect, FALSE, FALSE);
+        safe<void>(id::CUFF_PED, suspect);
+        WAIT(1500);
+        const bool cuffed = safe<bool>(id::IS_PED_CUFFED, suspect);
+        logf("arrestation : %s %s", copName.c_str(), cuffed ? "a passe les menottes au suspect" : "a arrete le suspect (le jeu ne confirme pas les menottes)");
+        status(fmt(C.french ? "%s a arr\xC3\xAAt\xC3\xA9 le suspect" : "%s arrested the suspect", copName.c_str()), 5000);
+        vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, cop, FALSE);
+    });
+}
 bool g_actFailed = false;  // la derniere action n'a pas pu se faire (cible introuvable...)
 Ped nearTarget(int idx) { return idx >= 1 && idx <= int(g_near.size()) ? g_near[size_t(idx - 1)] : Ped{}; }
 
@@ -158,7 +218,7 @@ bool playScenario(Npc& n, const char* act) {
         const char* closest = an.find("dance") != std::string::npos || an == "twerk" || an == "flirt" ? "dance"
                            : an == "burpees" || an == "curls" || an == "deadlift" || an == "stretch" ? "stretch"
                            : an == "get_high" || an == "stoned" ? "smoke" : nullptr;
-        if (an == "twerk" || an == "flirt" || an == "dance_latin" || an == "dance_drunk")  // danses sexy qui existent pour les deux
+        if (an == "twerk" || an == "flirt" || an == "dance_latin" || an == "dance_drunk" || an == "dance_sexy")  // danses sexy qui existent pour les deux
             for (uint32_t h : {0xEF048FFDu, 0xD5B73992u, 0x777E1C7Eu, 0x1A2F6C3Cu, 0x92CC5281u, 0x07A03705u, 0x05FC4868u})
                 if (std::find(tries.begin(), tries.end(), h) == tries.end()) tries.push_back(h);
         for (const char* back : {closest, closest && strcmp(closest, "dance") == 0 ? "dance_rock" : nullptr, "cheer"}) {
@@ -421,6 +481,7 @@ Ped scanFoe(Npc& n) {
     // un flic, un soldat, un vigile... ne se bat pas contre son propre groupe (le jeu le laisse vise dans le vide)
     const uint32_t myGroup = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, n.ped);
     const bool corps = isCop(n.group) || n.group == "ARMY" || n.group == "SECURITY_GUARD" || n.group == "PRIVATE_SECURITY" ||
+                       n.group == "REL_GUARD" || n.group == "REL_BOUNCER" || n.group.rfind("REL_GANG", 0) == 0 ||
                        n.group == "FIREMAN" || n.group == "MEDIC";
     Ped best;
     float bestScore = 1e9f;
@@ -906,7 +967,7 @@ void applyOne(Npc& n, const Act& r) {
         if (!driving) return status(C.french ? "Il ne conduit pas" : "They aren't driving");
         const Vehicle v = myVeh;
         vh::invoke<void>(id::TASK_VEHICLE_TEMP_ACTION, ped, v, 1, 4500);
-        gameJob([v] {
+        longJob([v] {
             vh::invoke<void>(id::SET_VEHICLE_BURNOUT, v, TRUE);
             WAIT(4000);
             if (exists(v)) vh::invoke<void>(id::SET_VEHICLE_BURNOUT, v, FALSE);
@@ -972,7 +1033,7 @@ void applyOne(Npc& n, const Act& r) {
     else if (a == "heal_me") startChain(n, Npc::Chain::Heal, a);
     // --- police
     else if (a == "arrest_player") vh::invoke<void>(id::TASK_ARREST_PED, ped, p);
-    else if (a == "arrest") { if (needTarget()) vh::invoke<void>(id::TASK_ARREST_PED, ped, t); }
+    else if (a == "arrest") { if (needTarget()) clear(), arrestJob(ped, t, n.name); }
     else if (a == "add_wanted") vh::invoke<void>(id::VI_RAISE_PLAYER_WANTED_LEVEL, p, 1);
     else if (a == "call_police") {  // pas d'avis de recherche pour le joueur : une patrouille vient sur place
         vh::invoke<void>(id::TASK_START_SCENARIO_IN_PLACE_HASH, ped, joaat("stand_cellphone"), -1, TRUE, 0u, -1.0f, FALSE);

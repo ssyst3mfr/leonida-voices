@@ -353,9 +353,18 @@ std::string heldWeapon(const Ped& p) {
 // Groupes connus (relations du jeu). Les inconnus sont notes dans le journal pour completer la liste.
 std::string groupOf(const Ped& p) {
     const uint32_t h = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, p);
-    static const char* known[] = {"COP", "POLICE", "SECURITY_GUARD", "PRIVATE_SECURITY", "ARMY", "FIREMAN", "MEDIC", "CIVMALE",
-                                  "CIVFEMALE", "GANG_1", "GANG_2", "GANG_9", "GANG_10", "AMBIENT_GANG_LOST", "AMBIENT_GANG_MEXICAN",
-                                  "AMBIENT_GANG_FAMILY", "AMBIENT_GANG_BALLAS", "AMBIENT_GANG_CULT", "HATES_PLAYER", "PLAYER", "DEALER", "PRISONER"};
+    // groupes de GTA VI (noms retrouves dans common.rpf avec SixNG), puis ceux de GTA V au cas ou
+    static const char* known[] = {"COP", "PLAYER", "CIV", "GEN_POP", "CITY_URBAN", "VICECITY_LOCALS", "TOURIST_YOUNG", "TOURIST_MID_OLD",
+                                  "SNOBBY_FASHIONABLE", "SHABBY_HOMELESS", "REL_SERVICE", "REL_GUARD", "REL_BOUNCER", "REL_CONSTRUCTION",
+                                  "REL_BOATING", "REL_PED_BRAWLERS", "REL_HATE_ALL_PEDS", "REL_HATE_ALL_PEDS_BUT_PLAYER", "REL_PLAYER_ENEMY",
+                                  "REL_PLAYER_DISLIKE", "REL_PLAYER_LIKE", "REL_PLAYER_ALLY", "REL_PLAYER_COP", "REL_COMPANION_GROUP",
+                                  "REL_RE_ENEMY", "REL_GANG", "REL_GANG_3AM_CLUB", "REL_GANG_CASHCITY", "REL_GANG_FAP", "REL_GANG_FINAL_CHAPTER",
+                                  "REL_GANG_GRAVELLIS", "REL_GANG_GUARDIA", "REL_GANG_KINGFISHERS", "REL_GANG_KOLT_AND_ASSOCIATES",
+                                  "REL_GANG_LA_POLILLA_NEGRA", "REL_GANG_M7", "REL_GANG_PTT", "REL_GANG_RUSSIANMAFIA", "REL_GANG_SAN_4_SAN",
+                                  "REL_PILL_GANG", "REL_BILL_MAFIA", "REL_WILD_ANIMAL", "REL_WILD_ANIMAL_BIRD", "REL_WILD_ANIMAL_PREDATOR",
+                                  "REL_DOMESTICATED_ANIMAL", "REL_DOMESTICATED_PET_ANIMAL", "REL_ALLIGATOR", "REL_BOAR", "REL_ARCADE_ZOMBIE",
+                                  "POLICE", "SECURITY_GUARD", "PRIVATE_SECURITY", "ARMY", "FIREMAN", "MEDIC", "CIVMALE", "CIVFEMALE",
+                                  "HATES_PLAYER", "DEALER", "PRISONER"};
     for (const char* k : known)
         if (joaat(k) == h) return k;
     static std::vector<uint32_t> seen;
@@ -363,7 +372,19 @@ std::string groupOf(const Ped& p) {
     return {};
 }
 
-bool isCop(const std::string& g) { return g == "COP" || g == "POLICE"; }
+bool isCop(const std::string& g) { return g == "COP" || g == "POLICE" || g == "REL_PLAYER_COP"; }
+// Ce que le groupe dit de la personne, pour l'IA ("" : un passant ordinaire)
+const char* groupTag(const std::string& g) {
+    if (isCop(g)) return "cop ";
+    if (g.find("GANG") != std::string::npos || g.find("MAFIA") != std::string::npos) return "gang member ";
+    if (g == "REL_GUARD" || g == "REL_BOUNCER" || g == "SECURITY_GUARD" || g == "PRIVATE_SECURITY") return "security ";
+    if (g.rfind("TOURIST", 0) == 0) return "tourist ";
+    if (g == "SHABBY_HOMELESS") return "homeless ";
+    if (g == "SNOBBY_FASHIONABLE") return "posh ";
+    if (g == "REL_CONSTRUCTION") return "construction worker ";
+    if (g == "REL_HATE_ALL_PEDS" || g == "REL_PLAYER_ENEMY") return "hostile ";
+    return "";
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // PNJ avec qui on a parle
@@ -413,6 +434,8 @@ struct Npc {
     uint64_t nextLips = 0, poseAt = 0, nextFace = 0, poseCheck = 0, poseSince = 0;
     uint32_t pose = 0;
     std::vector<uint32_t> badPose;  // attitudes que le jeu a refusees pour ce PNJ
+    uint64_t gestUntil = 0, gestReq = 0;  // geste de conversation en cours / dictionnaire demande a
+    int gestWant = 0, lastGest = -1;      // geste en attente de son dictionnaire (index + 1), dernier joue
     // animation demandee : les scenarios a essayer encore si le jeu refuse celui en cours, et quand verifier
     std::vector<uint32_t> scenTry;
     uint64_t scenCheck = 0;
@@ -854,7 +877,7 @@ std::string context(Npc& n) {
         g_near.push_back(o);
         const Npc* k = findNpc(o);  // quelqu'un qu'on connait : son prenom
         const std::string doing = g_near.size() <= 5 ? pedDoing(o) : std::string();
-        nearTxt += fmt("%s%zu %s%s%s %.0fm %s%s%s%s", nearTxt.empty() ? "" : "; ", g_near.size(), isCop(groupOf(o)) ? "cop " : "",
+        nearTxt += fmt("%s%zu %s%s%s %.0fm %s%s%s%s", nearTxt.empty() ? "" : "; ", g_near.size(), groupTag(groupOf(o)),
                        vh::invoke<bool>(id::IS_PED_MALE, o) ? "man" : "woman", k ? (" " + k->name + (k->aka.empty() ? "" : " aka " + k->aka)).c_str() : "", dd,
                        direction(n.ped, coords(o)).c_str(), inVehicle(o) ? " in car" : "",
                        vh::invoke<bool>(id::IS_PED_ARMED, o, 6) ? " armed" : "", doing.empty() ? "" : (" " + doing).c_str());
@@ -1274,7 +1297,8 @@ void speak(int voice, int pitch, int rate, const std::string& text, const std::s
 // ---------------------------------------------------------------------------------------------------------------
 // Affichage
 // ---------------------------------------------------------------------------------------------------------------
-const uint32_t kAccent = 0x2EC4B6FF, kText = 0xF2EEE6FF, kGrey = 0x9A968EFF, kWarn = 0xE0A040FF, kBad = 0xE04848FF;
+// theme noir et blanc (comme les images du depot)
+const uint32_t kAccent = 0xFFFFFFFF, kText = 0xF2F2F2FF, kGrey = 0x9A9A9AFF, kWarn = 0xC8C8C8FF, kBad = 0xFFFFFFFF;
 
 struct Subtitle {
     std::string who, text;
@@ -1285,10 +1309,24 @@ Subtitle g_sub;
 std::string g_status;  // ligne d'etat (ecoute, reflexion, erreurs)
 uint64_t g_statusUntil = 0;
 
+// Notifications : cartes empilees en haut a droite (3 au plus), la meme ligne repetee prolonge sa carte.
+struct Toast {
+    std::string text;
+    uint64_t at = 0, until = 0;
+    float y = -1.f;  // position affichee (glisse vers sa place)
+};
+std::deque<Toast> g_toasts;
+
 void status(const std::string& s, uint64_t ms = 4000) {
     g_status = s;
     g_statusUntil = now() + ms;
     logf("etat : %s", s.c_str());
+    if (s.empty()) return;
+    const uint64_t t = now();
+    for (Toast& o : g_toasts)
+        if (o.text == s && t < o.until) return void(o.until = std::max(o.until, t + ms));
+    g_toasts.push_back({s, t, t + std::max<uint64_t>(ms, 1800)});
+    while (g_toasts.size() > 3) g_toasts.pop_front();
 }
 
 std::vector<std::string> wrapText(const std::string& t, size_t width) {
@@ -1318,20 +1356,6 @@ uint32_t moodColor(const std::string& m) {
     return kAccent;
 }
 
-void drawSubtitle() {
-    const uint64_t t = now();
-    if (C.subtitles && t < g_sub.until) {
-        const auto lines = wrapText(g_sub.text, 70);
-        const float lh = 0.032f, y0 = 0.82f - lh * float(lines.size());
-        drawRect(0.18f, y0 - 0.04f, 0.64f, lh * float(lines.size()) + 0.055f, 0x000000A8);
-        drawText(g_sub.who.c_str(), 0.5f, y0 - 0.034f, 0.024f, g_sub.color, 1);
-        for (size_t i = 0; i < lines.size(); ++i) drawText(lines[i].c_str(), 0.5f, y0 + lh * float(i), 0.028f, kText, 1);
-    }
-    if (t < g_statusUntil && !g_status.empty()) {
-        drawRect(0.30f, 0.885f, 0.40f, 0.035f, 0x000000A0);
-        drawText(g_status.c_str(), 0.5f, 0.89f, 0.022f, kWarn, 1);
-    }
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Conversation : touche maintenue -> enregistrement -> IA -> reponse
@@ -1387,21 +1411,56 @@ void faceAndListen(Npc& n) {
 // Attitudes possibles selon l'humeur (hash des scenarios, etiquettes de Kerosene : ce que le jeu joue vraiment).
 // A chaque replique il en change, pour bouger en parlant (le jeu n'a pas de gestes "parler" jouables seuls).
 std::vector<uint32_t> posePool(const Npc& n) {
+    // seulement des postures "debout a discuter" : pas de squats, de musculation, de rayon de magasin ni d'objet a utiliser
+    // (noms verifies dans data/scenarios.tsv et data/anims.tsv)
     const bool gang = n.group.find("GANG") != std::string::npos || n.group == "DEALER" || n.group == "HATES_PLAYER";
-    const std::vector<uint32_t> generic = {0x1704788Au, 0x80577B32u, 0x2CB2AB0Bu, 0x219B88D6u, 0x16B31DDDu, 0x72CD03E6u,  // Generic
-                                           0x27800188u, 0xC6315488u};                                                     // Wait
-    const std::vector<uint32_t> gangVibe = {0xE6B77638u, 0x5C7082E0u};                                                   // Gang Vibe
-    const std::vector<uint32_t> crossed = {0x03F4C5C7u, 0x240964F6u, 0xD80F2705u};                                       // Arms Crossed
-    if (n.mood == "angry") return gang ? std::vector<uint32_t>{0x209CE39Du, 0xE6B77638u, 0x03F4C5C7u} : crossed;
-    if (n.mood == "suspicious") return {0x03F4C5C7u, 0x240964F6u, 0x7D7D1A98u, 0xD09D982Du};
-    if (n.mood == "scared") return {0x151CCB19u};                    // Stressed
-    if (n.mood == "sad") return {0xCFC20DF1u, 0xCEAEE720u};          // Exhausted, Ill
-    if (n.mood == "drunk") return {0x3F43F172u, 0x2C43D2FFu};        // Drink Drunk, Smoke Drunk
-    if (n.mood == "flirty") return {0x08F52994u, 0xE6B77638u, 0x5C7082E0u};  // Flirty
-    std::vector<uint32_t> v = gang ? gangVibe : generic;
-    if (gang) v.insert(v.end(), generic.begin(), generic.begin() + 4);
-    if (n.mood == "happy" || n.mood == "amused") v.push_back(0x739EC644u);  // Cheer
-    return v;
+    const std::vector<uint32_t> generic = {0x1704788Au, 0x80577B32u, 0x219B88D6u,  // stand_generic #1 #2 #3
+                                           0x27800188u, 0xC6315488u};              // stand_wait #1 #2
+    const std::vector<uint32_t> crossed = {0x03F4C5C7u, 0x240964F6u, 0xD80F2705u};  // stand_armscrossed #1 #2 #3
+    const std::vector<uint32_t> gangVibe = {0xE6B77638u, 0x5C7082E0u, 0x209CE39Du};  // stand_generic_gangvibe, armscrossed_gangvibe
+    if (n.mood == "angry" || n.mood == "suspicious") return gang ? gangVibe : crossed;
+    if (n.mood == "scared") return {0x151CCB19u};                    // stand_stressed
+    if (n.mood == "drunk") return {0x3F43F172u, 0x2C43D2FFu};        // stand_drink_drunk, stand_smoke_drunk
+    if (n.mood == "flirty") return n.male ? (gang ? gangVibe : generic) : std::vector<uint32_t>{0x08F52994u};  // stand_flirty
+    if (n.mood == "sad") return {0x27800188u, 0xC6315488u, 0x240964F6u};  // attendre, bras croises
+    return gang ? gangVibe : generic;
+}
+
+// En parlant : gestes de conversation du jeu (mains, epaules, tete) choisis selon l'humeur, l'un apres l'autre.
+#include "talkclips.inc"
+void playClip(const Ped& p, uint32_t dict, uint32_t clip, int ms);
+int g_gestFails = 0;  // dictionnaires de gestes jamais charges : au bout de 3, retour aux attitudes
+uint8_t moodBit(const std::string& m) {
+    if (m == "happy" || m == "amused" || m == "flirty") return 2;
+    if (m == "angry") return 4;
+    if (m == "suspicious") return 8;
+    if (m == "scared") return 16;
+    if (m == "sad") return 32;
+    return 1;
+}
+void talkGesture(Npc& n, uint64_t t, bool talking) {
+    if (n.gestWant) {  // le dictionnaire se charge
+        const TalkClip& c = kTalkClips[n.gestWant - 1];
+        if (!vh::invoke<bool>(id::HAS_ANIM_DICT_LOADED, c.dict)) {
+            if (t - n.gestReq < 2500) return vh::invoke<void>(id::REQUEST_ANIM_DICT, c.dict);
+            n.gestWant = 0, n.gestUntil = t + 3000;
+            if (++g_gestFails == 3) logf("gestes : dictionnaires introuvables, retour aux attitudes");
+            return;
+        }
+        if (talking) playClip(n.ped, c.dict, c.clip, c.ms), n.lastGest = n.gestWant - 1, n.gestUntil = t + c.ms + uint64_t(irand(150, 700));
+        n.gestWant = 0;
+        return;
+    }
+    if (!talking || t < n.gestUntil) return;
+    const uint8_t bit = moodBit(n.mood);
+    const char sex = n.male ? 'm' : 'f';
+    std::vector<int> ok;
+    for (int i = 0; i < int(std::size(kTalkClips)); ++i)
+        if (kTalkClips[i].sex == sex && (kTalkClips[i].mood & bit) && i != n.lastGest) ok.push_back(i);
+    if (ok.empty()) return;
+    const int i = ok[size_t(irand(0, int(ok.size()) - 1))];
+    vh::invoke<void>(id::REQUEST_ANIM_DICT, kTalkClips[i].dict);
+    n.gestWant = i + 1, n.gestReq = t;
 }
 
 void talkPose(Npc& n, uint64_t t, bool talking) {
@@ -1424,6 +1483,11 @@ void talkPose(Npc& n, uint64_t t, bool talking) {
             return;
         }
     }
+    // gestes de conversation (le jeu les a pour tous) ; ivre : sa posture d'ivrogne
+    if (g_gestFails < 3 && n.mood != "drunk") {
+        if (n.pose) vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE), n.pose = 0;
+        return talkGesture(n, t, talking);
+    }
     if (n.pose && n.poseCheck && t >= n.poseCheck) {  // le jeu l'a-t-il vraiment lancee ?
         n.poseCheck = 0;
         if (!vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped)) {
@@ -1437,10 +1501,8 @@ void talkPose(Npc& n, uint64_t t, bool talking) {
     if (ok.empty()) return;
     const bool inPool = std::find(ok.begin(), ok.end(), n.pose) != ok.end();
     // nouvelle replique (ou longue tirade) : il change d'attitude ; humeur changee : attitude de la nouvelle humeur
-    const bool newLine = talking && !n.poseTalk && t - n.poseSince > 4000;
-    const bool longLine = talking && t - n.poseSince > 9000;
     n.poseTalk = talking;
-    if (n.pose && inPool && !newLine && !longLine) return;
+    if (n.pose && inPool) return;  // meme humeur : il garde sa posture (changer a chaque replique faisait des gestes sans rapport)
     uint32_t h = ok[size_t(irand(0, int(ok.size()) - 1))];
     if (h == n.pose && ok.size() > 1) h = ok[(size_t(std::find(ok.begin(), ok.end(), h) - ok.begin()) + 1) % ok.size()];
     vh::invoke<void>(id::TASK_START_SCENARIO_IN_PLACE_HASH, n.ped, h, -1, TRUE, 0u, -1.0f, FALSE);
@@ -1588,7 +1650,36 @@ void cloudTurn(const TurnIn& in) {
 }
 
 // Reponse recue : memoire, humeur, sous-titre et voix (sauf si deja dite par le service local), puis l'action.
-void onReply(Ped who, const Reply& r, bool greet, int used, uint64_t ms, bool spoken, const std::string& groqModel) {
+// La danse demandee : l'IA prend souvent "dance" au hasard quand le joueur nomme un style. Les mots du joueur decident.
+void matchDance(Reply& r) {
+    std::string h;
+    for (char c : r.heard) h += char(std::tolower(static_cast<unsigned char>(c)));
+    auto has = [&](std::initializer_list<const char*> ws) {
+        for (const char* w : ws)
+            if (h.find(w) != std::string::npos) return true;
+        return false;
+    };
+    const char* want = has({"twerk"})                                                             ? "twerk"
+                       : has({"salsa", "latin", "bachata", "merengue", "reggaeton", "zouk", "kizomba"}) ? "dance_latin"
+                       : has({"hip hop", "hip-hop", "hiphop", "rap", "break", "smurf", "krump"})       ? "dance_hiphop"
+                       : has({"techno", "rave", "electro", "house", "teuf"})                          ? "dance_techno"
+                       : has({"rock", "metal", "headbang", "pogo"})                                   ? "dance_rock"
+                       : has({"sexy", "sensuel", "lap dance", "lapdance", "strip", "seduc"})          ? "dance_sexy"
+                       : has({"bourr", "drunk", "ivre", "torche"})                                    ? "dance_drunk"
+                       : has({"ridicule", "bizarre", "cringe", "chelou", "robot", "funny", "weird", "awkward", "nulle"}) ? "dance_cringe"
+                       : has({"slow", "doucement", "calme", "tranquille"})                            ? "dance_slow"
+                                                                                                      : nullptr;
+    if (!want) return;
+    for (Act& a : r.acts)
+        if ((a.name.rfind("dance", 0) == 0 || a.name == "twerk") && a.name != want) {
+            logf("danse : \"%s\" demande -> %s au lieu de %s", r.heard.c_str(), want, a.name.c_str());
+            a.name = want;
+        }
+}
+
+void onReply(Ped who, const Reply& r0, bool greet, int used, uint64_t ms, bool spoken, const std::string& groqModel) {
+    Reply r = r0;
+    matchDance(r);
     Npc* m = findNpc(who);
     const bool groq = !groqModel.empty();
     g_tokIn += uint64_t(r.inTokens), g_tokOut += uint64_t(r.outTokens);
@@ -2031,7 +2122,7 @@ void drawMenu() {
     const float a = std::min(1.f, float(now() - g_menuAt) / 160.f);  // ouverture : fondu + glissement
     const float ease = 1.f - (1.f - a) * (1.f - a);
 
-    const uint32_t kBg = 0x0B0F14F0, kHead = 0x111720F4, kLine = 0xFFFFFF14, kSub = 0x8A919BFF, kSec = 0x5C6470FF;
+    const uint32_t kBg = 0x0A0A0AF2, kHead = 0x141414F6, kLine = 0xFFFFFF16, kSub = 0x8E8E8EFF, kSec = 0x626262FF;
     const float W = 0.245f, x = 0.026f - 0.012f * (1.f - ease), y0 = 0.105f, padX = 0.0105f;
     const float rowH = 0.0262f, secH = 0.0255f, headH = 0.066f;
     const int maxVis = 17;
@@ -2077,16 +2168,16 @@ void drawMenu() {
     {
         std::string st;
         uint32_t dot;
-        if (!C.enabled) st = C.french ? "D\xC3\x89SACTIV\xC3\x89" : "DISABLED", dot = 0x6A707AFF;
+        if (!C.enabled) st = C.french ? "D\xC3\x89SACTIV\xC3\x89" : "DISABLED", dot = 0x5A5A5AFF;
         else if (C.voiceMode == 2) {
             const bool ok = svcReady();
             st = ok ? (C.french ? "LOCAL PR\xC3\x8AT" : "LOCAL READY") : "LOCAL...";
-            dot = ok ? 0x3DDC84FF : kWarn;
+            dot = ok ? 0xFFFFFFFF : fade(0xFFFFFFFF, 0.35f + 0.65f * float(now() / 400 % 2));
         } else st = C.voiceMode == 1 ? "GEMINI" : "WINDOWS", dot = kAccent;
         const std::string ai = C.aiOrder ? "GROQ  \xC2\xBB  GEMINI" : "GEMINI  \xC2\xBB  GROQ";
         const float xr = x + W - padX;
         roundRect(xr - 0.0085f / g_aspect, y0 + 0.0175f, 0.0085f / g_aspect, 0.0085f, 0.0043f, fade(dot, a));
-        menuText(st, xr - 0.014f / g_aspect, y0 + 0.0135f, 0.0145f, fade(0xD8DCE2FF, a), 2, 3);
+        menuText(st, xr - 0.014f / g_aspect, y0 + 0.0135f, 0.0145f, fade(0xDCDCDCFF, a), 2, 3);
         menuText(ai, xr, y0 + 0.036f, 0.0128f, fade(kSub, a), 2, 3);
     }
     // filet degrade sous l'en-tete
@@ -2122,21 +2213,21 @@ void drawMenu() {
             menuText("\xE2\x80\xBA", lx, ty + 0.0045f, 0.0175f, fade(kSec, a), 0, 3);
             lx += 0.009f;
         }
-        const uint32_t lc = !row.enabled ? 0x5E646EFF : sel ? 0xFFFFFFFF : 0xD9DCE1FF;
+        const uint32_t lc = !row.enabled ? 0x5A5A5AFF : sel ? 0xFFFFFFFF : 0xD6D6D6FF;
         menuText(label, lx, ty + 0.0045f, 0.0178f, fade(lc, a), 0, 3);
         const float xr = x + W - padX - 0.004f;
         if (row.label == (C.french ? "Tester le micro (3 s puis r\xC3\xA9\xC3\xA9" "coute)" : "Test the mic (3 s then playback)") && g_micTest == MicTest::Recording) {
             const float bw = 0.07f;
-            roundRect(xr - bw, ty + 0.0105f, bw, 0.005f, 0.0025f, fade(0x2A3038FF, a));
+            roundRect(xr - bw, ty + 0.0105f, bw, 0.005f, 0.0025f, fade(0x2C2C2CFF, a));
             roundRect(xr - bw, ty + 0.0105f, bw * std::min(1.f, g_cap.level() * 3.f), 0.005f, 0.0025f, fade(kAccent, a));
             continue;
         }
         if (isToggle(row.value)) {  // interrupteur
             const bool on = row.value == "Oui" || row.value == "Yes";
             const float th = 0.0135f, tw = 0.026f / g_aspect;
-            roundRect(xr - tw, ty + (rowH - th) / 2.f, tw, th, th / 2.f, fade(on ? kAccent : 0x353B45FF, a));
+            roundRect(xr - tw, ty + (rowH - th) / 2.f, tw, th, th / 2.f, fade(on ? 0xFFFFFFFF : 0x383838FF, a));
             const float k = th - 0.0036f, kx = on ? xr - k / g_aspect - 0.0018f / g_aspect : xr - tw + 0.0018f / g_aspect;
-            roundRect(kx, ty + (rowH - k) / 2.f, k / g_aspect, k, k / 2.f, fade(0xFFFFFFFF, a));
+            roundRect(kx, ty + (rowH - k) / 2.f, k / g_aspect, k, k / 2.f, fade(on ? 0x0A0A0AFF : 0x9A9A9AFF, a));
             continue;
         }
         std::string v = row.value;
@@ -2173,11 +2264,129 @@ void drawMenu() {
     float kx = x + padX;
     for (const Key& k : keys) {
         const float cw = std::max(0.018f / g_aspect * 1.2f, textW(k.cap, 0.0125f, 0.55f) + 0.009f / g_aspect * 1.2f);
-        roundRect(kx, y + 0.0095f, cw, 0.0165f, 0.004f, fade(0x232A33FF, a));
-        menuText(k.cap, kx + cw / 2.f, y + 0.0115f, 0.0125f, fade(0xE6E9EEFF, a), 1, (unsigned char)k.cap[0] >= 0x80 ? 0 : 3);
+        roundRect(kx, y + 0.0095f, cw, 0.0165f, 0.004f, fade(0x262626FF, a));
+        menuText(k.cap, kx + cw / 2.f, y + 0.0115f, 0.0125f, fade(0xEDEDEDFF, a), 1, (unsigned char)k.cap[0] >= 0x80 ? 0 : 3);
         const std::string t = C.french ? k.fr : k.en;
         menuText(t, kx + cw + 0.004f, y + 0.0115f, 0.0128f, fade(kSub, a), 0, 3);
         kx += cw + 0.004f + textW(t, 0.0128f) + 0.010f;
+    }
+}
+
+// ---- Sous-titres, notifications, bandeaux (noir et blanc) ----
+std::string spaced(const std::string& s) {  // "Vince" -> "V I N C E"
+    std::string o;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const unsigned char c = (unsigned char)s[i];
+        if (i && (c & 0xC0) != 0x80) o += ' ';
+        o += char(c < 0x80 ? std::toupper(c) : c);
+    }
+    return o;
+}
+
+std::vector<std::string> wrapW(const std::string& t, float size, float maxW, float k = 0.46f) {
+    std::vector<std::string> lines;
+    std::string cur, word;
+    for (size_t i = 0; i <= t.size(); ++i) {
+        if (i < t.size() && t[i] != ' ' && t[i] != '\n') {
+            word += t[i];
+            continue;
+        }
+        if (word.empty()) continue;
+        const std::string c2 = cur.empty() ? word : cur + " " + word;
+        if (!cur.empty() && textW(c2, size, k) > maxW) lines.push_back(cur), cur = word;
+        else cur = c2;
+        word.clear();
+    }
+    if (!cur.empty()) lines.push_back(cur);
+    return lines;
+}
+
+// texte avec une ombre douce dessous (lisible sur le ciel comme sur la route)
+void shadowText(const std::string& s, float x, float y, float size, uint32_t c, int align, int font, float a) {
+    menuText(s, x + 0.0009f, y + 0.0016f, size, fade(0x000000B0, a), align, font);
+    menuText(s, x, y, size, fade(c, a), align, font);
+}
+
+void drawSubtitle() {
+    const uint64_t t = now();
+    static uint64_t since = 0, lastFrame = 0;
+    if (!C.subtitles || t >= g_sub.until || g_sub.text.empty()) return;
+    updateAspect();
+    if (t - lastFrame > 300) since = t;  // il vient d'apparaitre : fondu d'entree
+    lastFrame = t;
+    const float a = std::min({1.f, float(t - since) / 180.f, float(g_sub.until - t) / 260.f});
+    const float ease = 1.f - (1.f - a) * (1.f - a);
+
+    const float size = 0.0255f, lh = 0.0325f, maxW = 0.50f, padX = 0.020f, padT = 0.013f;
+    const std::vector<std::string> lines = wrapW(g_sub.text, size, maxW);
+    const std::string name = spaced(g_sub.who);
+    float w = textW(name, 0.0118f, 0.55f);
+    for (const std::string& l : lines) w = std::max(w, textW(l, size));
+    const float W = w + 2.f * padX, nameH = 0.0215f;
+    const float H = padT + nameH + lh * float(lines.size()) + 0.010f;
+    const float bottom = 0.905f + 0.008f * (1.f - ease), x = 0.5f - W / 2.f, y = bottom - H;
+
+    for (int i = 3; i >= 1; --i)  // ombre portee
+        roundRect(x - 0.0025f * i / g_aspect, y - 0.0025f * i + 0.004f, W + 0.005f * i / g_aspect, H + 0.005f * i, 0.014f, fade(0x0000001E, a));
+    roundRect(x, y, W, H, 0.011f, fade(0x0A0A0AD6, a));
+    roundRect(x, y, W, H * 0.45f, 0.011f, fade(0xFFFFFF07, a));  // reflet discret en haut
+
+    // nom : majuscules espacees, puis un petit filet
+    menuText(name, 0.5f, y + padT - 0.002f, 0.0118f, fade(0xFFFFFFFF, a), 1, 2);
+    const float lw = 0.028f;
+    drawRect(0.5f - lw / 2.f, y + padT + 0.0145f, lw, 0.0012f, fade(0xFFFFFF70, a));
+    for (size_t i = 0; i < lines.size(); ++i)
+        shadowText(lines[i], 0.5f, y + padT + nameH + lh * float(i), size, 0xF4F4F4FF, 1, 3, a);
+}
+
+void drawToasts() {
+    const uint64_t t = now();
+    while (!g_toasts.empty() && t >= g_toasts.front().until) g_toasts.pop_front();
+    if (g_toasts.empty()) return;
+    updateAspect();
+    const float right = 0.982f, size = 0.0158f, lh = 0.0205f, padX = 0.012f, maxW = 0.21f;
+    float target = 0.115f;
+    for (Toast& o : g_toasts) {
+        const std::vector<std::string> lines = wrapW(o.text, size, maxW);
+        float w = textW("LEONIDA VOICES", 0.0098f, 0.6f);
+        for (const std::string& l : lines) w = std::max(w, textW(l, size));
+        const float bar = 0.0030f / g_aspect * 1.4f;
+        const float W = std::max(0.13f, w + 2.f * padX + bar), H = 0.0125f + 0.0135f + lh * float(lines.size()) + 0.0105f;
+        if (o.y < 0.f) o.y = target;
+        o.y += (target - o.y) * 0.25f;
+        const float in = std::min(1.f, float(t - o.at) / 220.f), out = std::min(1.f, float(o.until - t) / 300.f);
+        const float a = std::min(in, out), slide = (1.f - in) * (1.f - in) * 0.05f;
+        const float x = right - W + slide, y = o.y;
+
+        for (int i = 2; i >= 1; --i)
+            roundRect(x - 0.002f * i / g_aspect, y - 0.002f * i + 0.003f, W + 0.004f * i / g_aspect, H + 0.004f * i, 0.011f, fade(0x00000020, a));
+        roundRect(x, y, W, H, 0.008f, fade(0x0A0A0AE6, a));
+        roundRect(x, y + 0.007f, bar, H - 0.014f, bar * g_aspect / 2.f, fade(0xFFFFFFFF, a));  // trait blanc a gauche
+        const float tx = x + bar + padX;
+        menuText("L E O N I D A   V O I C E S", tx, y + 0.0105f, 0.0098f, fade(0x8A8A8AFF, a), 0, 3);
+        for (size_t i = 0; i < lines.size(); ++i) menuText(lines[i], tx, y + 0.0245f + lh * float(i), size, fade(0xF4F4F4FF, a), 0, 3);
+        // temps restant : un fil qui raccourcit
+        const float left = std::clamp(float(o.until - t) / float(std::max<uint64_t>(1, o.until - o.at)), 0.f, 1.f);
+        drawRect(tx, y + H - 0.0045f, (W - (tx - x) - padX) * left, 0.0011f, fade(0xFFFFFF55, a));
+        target += H + 0.008f;
+    }
+}
+
+// bandeau en haut au centre : point blanc qui bat + texte (+ niveau du micro)
+void topPill(const std::string& text, float level, bool pulse) {
+    updateAspect();
+    const float size = 0.0150f, W = std::max(0.17f, textW(text, size, 0.5f) + 0.05f), H = level >= 0.f ? 0.046f : 0.034f;
+    const float x = 0.5f - W / 2.f, y = 0.045f;
+    roundRect(x - 0.002f / g_aspect, y - 0.002f + 0.003f, W + 0.004f / g_aspect, H + 0.004f, 0.019f, 0x00000024);
+    roundRect(x, y, W, H, std::min(0.017f, H / 2.f), 0x0A0A0AE6);
+    const float d = 0.0085f, ph = pulse ? 0.55f + 0.45f * std::sin(float(now() % 1000) / 1000.f * 6.2832f) : 1.f;
+    const float tw = textW(text, size, 0.5f), sx = 0.5f - (tw + d / g_aspect + 0.008f) / 2.f;
+    roundRect(sx, y + 0.0128f, d / g_aspect, d, d / 2.f, fade(0xFFFFFFFF, ph));
+    menuText(text, sx + d / g_aspect + 0.008f, y + 0.0085f, size, 0xF4F4F4FF, 0, 3);
+    if (level >= 0.f) {
+        const float bw = W - 0.04f, bx = 0.5f - bw / 2.f, by = y + H - 0.0115f;
+        roundRect(bx, by, bw, 0.0040f, 0.002f, 0x2C2C2CFF);
+        roundRect(bx, by, bw * std::clamp(level, 0.f, 1.f), 0.0040f, 0.002f, 0xFFFFFFFF);
     }
 }
 
@@ -2277,7 +2486,7 @@ void drawTyping() {
     const std::string who = n ? n->name : std::string(vh::invoke<bool>(id::IS_PED_MALE, g_typeCands[g_typeSel]) ? (C.french ? "cet homme" : "this man") : (C.french ? "cette femme" : "this woman"));
     const float W = 0.42f, H = 0.088f, x = 0.5f - W / 2.f, y = 0.80f;
     updateAspect();
-    roundRect(x, y, W, H, 0.010f, 0x0D1014EE);
+    roundRect(x, y, W, H, 0.010f, 0x0B0B0BEE);
     roundRect(x, y, 0.0032f / g_aspect * 1.6f, H, 0.0016f, kAccent);
     std::string title = (C.french ? "\xC3\x89" "crire \xC3\xA0 " : "Type to ") + who;
     if (g_typeCands.size() > 1) title += fmt("   \xE2\x86\x90 %zu/%zu \xE2\x86\x92", g_typeSel + 1, g_typeCands.size());
@@ -2389,19 +2598,17 @@ void drawRecording() {
     if (!g_recording) return;
     const Npc* n = findNpc(g_talkTo);
     const std::string who = n ? n->name : "?";
-    drawRect(0.40f, 0.06f, 0.20f, 0.045f, 0x000000B0);
-    drawRect(0.40f, 0.06f, 0.004f, 0.045f, kBad);
-    drawText(fmt(C.french ? "\xE2\x97\x8F  Tu parles \xC3\xA0 %s" : "\xE2\x97\x8F  Talking to %s", who.c_str()).c_str(), 0.5f, 0.066f, 0.02f, kText, 1);
-    drawRect(0.42f, 0.093f, 0.16f, 0.006f, 0x303030FF);
-    drawRect(0.42f, 0.093f, 0.16f * std::min(1.f, g_cap.level() * 3.f), 0.006f, kBad);
+    topPill(fmt(C.french ? "Tu parles \xC3\xA0 %s" : "Talking to %s", who.c_str()), std::min(1.f, g_cap.level() * 3.f), true);
 }
 
 void drawThinking() {
-    if (!g_waiting) return;
+    if (!g_waiting || g_recording) return;
+    const Npc* n = findNpc(g_talkTo);
+    std::string s = n ? fmt(C.french ? "%s r\xC3\xA9" "fl\xC3\xA9" "chit" : "%s is thinking", n->name.c_str())
+                      : std::string(C.french ? "R\xC3\xA9" "flexion" : "Thinking");
     const int dots = int(now() / 350 % 4);
-    std::string s = C.french ? "r\xC3\xA9" "fl\xC3\xA9" "chit" : "thinking";
-    for (int i = 0; i < dots; ++i) s += '.';
-    drawText(s.c_str(), 0.5f, 0.07f, 0.02f, kGrey, 1);
+    for (int i = 0; i < 3; ++i) s += i < dots ? "." : " ";
+    topPill(s, -1.f, true);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2575,6 +2782,7 @@ void mainFiber() {
         moreTick();
         updateBodies();
         drawSubtitle();
+        drawToasts();
         drawRecording();
         drawThinking();
         drawTyping();
@@ -2596,7 +2804,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.1.3 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.2.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();
@@ -2607,6 +2815,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         scriptRegister(module, mainFiber);
         scriptRegister(module, actionFiber);
         scriptRegister(module, animFiber);
+        scriptRegister(module, longFiber1);
+        scriptRegister(module, longFiber2);
+        scriptRegister(module, longFiber3);
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH) {
         // Ici, plus aucun thread du mod ne tourne (ils tiennent une reference sur le module). Fin du processus :

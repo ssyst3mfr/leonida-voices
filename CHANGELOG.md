@@ -2,6 +2,33 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.2.0] — 2026-12-14
+
+Built with what [SixNG](https://github.com/holdmysocks/SixNG) reads from the game files (animation names, relationship
+groups, native calls in the game's own scripts).
+
+### Changed
+
+- **NPCs talk with their hands**: while speaking they play the game's own conversation gestures (390 clips), picked by
+  mood, instead of switching between unrelated scenarios (squats, gym machines, browsing shelves...) at every line.
+- **Gestures fixed**: nod and shake head no longer use sitting animations, laugh and shrug are real body gestures
+  (they were face-only), wave is a real greeting, hug is the game's warm embrace (it was a selfie pose).
+- **Dances**: hip-hop, sexy, awkward and slow dances added; the style the player names (twerk, salsa, techno, rock,
+  hip-hop, robot...) is the one played, even when the AI picks a generic dance.
+- **Police**: called officers ignore stray events (no more shooting at everyone), arrest an unarmed suspect instead of
+  shooting, and only fight an armed one; they patrol once the suspect is down.
+- **New black and white look**: subtitles are a centred dark card with the speaker's name in spaced capitals and
+  shadowed text, fading in and out. Notifications (money, weapons, police...) are cards stacked at the top right that
+  slide in and show the time left. The "talking to" and "thinking" banners and the menu use the same black and white theme.
+- **Arrests**: "arrest him" now really arrests a person: the officer (or guard) runs over, the suspect raises their
+  hands, then gets handcuffed. The game's arrest task only works on the player (its own scripts only use it that way).
+- **Long actions no longer hold up the others**: the police visit, arrests, outfit changes and a few timed actions run
+  on their own, so money, weapons and other orders given meanwhile happen right away.
+- **Faster actions with Groq**: the action starts as soon as the reply arrives, while the voice is still being made.
+- **Relationship groups**: GTA VI's own groups (COP, CIV, GEN_POP, CITY_URBAN, tourists, homeless, the REL_GANG_*
+  gangs, guards, bouncers...) are recognised, so the AI knows who is a gang member, a tourist or security, and
+  "join the gang" only works with real gangs.
+
 ## [1.1.3] — 2026-12-14
 
 ### Fixed

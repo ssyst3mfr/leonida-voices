@@ -375,6 +375,7 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 | [ScriptHook VI](https://github.com/modpapi/scripthook-vi) NativeDB | modpapi et contributeurs | CC BY 4.0 | Noms et identifiants des natives de GTA VI |
 | [ai-npcs](https://github.com/AvixWinner/ai-npcs) | AvixWinner | GPL-3.0 | Noms des scénarios et points des quartiers de Leonida (fichiers de données) |
 | [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) | joeplenty | — | Les noms des modèles du jeu, pour donner un profil à chaque PNJ |
+| [SixNG](https://github.com/holdmysocks/SixNG) | holdmysocks | GPL-3.0 | Outil de recherche (non fourni) : les gestes de conversation du jeu, les vrais noms des gestes, les groupes de PNJ et la façon dont les scripts du jeu arrêtent et menottent |
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT | Ta voix en texte, sur ton PC |
 | [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | équipe Qwen d'Alibaba | Apache-2.0 | Voix des PNJ, sur ton PC |
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) | Andrés Marafioti | MIT | Qwen3-TTS rapide |

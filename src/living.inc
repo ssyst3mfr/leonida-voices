@@ -27,22 +27,31 @@ struct PairAnim {
     float fwd, hdg;
 };
 const PairAnim kPairs[] = {
-    {"hug", 0x2534f4cb, 0x0f70aa24, 0x49586478, 4533, 0.65f, 180},      {"side_hug", 0x65d46c10, 0xabb1be67, 0x9f257afb, 4333, 0.65f, 0},
+    {"hug", 0xb3c3f5d3, 0x615e042d, 0xe2c086f4, 7870, 0.55f, 180},      {"side_hug", 0x65d46c10, 0xabb1be67, 0x9f257afb, 4333, 0.65f, 0},
     {"kiss", 0x2534f4cb, 0x7fe29201, 0x459f350e, 4533, 0.60f, 180},     {"slap", 0xc59f8ec2, 0x3f3cd86f, 0xf350115d, 1667, 0.95f, 180},
     {"headbutt", 0x07375895, 0x94f7e7f7, 0x5780aa31, 2333, 0.95f, 180}, {"chest_bump", 0x9e4b173b, 0xc6725852, 0x4eef1d9b, 3500, 0.95f, 180},
     {"staredown", 0x2534f4cb, 0x1007524d, 0x6b8f2977, 4500, 1.00f, 180}, {"flip_off", 0x65d46c10, 0xaaa8d181, 0xd174fc16, 3400, 1.40f, 180},
     {"handshake", 0x0121b1a3, 0x2446f1b3, 0x2446f1b3, 3000, 1.10f, 180},
 };
+// Gestes seuls : clip d'homme et clip de femme (noms verifies avec SixNG dans anim.rpf ; les anciens hochements de tete
+// et le "calme-toi" venaient d'animations assises, le rire et le haussement d'epaules d'animations du visage seul).
 struct Gesture {
     const char* act;
     uint32_t dict, clip;
     int ms;
+    uint32_t fDict = 0, fClip = 0;
+    int fMs = 0;
 };
 const Gesture kGestures[] = {
     {"thumbs_up", 0x2534f4cb, 0x8c471d5b, 1700}, {"peace_sign", 0x2534f4cb, 0x6cf52f91, 1700}, {"heart_hands", 0x2534f4cb, 0xc19a24e5, 1700},
-    {"call_me", 0x2534f4cb, 0x21814280, 1700},   {"wave", 0x6f5ae843, 0xcd852836, 2567},       {"laugh", 0x6a4221f8, 0x1c261747, 2000},
-    {"shrug", 0x85205e2a, 0x228ab117, 1667},     {"nod", 0x045baf05, 0x7004e34e, 3000},        {"shake_head", 0x045baf05, 0xd578b374, 4833},
-    {"dismiss", 0x0121b1a3, 0x678ca090, 3800},   {"calm_gesture", 0x019f87c0, 0xcfddbd84, 3900},
+    {"call_me", 0x2534f4cb, 0x21814280, 1700},
+    {"wave", 0xf7a1380e, 0x2446f1b3, 3000, 0xe29025e8, 0x94645f1b, 2830},          // m/f_pos_greet_frontmid_r_001
+    {"laugh", 0xf7a1380e, 0xe4a35a10, 4370, 0xe29025e8, 0x59a5a9f8, 3830},         // m_pos_laugh_frontmid_lr_001 / f_pos_laugh_frontmid_r_002
+    {"shrug", 0x420ce9cc, 0x8e30e2a0, 3200, 0xe29025e8, 0x27ab37cd, 3400},         // mnu_frustr_shrug_sidelow / f_neg_shrug_frontmid
+    {"nod", 0xa7e58e6f, 0x7004e34e, 3000, 0x29f48f2f, 0x9bab12d9, 2600},           // shov_pos_nod_001 (debout) / common pos_nod_002
+    {"shake_head", 0xf7a1380e, 0xea6c4756, 5470, 0xe29025e8, 0x6094c98d, 2400},    // m_neg_headshake_001 / f_headshake_001
+    {"dismiss", 0x0121b1a3, 0x678ca090, 3800},
+    {"calm_gesture", 0x420ce9cc, 0xf92ea509, 4830, 0x86191bfe, 0xf0e67237, 4500},  // neut_def_appease / neut_defuse_calm
 };
 const PairAnim* pairOf(const std::string& a) {
     for (const PairAnim& p : kPairs)
@@ -127,6 +136,7 @@ void runPair(Ped mover, Ped anchor, PairAnim pa) {
 }
 
 void runGesture(Ped p, Gesture g) {
+    if (g.fDict && exists(p) && !vh::invoke<bool>(id::IS_PED_MALE, p)) g.dict = g.fDict, g.clip = g.fClip, g.ms = g.fMs;
     if (!exists(p) || !loadDict(g.dict)) return logf("geste %s : animation introuvable dans ce jeu", g.act);
     if (!inVehicle(p)) vh::invoke<void>(id::CLEAR_PED_TASKS, p, FALSE, FALSE);
     playClip(p, g.dict, g.clip, g.ms);
@@ -171,7 +181,7 @@ bool livingAct(Npc& n, const Act& r) {
     }
     if (a == "show_weapon") {  // sort son arme quelques secondes, puis la range
         armIfNeeded(ped);
-        gameJob([ped] {
+        longJob([ped] {
             WAIT(8000);
             if (exists(ped)) equipFists(ped);
         });

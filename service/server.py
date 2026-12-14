@@ -484,7 +484,9 @@ def run_turn(req, turn_id, stop, with_voice=True):
                 if not mood:
                     mm = re.search(r'"mood"\s*:\s*"([a-z_]+)"', raw)
                     mood = mm.group(1) if mm else ""
-                for s0 in ex.feed(val) if with_voice else []:
+                # Gemini arrive par morceaux : chaque phrase terminee est dite tout de suite. Groq arrive d'un bloc : ses
+                # phrases attendent la fin, pour que l'action parte avant la synthese de toute la voix.
+                for s0 in ex.feed(val) if with_voice and not groq else []:
                     for s in (first_pieces(s0) if sent == 0 else [s0]):
                         a, sr, engine, ms = speak(s, voice, lang, sex, stop, mood=mood)
                         if not alive():
@@ -492,19 +494,27 @@ def run_turn(req, turn_id, stop, with_voice=True):
                         sent += 1
                         LOG.info("phrase %d (%s, %d ms%s) : %s", sent, engine, ms, f", {mood}" if mood in MOOD_TONE else "", s)
                         yield ev(t="sentence", text=strip_tags(s), engine=engine, ms=ms, wav=base64.b64encode(wav_bytes(a, sr)).decode())
-            for s in [p for s0 in (ex.sentences(final=True) if with_voice else []) for p in (first_pieces(s0) if sent == 0 else [s0])]:
-                a, sr, engine, ms = speak(s, voice, lang, sex, stop, mood=mood)
-                if not alive():
-                    return
-                LOG.info("phrase finale (%s, %d ms) : %s", engine, ms, s)
-                yield ev(t="sentence", text=strip_tags(s), engine=engine, ms=ms, wav=base64.b64encode(wav_bytes(a, sr)).decode())
             if not alive():
                 return
+            got = (ex.feed(raw) if groq else []) + ex.sentences(final=True) if with_voice else []
+            rest = [p for i, s0 in enumerate(got) for p in (first_pieces(s0) if sent == 0 and i == 0 else [s0])]
             out_tok = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
             if k:
                 LOG.info("reponse par %s (apres : %s)", who, err)
+            # la reponse est complete : le jeu lance l'action maintenant, la voix suit des que chaque phrase est prete
             yield ev(t="final", heard=heard, text=raw, model=k, provider="groq" if groq else "gemini", model_id=m["id"],
                      inTokens=usage.get("promptTokenCount", 0), outTokens=out_tok, ms=int((time.time() - t0) * 1000))
+            for s in rest:
+                try:
+                    a, sr, engine, ms = speak(s, voice, lang, sex, stop, mood=mood)
+                except Exception as e:
+                    LOG.warning("voix : %s", e)
+                    break
+                if not alive():
+                    return
+                sent += 1
+                LOG.info("phrase %d (%s, %d ms) : %s", sent, engine, ms, s)
+                yield ev(t="sentence", text=strip_tags(s), engine=engine, ms=ms, wav=base64.b64encode(wav_bytes(a, sr)).decode())
             return
         except urllib.error.HTTPError as e:
             try:

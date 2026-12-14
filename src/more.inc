@@ -91,7 +91,7 @@ void callCops(const Ped& caller, const Ped& suspect) {
     if (g_copsBusy) return status(C.french ? "La police est d\xC3\xA9j\xC3\xA0 en route" : "The police are already on their way", 5000);
     g_copsBusy = true;
     status(C.french ? "Appel \xC3\xA0 la police..." : "Calling the police...", 5000);
-    gameJob([caller, suspect] {
+    longJob([caller, suspect] {
         WAIT(5000);  // le temps de l'appel
         const Ped p = me();
         const Vector3 scene = exists(caller) ? coords(caller) : coords(p);
@@ -118,6 +118,9 @@ void callCops(const Ped& caller, const Ped& suspect) {
             }
             ++made;
             vh::invoke<void>(id::SET_ENTITY_AS_MISSION_ENTITY, cops[i], TRUE, TRUE);
+            // ils ne reagissent qu'a leurs ordres : sinon le moindre coup de feu du coin les fait tirer sur tout le monde
+            vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, cops[i], TRUE);
+            vh::invoke<void>(id::SET_PED_KEEP_TASK, cops[i], TRUE);
             if (car.valid()) vh::invoke<void>(id::SET_PED_INTO_VEHICLE, cops[i], car, i == 0 ? -1 : 0);
         }
         if (!made) {
@@ -142,17 +145,36 @@ void callCops(const Ped& caller, const Ped& suspect) {
             for (const Ped& c : cops)
                 if (c.valid() && alive(c)) vh::invoke<void>(id::TASK_LEAVE_ANY_VEHICLE, c, 0, 0);
         WAIT(car.valid() ? 2500 : 0);
-        const bool target = suspect.valid() && exists(suspect) && alive(suspect);
-        for (const Ped& c : cops) {
-            if (!c.valid() || !alive(c)) continue;
-            if (target) vh::invoke<void>(id::TASK_COMBAT_PED, c, suspect, 0u, 0, 0, 0);
-            else vh::invoke<void>(id::TASK_WANDER_IN_AREA, c, scene, 20.f, 2.f, 4.f, FALSE);
-        }
-        logf("police : sur place%s", target ? ", ils s'occupent du suspect" : ", ils patrouillent");
+        bool target = suspect.valid() && exists(suspect) && !downed(suspect);
+        // suspect arme ou qui se bat : ils le neutralisent ; sinon ils l'arretent (menottes), sans tirer
+        const bool armed = target && (vh::invoke<bool>(id::IS_PED_ARMED, suspect, 6) || vh::invoke<bool>(id::IS_PED_IN_COMBAT, suspect, p) ||
+                                      vh::invoke<bool>(id::IS_PED_SHOOTING, suspect));
+        auto patrol = [&] {
+            for (const Ped& c : cops)
+                if (c.valid() && alive(c)) vh::invoke<void>(id::TASK_WANDER_IN_AREA, c, scene, 20.f, 2.f, 4.f, FALSE);
+        };
+        if (!target) patrol();
+        else
+            for (int i = 0; i < 2; ++i) {
+                const Ped& c = cops[i];
+                if (!c.valid() || !alive(c)) continue;
+                if (armed) vh::invoke<void>(id::TASK_COMBAT_PED, c, suspect, 0u, 0, 0, 0);
+                else if (i == 0 || !cops[0].valid()) arrestJob(c, suspect, C.french ? "La police" : "The police");
+                else vh::invoke<void>(id::TASK_GO_TO_ENTITY, c, suspect, -1, 2.5f, 1.0f);  // le collegue couvre
+            }
+        logf("police : sur place, %s", !target ? "personne a arreter, ils patrouillent" : armed ? "suspect arme : ils le neutralisent" : "ils arretent le suspect");
         status(C.french ? "La police est sur place" : "The police have arrived", 5000);
         g_copsBusy = false;  // sur place : on peut deja en rappeler d'autres
-        WAIT(90000);         // puis le jeu les reprend
-        for (const Ped& c : cops) releaseEntity(c);
+        for (int i = 0; i < 180; ++i) {  // 90 s, puis le jeu les reprend
+            if (target && (!exists(suspect) || downed(suspect) || safe<bool>(id::IS_PED_CUFFED, suspect))) {
+                target = false;
+                logf("police : suspect %s, ils patrouillent", exists(suspect) && alive(suspect) ? "maitrise" : "a terre");
+                patrol();
+            }
+            WAIT(500);
+        }
+        for (const Ped& c : cops)
+            if (c.valid() && exists(c)) vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, c, FALSE), releaseEntity(c);
         if (car.valid()) releaseEntity(car);
     });
 }
@@ -239,7 +261,7 @@ void deliverJob(Ped ped, Ped t, std::string msg) {
 
 // Change de tenue : le meme, a la meme place, dans une autre tenue que le jeu choisit (l'ancien est retire).
 void outfitJob(Ped ped) {
-    gameJob([ped] {
+    longJob([ped] {
         for (int i = 0; i < 300 && g_player.speaking(audioKey(ped)); ++i) WAIT(50);  // il finit sa phrase
         WAIT(600);
         Npc* m = findNpc(ped);
@@ -643,10 +665,9 @@ bool moreAct(Npc& n, const Act& r) {
     }
     if (a == "join_gang") {
         const uint32_t g = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, ped), pg = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, p);
-        static const uint32_t plain[] = {joaat("CIVMALE"), joaat("CIVFEMALE"), joaat("COP"), joaat("ARMY"), joaat("SECURITY_GUARD"),
-                                         joaat("PLAYER"), joaat("FIREMAN"), joaat("MEDIC"), 0u};
-        bool gang = g != pg;
-        for (uint32_t x : plain) gang = gang && g != x;
+        // une vraie bande seulement (GTA VI range aussi les passants par style : GEN_POP, CITY_URBAN, TOURIST_YOUNG...)
+        const std::string gn = groupOf(ped);
+        const bool gang = g != pg && (gn.find("GANG") != std::string::npos || gn.find("MAFIA") != std::string::npos || gn == "DEALER");
         if (!gang) {
             remember(n, "the player wanted to join your crew, but you're not in a gang");
             return say("%s n'est dans aucune bande", "%s isn't in a gang"), true;
