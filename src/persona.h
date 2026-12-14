@@ -104,7 +104,7 @@ inline const char* const kActs[][2] = {
     {"call_friends", ""}, {"nemesis", ""}, {"arm_up", ""}, {"holster", ""}, {"drop_weapon", ""}, {"give_weapon", ""},
     {"take_weapon", ""}, {"give_ammo", ""}, {"reload", ""}, {"heal_me", ""},
     // police
-    {"arrest_player", "cop"}, {"arrest", "tgt"}, {"add_wanted", "cop"}, {"clear_wanted", "cop"}, {"bribe", "n"}, {"call_police", ""},
+    {"arrest_player", "cop"}, {"arrest", "tgt"}, {"add_wanted", "cop"}, {"clear_wanted", "cop"}, {"bribe", "n"}, {"call_police", "tgt"},
     {"report", "tgt"},
     // argent
     {"give_money", "n"}, {"take_money", "n"},

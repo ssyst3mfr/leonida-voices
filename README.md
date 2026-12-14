@@ -69,7 +69,7 @@ you talk (never story characters).
 | **Cars** | get in, steal a car, carjack, pick you up, drive you anywhere (waypoint or district), race, chase, ram, drive-by, burnout, fix, wash, sabotage, blow it up |
 | **Fighting** | attack someone, fist fight, shoot everyone around, defend you, bodyguard, attack the cops, intimidate, stop |
 | **Money & items** | give you money, take your money (real cash in your wallet), rob, pickpocket, give / take a weapon, give ammo, heal you |
-| **Police** | call the police, add or clear your wanted level, arrest |
+| **Police** | call the police on someone (a patrol really comes and deals with them — no wanted level for you), add or clear your wanted level, arrest |
 | **Face to face** | hug, side hug, kiss, handshake, slap, headbutt, chest bump, stare-down, flip off — with you or someone nearby |
 | **Gestures** | wave, laugh, shrug, nod, shake head, thumbs up, peace sign, heart hands, "call me", calm down, sit on a bench, show their gun, warning shots |
 | **Relationship** | give you their number (or someone else's), casual fling, dating, engagement, marriage, open relationship, break-up, divorce, confessing or forgiving an affair |
@@ -114,7 +114,7 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 
 ## Installation
 
-1. Download **`LeonidaVoices-v1.1.1.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Download **`LeonidaVoices-v1.1.2.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.

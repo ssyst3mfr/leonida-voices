@@ -124,6 +124,7 @@ bool ped(uint64_t key, Vector3 pos, float heading, Ped* out, std::string* why) {
                 out->a = a;
                 out->b = b;
                 if (!out->valid()) { *why = "tache finie sans entite"; return false; }
+                vh::invoke<void>(id::SET_ENTITY_VISIBLE, *out, TRUE);  // la creation async le laisse invisible
                 return true;
             }
         }

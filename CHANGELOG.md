@@ -2,6 +2,24 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.1.2] — 2026-12-14
+
+### Changed
+
+- **Calling the police** no longer gives *you* a wanted level. A patrol of two officers really comes to the scene (in a
+  police car if one was seen around, otherwise on foot) and deals with the person reported, or patrols the area, then
+  leaves.
+
+### Fixed
+
+- **"Shoot everyone"**: once their target was down (dying on the ground, not yet counted as dead by the game) the NPC
+  kept aiming at the body. They now move on to the next person, and go looking for someone when nobody is in range.
+- **Cops, soldiers and guards told to fight** aimed at their own colleagues and stood still: the game won't let them
+  fight their own group. They now skip them, and prefer people they can see.
+- A target the NPC can't fight for 12 seconds is skipped.
+- **Change outfit**, **contacts** and **backup** NPCs could appear invisible: the game creates them hidden. They are now
+  made visible.
+
 ## [1.1.1] — 2026-12-14
 
 ### Fixed
@@ -83,6 +101,7 @@ First release: talk to any NPC with your microphone (English or French), voices 
 or Windows), Gemini and Groq with free keys, about 100 actions and 60 animations, trust, fear and short memory, the F3
 menu, one-command install.
 
+[1.1.2]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.2
 [1.1.1]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.1
 [1.1.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.0.0

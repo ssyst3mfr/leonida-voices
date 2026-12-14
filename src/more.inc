@@ -75,6 +75,89 @@ void endWait(const Ped& ped, const char* act, const char* why) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Appeler la police : une vraie patrouille vient sur place (en voiture de police si on en a vu une, sinon a pied), et
+// s'occupe de la personne signalee. Pas d'avis de recherche pour le joueur.
+// ---------------------------------------------------------------------------------------------------------------
+std::vector<uint64_t> g_copModels, g_copCars;  // flics et voitures de police vus dans le coin
+bool g_copsBusy = false;
+
+void releaseEntity(const Entity& e) {
+    if (!e.valid() || !exists(e)) return;
+    alignas(16) Entity ref = e;
+    vh::invoke<void>(id::SET_PED_AS_NO_LONGER_NEEDED, reinterpret_cast<uint64_t>(&ref));
+}
+
+void callCops(const Ped& caller, const Ped& suspect) {
+    if (g_copsBusy) return status(C.french ? "La police est d\xC3\xA9j\xC3\xA0 en route" : "The police are already on their way", 5000);
+    g_copsBusy = true;
+    status(C.french ? "Appel \xC3\xA0 la police..." : "Calling the police...", 5000);
+    gameJob([caller, suspect] {
+        WAIT(5000);  // le temps de l'appel
+        const Ped p = me();
+        const Vector3 scene = exists(caller) ? coords(caller) : coords(p);
+        // ils arrivent de derriere le joueur, a ~90 m, sur la route
+        const Vector3 f = vh::invoke<Vector3>(id::GET_ENTITY_FORWARD_VECTOR, p);
+        Vector3 at = roadNear(vec(scene.x - f.x * 90.f, scene.y - f.y * 90.f, scene.z), scene.z);
+        if (flat(at, scene) < 35.f) at = roadNear(vec(scene.x + f.x * 90.f, scene.y + f.y * 90.f, scene.z), scene.z);
+        auto pick = [](const std::vector<uint64_t>& v, uint64_t dflt) { return v.empty() ? dflt : v[size_t(irand(0, int(v.size()) - 1))]; };
+        const uint64_t models[2] = {pick(g_copModels, 0x94158a5f6b0c450aull), pick(g_copModels, 0x1a9f44711fcc6bceull)};  // dispatch Vice Beach h/f
+        Vehicle car;
+        if (!g_copCars.empty()) {
+            const uint64_t cm = pick(g_copCars, 0);
+            if (spawnVehicle(cm, at, 0.f, &car) && car.valid()) vh::invoke<void>(id::SET_ENTITY_AS_MISSION_ENTITY, car, TRUE, TRUE);
+            else logf("police : la voiture %016llX n'est pas apparue, ils viennent a pied", (unsigned long long)cm), car = Vehicle{};
+        }
+        Ped cops[2];
+        int made = 0;
+        for (int i = 0; i < 2; ++i) {
+            std::string why;
+            const Vector3 c = car.valid() ? coords(car) : at;
+            if (!vspawn::ped(models[i], vec(c.x + 1.5f * i + 2.f, c.y + 1.f, c.z + 0.3f), 0.f, &cops[i], &why)) {
+                logf("police : agent %d pas cree (%s)", i + 1, why.c_str());
+                continue;
+            }
+            ++made;
+            vh::invoke<void>(id::SET_ENTITY_AS_MISSION_ENTITY, cops[i], TRUE, TRUE);
+            if (car.valid()) vh::invoke<void>(id::SET_PED_INTO_VEHICLE, cops[i], car, i == 0 ? -1 : 0);
+        }
+        if (!made) {
+            g_copsBusy = false;
+            if (car.valid()) releaseEntity(car);
+            return status(C.french ? "La police ne vient pas" : "The police aren't coming", 5000);
+        }
+        logf("police : %d agent(s) %s, a %.0f m de la scene", made, car.valid() ? "en voiture" : "a pied", flat(at, scene));
+        status(C.french ? "La police arrive" : "The police are on their way", 6000);
+        if (car.valid() && cops[0].valid()) driveTo(cops[0], car, scene, true);
+        else
+            for (const Ped& c : cops)
+                if (c.valid()) vh::invoke<void>(id::TASK_GO_TO_ENTITY, c, exists(caller) ? caller : p, 60000, 6.f, 2.0f);
+        // en route (60 s au plus)
+        for (int i = 0; i < 600; ++i) {
+            const Ped lead = cops[0].valid() && alive(cops[0]) ? cops[0] : cops[1];
+            if (!lead.valid() || !alive(lead)) break;
+            if (dist(coords(lead), scene) < (car.valid() ? 20.f : 10.f)) break;
+            WAIT(100);
+        }
+        if (car.valid())
+            for (const Ped& c : cops)
+                if (c.valid() && alive(c)) vh::invoke<void>(id::TASK_LEAVE_ANY_VEHICLE, c, 0, 0);
+        WAIT(car.valid() ? 2500 : 0);
+        const bool target = suspect.valid() && exists(suspect) && alive(suspect);
+        for (const Ped& c : cops) {
+            if (!c.valid() || !alive(c)) continue;
+            if (target) vh::invoke<void>(id::TASK_COMBAT_PED, c, suspect, 0u, 0, 0, 0);
+            else vh::invoke<void>(id::TASK_WANDER_IN_AREA, c, scene, 20.f, 2.f, 4.f, FALSE);
+        }
+        logf("police : sur place%s", target ? ", ils s'occupent du suspect" : ", ils patrouillent");
+        status(C.french ? "La police est sur place" : "The police have arrived", 5000);
+        WAIT(90000);  // puis le jeu les reprend
+        for (const Ped& c : cops) releaseEntity(c);
+        if (car.valid()) releaseEntity(car);
+        g_copsBusy = false;
+    });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Sa voiture : celle avec laquelle on l'a vu rouler, sinon une voiture comme celles du coin, amenee sur la route a cote.
 // ---------------------------------------------------------------------------------------------------------------
 void ownCarJob(Ped ped) {
@@ -591,8 +674,17 @@ void moreTick() {
     const bool slow = t >= nextSlow;
     if (slow) {
         nextSlow = t + 2000;
+        auto note = [](std::vector<uint64_t>& v, uint64_t m) {
+            if (m && std::find(v.begin(), v.end(), m) == v.end()) {
+                v.push_back(m);
+                if (v.size() > 8) v.erase(v.begin());
+            }
+        };
+        for (const Ped& o : nearbyPeds(p))  // flics du coin : ce sont eux que l'appel a la police fait venir
+            if (exists(o) && isCop(groupOf(o)) && !inVehicle(o)) note(g_copModels, vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, o));
         for (const Vehicle& v : nearbyVehicles(p)) {  // modeles de voitures du coin (2 s)
             if (!exists(v) || !seatPed(v, -1).valid()) continue;
+            if (isCop(groupOf(seatPed(v, -1)))) note(g_copCars, vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, v));
             const uint64_t m = vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, v);
             if (m && std::find(g_seenCars.begin(), g_seenCars.end(), m) == g_seenCars.end()) {
                 g_seenCars.push_back(m);

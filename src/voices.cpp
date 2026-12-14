@@ -399,6 +399,8 @@ struct Npc {
     Mode resumeMode = Mode::Idle;      // suivait le joueur avant l'enchainement : il reprend apres
     // comportements durables, qui se combinent avec suivre / garder / conduire (fight_all, defend_me, attack_cops, hurry...)
     bool aggro = false, defend = false, copHunter = false, hurry = false, slow = false, stayInCar = false, fists = false;
+    bool hunting = false;        // parti chercher quelqu'un a combattre (fight_all sans cible)
+    int idleFight = 0;           // ordres de combat relances d'affilee sans qu'il se batte
     Entity foe;                  // celui qu'il combat en ce moment
     Entity lastTgt;              // la derniere personne qu'on lui a designee ("tape-le" sans redire qui)
     uint64_t foeAt = 0, nextScan = 0, nextFight = 0, posted = 0, emoteUntil = 0;
@@ -2594,7 +2596,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.1.1 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.1.2 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

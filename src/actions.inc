@@ -15,6 +15,7 @@ Vector3 vec(float x, float y, float z) {
     return v;
 }
 float flat(Vector3 a, Vector3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+void callCops(const Ped& caller, const Ped& suspect);
 bool g_actFailed = false;  // la derniere action n'a pas pu se faire (cible introuvable...)
 Ped nearTarget(int idx) { return idx >= 1 && idx <= int(g_near.size()) ? g_near[size_t(idx - 1)] : Ped{}; }
 
@@ -382,14 +383,24 @@ void fightTask(Npc& n) {
 
 int hp(const Ped& p) { return vh::invoke<int>(id::GET_ENTITY_HEALTH, p); }
 
+// Hors de combat : mort, mourant, a terre en train d'agoniser, ou sous 100 PV (les PNJ meurent a 100 sur 200). Le jeu ne
+// le compte pas toujours comme mort : sans ce test, le tireur reste a viser un corps.
+bool downed(const Ped& p) {
+    if (!alive(p)) return true;
+    if (vh::invoke<bool>(id::IS_PED_A_PLAYER, p)) return false;
+    return safe<bool>(id::IS_PED_FATALLY_INJURED, p) || safe<bool>(id::IS_PED_IN_WRITHE, p) ||
+           (vh::invoke<int>(id::GET_ENTITY_MAX_HEALTH, p, FALSE) > 120 && hp(p) <= 100);
+}
+
 void engage(Npc& n, const Ped& f) {
     n.foe = f, n.foeAt = now(), n.nextFight = now() + 3000;
     n.foeHp = hp(f), n.foeCheck = now() + 12000;
     n.hpMe0 = hp(n.ped), n.hpFoe0 = n.foeHp;
     // sa bande (ex. la copine avec qui il se promene) : le jeu empeche de se battre dans son propre groupe
     vh::invoke<void>(id::REMOVE_PED_FROM_GROUP, n.ped);
-    logf("combat %s : cible %llX a %.0f m, %d PV%s", n.name.c_str(), (unsigned long long)vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, f),
-         dist(coords(n.ped), coords(f)), n.foeHp, n.fists ? ", aux poings" : "");
+    n.hunting = false, n.idleFight = 0;
+    logf("combat %s : cible %llX (%s) a %.0f m, %d PV%s", n.name.c_str(), (unsigned long long)vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, f),
+         groupOf(f).c_str(), dist(coords(n.ped), coords(f)), n.foeHp, n.fists ? ", aux poings" : "");
     fightTask(n);
 }
 
@@ -407,17 +418,24 @@ Ped scanFoe(Npc& n) {
             return aimed;
     }
     const float range = n.mode == Mode::Following || n.mode == Mode::Bodyguard ? 32.f : 45.f;
+    // un flic, un soldat, un vigile... ne se bat pas contre son propre groupe (le jeu le laisse vise dans le vide)
+    const uint32_t myGroup = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, n.ped);
+    const bool corps = isCop(n.group) || n.group == "ARMY" || n.group == "SECURITY_GUARD" || n.group == "PRIVATE_SECURITY" ||
+                       n.group == "FIREMAN" || n.group == "MEDIC";
     Ped best;
     float bestScore = 1e9f;
     for (const Ped& o : nearbyPeds(n.ped)) {
-        if (o == p || o == n.ped || !alive(o) || !vh::invoke<bool>(id::IS_PED_HUMAN, o) || vh::invoke<bool>(id::IS_PED_A_PLAYER, o) || companion(o) ||
+        if (o == p || o == n.ped || downed(o) || !vh::invoke<bool>(id::IS_PED_HUMAN, o) || vh::invoke<bool>(id::IS_PED_A_PLAYER, o) || companion(o) ||
             storyHero(o) || std::find(n.skip.begin(), n.skip.end(), o) != n.skip.end())
             continue;
         const float d = dist(nc, coords(o));
         if (d > range) continue;
+        if (corps && vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, o) == myGroup) continue;
         const bool threat = vh::invoke<bool>(id::IS_PED_IN_COMBAT, o, p) || vh::invoke<bool>(id::IS_PED_IN_COMBAT, o, n.ped);
         if (!threat && !n.aggro && !(n.copHunter && isCop(groupOf(o)))) continue;
-        const float score = d - (threat ? 30.f : 0.f);
+        // quelqu'un qu'il voit passe avant quelqu'un derriere un mur
+        const bool seen = safe<bool>(id::HAS_ENTITY_CLEAR_LOS_TO_ENTITY, n.ped, o, FALSE, FALSE);
+        const float score = d - (threat ? 30.f : 0.f) + (seen ? 0.f : 25.f);
         if (score < bestScore) bestScore = score, best = o;
     }
     return best;
@@ -440,6 +458,17 @@ void resume(Npc& n) {
 
 void runActs(Npc& n, const std::vector<Act>& acts);
 
+// "Tire sur tout le monde" sans personne a portee : il se balade pour en trouver (s'il ne suit pas le joueur et n'a pas
+// ordre de rester), au lieu de rester plante l'arme a la main.
+void hunt(Npc& n) {
+    if (n.hunting || !(n.aggro || n.copHunter) || n.mode == Mode::Following || n.mode == Mode::Bodyguard || inVehicle(n.ped) ||
+        (n.posted > now() && n.postAct == "stay") || !alive(n.ped))
+        return;
+    n.hunting = true;
+    vh::invoke<void>(id::TASK_WANDER_STANDARD, n.ped, 10.f, 10);
+    logf("combat %s : personne a portee, il part chercher", n.name.c_str());
+}
+
 // Vrai tant qu'il se bat (le suivi attend).
 void calm(Npc& n);
 bool combatTick(Npc& n, uint64_t t) {
@@ -447,13 +476,13 @@ bool combatTick(Npc& n, uint64_t t) {
     if (n.nemesis && !n.foe.valid() && t >= n.nextScan && dist(coords(n.ped), coords(p)) < 40.f) engage(n, p);
     if (n.foe.valid()) {
         const bool atPlayer = n.foe == p;
-        const bool down = !alive(n.foe);
+        const bool down = downed(n.foe);
         bool stuck = false;  // 12 s sans la blesser : increvable ou hors d'atteinte, il passe a la suivante
         if (!down && !atPlayer && t >= n.foeCheck) {
             const int h = hp(n.foe);
             // aux poings, le temps d'arriver au contact : tant qu'il est au corps a corps, il n'est pas bloque
             const bool brawling = n.fists && vh::invoke<bool>(id::IS_PED_IN_MELEE_COMBAT, n.ped) && t - n.foeAt < 40000;
-            if (h >= n.foeHp && !brawling) {
+            if ((h >= n.foeHp && !brawling) || n.idleFight >= 3) {
                 stuck = true;
                 if (n.skip.size() > 30) n.skip.erase(n.skip.begin());
                 n.skip.push_back(n.foe);
@@ -512,9 +541,12 @@ bool combatTick(Npc& n, uint64_t t) {
             }
             if (n.aggro) logf("combat %s : plus personne a moins de 45 m, il cherche", n.name.c_str());
             resume(n);
+            hunt(n);
             return false;
         }
+        if (!inVehicle(n.ped) && vh::invoke<bool>(id::IS_PED_IN_COMBAT, n.ped, n.foe)) n.idleFight = 0;
         if (t >= n.nextFight && (inVehicle(n.ped) || !vh::invoke<bool>(id::IS_PED_IN_COMBAT, n.ped, n.foe))) {
+            if (!inVehicle(n.ped)) ++n.idleFight;
             logf("combat %s : pas en combat, ordre relance (%.0f m, scenario %s)", n.name.c_str(), dist(coords(n.ped), coords(n.foe)),
                  vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped) ? "oui" : "non");
             fightTask(n);
@@ -525,14 +557,17 @@ bool combatTick(Npc& n, uint64_t t) {
     if (n.chain != Npc::Chain::None || !(n.aggro || n.defend || n.copHunter) || t < n.nextScan || isDriving(n)) return false;
     n.nextScan = t + 700;
     const Ped f = scanFoe(n);
-    if (!f.valid()) return false;
+    if (!f.valid()) {
+        hunt(n);
+        return false;
+    }
     logf("combat %s : nouvelle cible a %.0f m", n.name.c_str(), dist(coords(n.ped), coords(f)));
     engage(n, f);
     return true;
 }
 
 void calm(Npc& n) {
-    n.aggro = n.defend = n.copHunter = n.fists = n.nemesis = false;
+    n.aggro = n.defend = n.copHunter = n.fists = n.nemesis = n.hunting = false;
     n.foe = Entity{};
     if (n.mode == Mode::Bodyguard) n.mode = Mode::Following;
 }
@@ -660,6 +695,7 @@ void applyOne(Npc& n, const Act& r) {
     if (!instant) {
         n.chain = Npc::Chain::None;
         n.chainAct.clear();
+        n.hunting = false;  // nouvel ordre : il ne se balade plus a la recherche d'une cible
         if (!follows) n.mode = Mode::Acting;
     }
     // --- arret, parole et reactions
@@ -931,9 +967,11 @@ void applyOne(Npc& n, const Act& r) {
     // --- police
     else if (a == "arrest_player") vh::invoke<void>(id::TASK_ARREST_PED, ped, p);
     else if (a == "arrest") { if (needTarget()) vh::invoke<void>(id::TASK_ARREST_PED, ped, t); }
-    else if (a == "add_wanted" || a == "call_police") {
-        vh::invoke<void>(id::VI_RAISE_PLAYER_WANTED_LEVEL, p, 1);
-        if (a == "call_police") vh::invoke<void>(id::TASK_START_SCENARIO_IN_PLACE_HASH, ped, joaat("stand_cellphone"), -1, TRUE, 0u, -1.0f, FALSE);
+    else if (a == "add_wanted") vh::invoke<void>(id::VI_RAISE_PLAYER_WANTED_LEVEL, p, 1);
+    else if (a == "call_police") {  // pas d'avis de recherche pour le joueur : une patrouille vient sur place
+        vh::invoke<void>(id::TASK_START_SCENARIO_IN_PLACE_HASH, ped, joaat("stand_cellphone"), -1, TRUE, 0u, -1.0f, FALSE);
+        const Ped suspect = tOk && t != p ? t : n.foe.valid() && n.foe != p && alive(n.foe) ? Ped(n.foe) : Ped{};
+        callCops(ped, suspect);
     }
     else if (a == "clear_wanted") vh::invoke<void>(id::CLEAR_PLAYER_WANTED_LEVEL, p), status(C.french ? "Avis de recherche effac\xC3\xA9" : "Wanted level cleared");
     else if (a == "bribe") {

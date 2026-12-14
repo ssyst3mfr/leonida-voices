@@ -69,7 +69,7 @@ jusqu'à **3 à la fois** (« suis-moi et tire sur tout le monde » = suivre + t
 | **Voitures** | monter, voler une voiture, braquer un conducteur, venir te chercher, te conduire n'importe où (GPS ou quartier), faire la course, poursuivre, percuter, tirer depuis la voiture, burnout, réparer, laver, saboter, faire exploser |
 | **Combat** | attaquer quelqu'un, se battre à mains nues, tirer sur tout le monde autour, te défendre, garde du corps, attaquer les flics, intimider, arrêter |
 | **Argent et objets** | te donner de l'argent, prendre ton argent (vrai argent de ton portefeuille), voler, faire les poches, donner / prendre une arme, donner des munitions, te soigner |
-| **Police** | appeler la police, augmenter ou effacer ton niveau de recherche, arrêter |
+| **Police** | appeler la police sur quelqu'un (une patrouille vient vraiment s'en occuper, sans avis de recherche pour toi), augmenter ou effacer ton niveau de recherche, arrêter |
 | **Face à face** | câlin, accolade, bisou, poignée de main, gifle, coup de boule, torse contre torse, se toiser, doigt d'honneur — avec toi ou quelqu'un d'autre |
 | **Gestes** | saluer, rire, hausser les épaules, oui / non de la tête, pouce levé, signe de paix, cœur avec les mains, « appelle-moi », calmer, s'asseoir sur un banc, montrer son flingue, tirs de sommation |
 | **Relation** | te donner son numéro (ou celui de quelqu'un d'autre), aventure, couple, fiançailles, mariage, couple libre, rupture, divorce, avouer ou pardonner une tromperie |
@@ -120,7 +120,7 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 
 ## Installation
 
-1. Télécharge **`LeonidaVoices-v1.1.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.1.2.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
