@@ -480,9 +480,73 @@ def conversations():
     finish(im, 'conversations.png', (1600, 900))
 
 
+# ---------------------------------------------------------------- mod sites: 16:9 banner, square icon, 16:9 gallery
+def banner169():
+    W, H = 1280 * SS, 720 * SS
+    s = SS * 0.8
+    im = sunset(W, H, int(H * 0.70), int(W * 0.5), int(H * 0.24), seed=21)
+    veil = np.full((H, W), 0.0, np.float32)
+    ys = np.linspace(0, 1, H)
+    veil[:] = (0.6 * np.clip(1 - np.abs(ys - 0.45) * 1.7, 0, 1))[:, None]
+    im = to_img(np.asarray(im, np.float32) * (1 - veil[..., None]) + np.array(NAVY, np.float32) * veil[..., None])
+    layer = Image.new('RGB', (W, H))
+    waveform(ImageDraw.Draw(layer), W * 0.06, W * 0.94, H * 0.70, H * 0.06, TEAL, int(5 * SS), seed=8, bars=True, s=SS * 1.3)
+    im = add_glow(im, layer, 12 * SS, 1.0)
+    im = ImageChops.lighter(im, layer)
+    d = title_block(im, W / 2, 205 * SS, s * 1.25, 1.0, center=True)
+    tracked(d, (W / 2, 140 * SS), 'GTA VI MOD  ·  BY SYST3M', font('SemiBold SemiCondensed', 22 * SS), TEAL, 0.2, 'ms')
+    chips(d, W / 2, 590 * SS, ['Talk with your mic', 'NPCs that act', 'Local voices', 'Free API keys'], SS * 0.9, center=True)
+    finish(im, 'banner-16x9.png', (1280, 720))
+
+
+def icon():
+    W = 256 * SS * 2
+    im = sunset(W, W, int(W * 0.68), int(W * 0.5), int(W * 0.25), seed=31, palms=False)
+    im = to_img(np.asarray(im, np.float32) * 0.55 + np.array(NAVY, np.float32) * 0.3)
+    layer = Image.new('RGB', (W, W))
+    waveform(ImageDraw.Draw(layer), W * 0.14, W * 0.86, W * 0.70, W * 0.13, TEAL, int(9 * SS), seed=6, bars=True, s=SS * 2.2)
+    im = add_glow(im, layer, 10 * SS, 1.2)
+    im = ImageChops.lighter(im, layer)
+    d = ImageDraw.Draw(im)
+    glow = Image.new('RGB', im.size)
+    ImageDraw.Draw(glow).text((W / 2, W * 0.47), 'LV', font=font('Bold Condensed', W * 0.5), fill=PINK, anchor='ms')
+    im = add_glow(im, glow, 18 * SS, 0.8)
+    d = ImageDraw.Draw(im)
+    d.text((W / 2, W * 0.47), 'LV', font=font('Bold Condensed', W * 0.5), fill=WHITE, anchor='ms')
+    tracked(d, (W / 2, W * 0.88), 'VOICES', font('SemiBold SemiCondensed', W * 0.075), (235, 225, 240), 0.3, 'ms')
+    finish(im, 'icon.png', (256, 256))
+
+
+def fit169(name, out):
+    """Puts an image on a 1280x720 dark sunset background, whole and centred."""
+    src = Image.open(os.path.join(OUT, name)).convert('RGB')
+    W, H = 1280, 720
+    bg = sunset(W * SS, H * SS, int(H * SS * 0.72), int(W * SS * 0.7), int(H * SS * 0.22), seed=41, palms=False)
+    bg = to_img(np.asarray(bg.filter(ImageFilter.GaussianBlur(8 * SS)), np.float32) * 0.45).resize((W, H), Image.LANCZOS)
+    k = min(W * 0.94 / src.width, H * 0.94 / src.height)
+    src = src.resize((int(src.width * k), int(src.height * k)), Image.LANCZOS)
+    m = Image.new('L', src.size, 0)  # soft edges: no visible box
+    f = int(min(src.size) * 0.06)
+    ImageDraw.Draw(m).rectangle([f, f, src.width - f, src.height - f], fill=255)
+    bg.paste(src, ((W - src.width) // 2, (H - src.height) // 2), m.filter(ImageFilter.GaussianBlur(f / 2)))
+    bg.save(os.path.join(OUT, out), optimize=True)
+    print(out, bg.size)
+
+
+def gallery():
+    fit169('menu.png', 'gallery-menu.png')
+    fit169('how-it-works.png', 'gallery-how-it-works.png')
+    Image.open(os.path.join(OUT, 'conversations.png')).convert('RGB').resize((1280, 720), Image.LANCZOS).save(
+        os.path.join(OUT, 'gallery-conversations.png'), optimize=True)
+    print('gallery-conversations.png (1280, 720)')
+
+
 if __name__ == '__main__':
     banner()
     cover()
     menu_shot()
     pipeline()
     conversations()
+    banner169()
+    icon()
+    gallery()
