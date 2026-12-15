@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/503cafac-4d9c-48d4-8ca0-73c75803760f
   <img src="https://img.shields.io/badge/GTA%20VI-story%20mode%20%C2%B7%20offline-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GTA VI">
   <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="VODKA + ViceHook">
   <img src="https://img.shields.io/badge/AI-Gemini%20%C2%B7%20Groq-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="Gemini, Groq">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="MIT"></a>
+  <a href="THIRD-PARTY.md"><img src="https://img.shields.io/badge/license-GPL--3.0-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **New in 1.1.0** — type with **T**, lips that move, memories and contacts, NPCs aware of what happens around them,
-> debts, romance, their own car, errands, drinks… **177 actions** in all. See the [changelog](CHANGELOG.md).
+> **New in 1.3.0** · Configurable gamepads, voice-driven facial animation and optional native subtitles.
+> Complete dialogue can now survive an incomplete AI response. [Changelog](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -51,16 +51,21 @@ them, threaten them or lie to them: it depends on who they are.
 
 ## What it can do
 
-**Talk naturally.** Push-to-talk (**B** by default), speak in **English or French**. The NPC in front of you (up to
+**Talk naturally.** Push-to-talk (**B** on the keyboard, **D-pad →** on a gamepad by default), speak in **English or French**. The NPC in front of you (up to
 about 9 m) listens, turns to you and answers. Subtitles show what you said and what they answer. Rather type? Press
 **T**: a text box opens, **← →** picks who you talk to, **Enter** sends.
+
+**Keyboard or gamepad.** Xbox and PlayStation gamepads work everywhere: **D-pad ↓** opens the menu,
+the D-pad or left stick moves in it, **A / Cross** selects, **B / Circle** goes back, **X / Square** clears. Hold
+**D-pad →** to talk. Every key and button can be changed at the bottom of the menu. Under VODKA every gamepad works;
+under another loader, PlayStation pads need Steam or DS4Windows (they then show up as Xbox pads).
 
 **Real voices with accents.** Each NPC gets a voice that fits them — Haitian, Cuban, Latino, Jamaican, Southern,
 New York, British, Brazilian, Russian, Italian, West African, French Caribbean, Quebec… — chosen from who they
 are (their model in the game). Their voice carries their mood: angry, scared, flirty, drunk, whispering. Voices are
-placed **in 3D**: farther away is quieter, left is left. **Their lips move**: while the AI voice plays, the NPC says one
-of their own game lines at volume 0, so the game animates the mouth and face. Passers-by stop their own chatter while
-you talk (never story characters).
+placed **in 3D**: farther away is quieter, left is left. **Their lips move** with the generated voice.
+The mod animates faces without starting a second line of dialogue. Nearby pedestrians quiet down during
+conversations, except for story characters.
 
 **They act, not only talk.** **177 actions** and **60 animations** the AI can trigger, up to **3 at once**
 ("follow me and shoot everyone" = follow + fight all):
@@ -118,7 +123,11 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 
 ## Installation
 
-1. Download **`LeonidaVoices-v1.2.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+**Upgrading.** Close the game and local voice service before replacing files. Keep your INI and NPC memories.
+If you installed the service elsewhere, also copy the new `server.py` and `fastloop.py` to the folder specified by
+`[local] home` in your INI. Keep existing models and voices.
+
+1. Download **`LeonidaVoices-v1.3.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
@@ -234,7 +243,7 @@ it has no daily voice limit, and it is required for Groq.
 
 **Install (once, ~10 GB, 10 to 30 minutes):**
 
-1. Open `vodka\mods\LeonidaVoices\service\` and double-click **`install.bat`**.
+1. Open `vodka\mods\LeonidaVoices\service` and double-click **`install.bat`**.
    It installs [uv](https://docs.astral.sh/uv/), Python 3.12, PyTorch for NVIDIA cards and the voice packages into
    that folder. Nothing is installed elsewhere on your PC.
 2. Start the game. **F3** → **Voice engine** → **Local (PC)**.
@@ -273,6 +282,8 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 <p align="center"><img src="docs/images/menu.png" alt="The F3 menu" width="60%"></p>
 
 **↑ ↓** move · **← →** change · **Enter** select · **Delete** clear a key · **F3** close.
+On a gamepad: **D-pad / left stick** move and change · **A / Cross** select · **X / Square** clear · **B / Circle**
+close · **D-pad ↓** opens it.
 
 The menu is in **English** by default; **NPC language** switches it (and the NPCs) to **French** and back.
 
@@ -288,9 +299,7 @@ The menu is in **English** by default; **NPC language** switches it (and the NPC
 | | **Local service** | Its state; **Enter** checks it again |
 | | **Accent voices ready** | How many accent voices exist; **Enter** creates the common ones |
 | | **Listen to an accent** | Plays a sample of each accent |
-| **NPCs & controls** | **Push-to-talk key** | **Enter**, then press the key you want |
-| | **Type-to-talk key** | The key that opens the text box (**T** by default) |
-| | **NPC language** | English or French (also the menu's language) |
+| **NPCs** | **NPC language** | English or French (also the menu's language) |
 | | **NPC compliance** | Easy · Normal · Hard |
 | **Display & sound** | **Subtitles · Voices in 3D space · Voice volume** | |
 | | **Mute game voices around** | Passers-by go quiet while you talk |
@@ -298,6 +307,18 @@ The menu is in **English** by default; **NPC language** switches it (and the NPC
 | **Contacts** | *(one line per contact)* | **Enter**: they come to you · **Delete**: forget them |
 | **Data** | **Forget conversations** | Clears what NPCs remember of this session |
 | | **Usage** | Tokens used and their estimated cost if you were on a paid plan |
+| **Controls** | **Menu (keyboard) · Push-to-talk (keyboard) · Type to the NPC (keyboard)** | **Enter**, then press the new key (**Esc** cancels). **F3**, **B** and **T** by default |
+| | **Menu (gamepad) · Push-to-talk (gamepad)** | **A / Cross**, then press the button or combination (3 buttons at most); **X / Square** removes it. **D-pad ↓** and **D-pad →** by default |
+
+### In-game lip sync and subtitles
+
+In **F3**, **Lip sync (game engine)** builds facial animation from the AI voice level.
+The mod reads poses from your own `audio.rpf` and creates a private `LeonidaVoices-lips.bin` cache.
+Keep this cache on your PC. Facial animation starts no game dialogue.
+If needed, disable this option or set `game_lips=0` under `[general]`. Conversation gestures remain active.
+
+For native subtitles, select **Subtitle style → Game** and enable subtitles in the game settings.
+Both features are experimental on 1.0.2.1. Voices still play through XAudio2.
 
 ## Tips and limits
 
@@ -319,7 +340,7 @@ The menu is in **English** by default; **NPC language** switches it (and the NPC
 
 | Problem | Fix |
 |---|---|
-| Nothing happens when I hold B | Check that **Mod enabled** is on, that the right **Microphone** is chosen (**Test the mic**), and look at `mods\LeonidaVoices.log` |
+| Nothing happens when I hold B (or D-pad →) | Check that **Mod enabled** is on, that the right **Microphone** is chosen (**Test the mic**), and look at `mods\LeonidaVoices.log` |
 | "Add your API key in the menu (F3)" | Add a key: see [Get your free API keys](#get-your-free-api-keys) |
 | "Groq needs the Local (PC) voices" | Install the [local voices](#local-voices-recommended) and pick **Voice engine** → **Local (PC)** |
 | "AI: HTTP 400/403" | Paste your key again (**F3** → key → **Enter**) — copy it again from the website first |
@@ -364,6 +385,7 @@ Leonida Voices is made by **syst3m**, with the help of these projects — thank 
 
 | Project | By | Licence | Used for |
 |---|---|---|---|
+| SixNG | SixNG | GPL-3.0-only | Animation decoder adapted from `crates/sixng-core/src/anim.rs` |
 | [ViceHook](https://github.com/0x000NULL/vicehook) · [`larp-support`](https://github.com/ACDevkit/vicehook) | Ethan Aldrich (0x000NULL) · ACDevkit | MIT | Script hook, `.asi` loader, natives, overlay menu, keys |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit & contributors | MIT | Player cash, weapons, the 1,424 labelled animations, GTA VI combat settings, weather names |
 | [ViceNET](https://github.com/trevaun23/ViceNET) | trevaun23 & contributors (paired-anim catalog: RageMC) | MIT | Ideas and methods: lip sync with silent game lines, muting nearby chatter, paired animations and gestures, memories and contacts, world events, fist fights to half health, the native crash guard, and its other actions (debts, romance, own car, errands, nicknames, formation, drunkness, combat style, outfit change) |
@@ -389,4 +411,4 @@ Full licences and details: [THIRD-PARTY.md](THIRD-PARTY.md).
 
 <sub>Leonida Voices is a free, fan-made, non-commercial, single-player mod. It contains no game code, data or assets.
 GTA VI is a trademark of Rockstar Games / Take-Two Interactive; this project is not affiliated with or endorsed by
-them. Use mods offline only, at your own risk. Code under the [MIT licence](LICENSE).</sub>
+them. Use mods offline only, at your own risk. Original code under [MIT](LICENSE), combined module under [GPL-3.0](THIRD-PARTY.md).</sub>

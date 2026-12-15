@@ -18,6 +18,8 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <memory>
+#include <cstring>
 #include <mutex>
 #include <random>
 #include <string>
@@ -81,10 +83,14 @@ struct Config {
     int menuKey = VK_F3;
     int talkKey = 'B';
     int typeKey = 'T';         // ecrire au PNJ au lieu de parler
+    int padMenu = 0x0002;      // manette : croix bas ouvre le menu (bits XINPUT_GAMEPAD_*, 0 = aucun) ; B / Rond le ferme
+    int padTalk = 0x0008;      // manette : maintenir la croix droite pour parler
     bool muteAmbient = true;   // couper les repliques du jeu des gens autour pendant une discussion
     bool remarks = true;       // reactions spontanees (ce qu'ils voient, les compagnons qui lancent un sujet)
     bool french = true;       // langue des PNJ
     bool subtitles = true;
+    bool gameSubs = false;     // sous-titres du jeu (en bas au centre) au lieu de ceux du mod
+    bool gameLips = true;      // animations faciales sans dialogue
     bool spatial = true;      // voix placees dans l'espace (distance, gauche / droite)
     int voiceMode = 1;         // 0 voix Windows, 1 voix Gemini (accents), 2 local : Whisper + Qwen3-TTS sur le PC
     bool geminiVoices = true;  // voix d'accent Gemini creees (aussi pour le mode local : elles servent de reference)
@@ -99,6 +105,8 @@ struct Config {
 } C;
 
 std::wstring iniPath() { return g_dir + L"\\LeonidaVoices.ini"; }
+bool gameSubsReady();    // sous-titres du jeu trouves (version 1.0.2.1)
+std::string menuKeys();  // "F3 / RB + \xE2\x86\x90" : touches du menu, pour les messages
 
 std::mutex g_keyM;  // la cle est lue par les threads de fond et changee depuis le menu
 std::string apiKey() {
@@ -131,10 +139,15 @@ void loadConfig() {
     C.menuKey = iniInt(L"general", L"menu_key", VK_F3);
     C.talkKey = iniInt(L"general", L"talk_key", 'B');
     C.typeKey = iniInt(L"general", L"type_key", 'T');
+    C.padMenu = iniInt(L"pad", L"menu", 0x0002) & 0xFFFF;
+    if (C.padMenu == 0x0204) C.padMenu = 0x0002;  // ancien reglage par defaut (RB + gauche) : croix bas
+    C.padTalk = iniInt(L"pad", L"talk", 0x0008) & 0xFFFF;
     C.muteAmbient = iniInt(L"general", L"mute_ambient", 1) != 0;
     C.remarks = iniInt(L"general", L"remarks", 1) != 0;
     C.french = iniStr(L"general", L"language", L"en") == L"fr";  // anglais par defaut
     C.subtitles = iniInt(L"general", L"subtitles", 1) != 0;
+    C.gameSubs = iniStr(L"general", L"subtitles_style", L"mod") == L"game";
+    C.gameLips = iniInt(L"general", L"game_lips", 1) != 0;
     C.spatial = iniInt(L"general", L"spatial", 1) != 0;
     {
         const std::wstring e = iniStr(L"voice", L"engine", L"gemini");
@@ -158,10 +171,14 @@ void saveConfig() {
     iniSet(L"general", L"menu_key", std::to_wstring(C.menuKey));
     iniSet(L"general", L"talk_key", std::to_wstring(C.talkKey));
     iniSet(L"general", L"type_key", std::to_wstring(C.typeKey));
+    iniSet(L"pad", L"menu", std::to_wstring(C.padMenu));
+    iniSet(L"pad", L"talk", std::to_wstring(C.padTalk));
     iniSet(L"general", L"mute_ambient", C.muteAmbient ? L"1" : L"0");
     iniSet(L"general", L"remarks", C.remarks ? L"1" : L"0");
     iniSet(L"general", L"language", C.french ? L"fr" : L"en");
     iniSet(L"general", L"subtitles", C.subtitles ? L"1" : L"0");
+    iniSet(L"general", L"subtitles_style", C.gameSubs ? L"game" : L"mod");
+    iniSet(L"general", L"game_lips", C.gameLips ? L"1" : L"0");
     iniSet(L"general", L"spatial", C.spatial ? L"1" : L"0");
     iniSet(L"voice", L"engine", C.voiceMode == 0 ? L"windows" : C.voiceMode == 2 ? L"local" : L"gemini");
     iniSet(L"general", L"docility", std::to_wstring(C.docility));
@@ -179,7 +196,7 @@ void saveConfig() {
 // ---------------------------------------------------------------------------------------------------------------
 // Donnees : scenarios du jeu (nom -> hash) et quartiers
 // ---------------------------------------------------------------------------------------------------------------
-uint32_t joaat(const char* s) {
+constexpr uint32_t speechContext(const char* s) {
     uint32_t h = 0;
     for (; *s; ++s) {
         char c = *s;
@@ -188,6 +205,17 @@ uint32_t joaat(const char* s) {
         h += h << 10;
         h ^= h >> 6;
     }
+    return h;
+}
+
+// Les contextes de parole utilisent le cumul avant la finalisation JOAAT.
+// Valeurs verifiees sur la version 1.0.2.1 (dont le champ +0x130 en 0x2AA2665).
+static_assert(speechContext("GENERIC_SHOCKED_HIGH") == 0x3780E306u);
+static_assert(speechContext("GENERIC_CURSE_HIGH") == 0xD24FF087u);
+static_assert(speechContext("GENERIC_FRIGHTENED_MED") == 0x5826C8E7u);
+
+uint32_t joaat(const char* s) {
+    uint32_t h = speechContext(s);
     h += h << 3;
     h ^= h >> 11;
     h += h << 15;
@@ -454,9 +482,9 @@ struct Npc {
     uint64_t fightAt = 0;
     int hpMe0 = 0, hpFoe0 = 0;       // vie au debut d'une bagarre a mains nues (elle s'arrete a la moitie)
     bool greetOnArrive = false;      // appele depuis le repertoire : il te salue en arrivant
-    // levres : repliques muettes du jeu (sinon animation de visage)
-    bool lipGame = true, lipWas = false;
-    int lipFails = 0;
+    // Animation du visage pilotee par la voix IA
+    bool lipWas = false, lipAlternate = false;
+    uint64_t lastFaceLine = 0;
     uint64_t nextRemark = 0;
     // reprises de ViceNET (more.inc) : dette, surnoms, couple libre, ivresse, voiture a soi, trajets, commissions
     int owed = 0;                    // > 0 : le joueur lui doit ; < 0 : il doit au joueur
@@ -758,9 +786,7 @@ void hold(Npc& n) {
         n.mission = true;
     }
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, n.ped, TRUE);
-    // ses repliques du jeu : muettes (volume 0) plutot que bloquees, pour que la bouche puisse les jouer sous la voix IA
-    if (nativeOk(id::SET_PED_VOICE_VOLUME)) safe<void>(id::SET_PED_VOICE_VOLUME, n.ped, 0.f);
-    if (!nativeOk(id::SET_PED_VOICE_VOLUME)) vh::invoke<void>(id::STOP_PED_SPEAKING, n.ped, TRUE);
+    // Aucune replique du jeu lancee pour la bouche. Garder les gestes disponibles.
 }
 
 void letGo(Npc& n, bool wander) {
@@ -770,8 +796,6 @@ void letGo(Npc& n, bool wander) {
     n.posted = 0;
     if (!exists(n.ped)) return;
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, n.ped, FALSE);
-    vh::invoke<void>(id::STOP_PED_SPEAKING, n.ped, FALSE);
-    safe<void>(id::SET_PED_VOICE_VOLUME, n.ped, 1.f);
     if (wander) {
         vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
         vh::invoke<void>(id::TASK_WANDER_STANDARD, n.ped, 10.f, 10);
@@ -1439,6 +1463,8 @@ uint8_t moodBit(const std::string& m) {
     return 1;
 }
 void talkGesture(Npc& n, uint64_t t, bool talking) {
+    // Memoire partagee pour varier les gestes meme entre deux interlocuteurs.
+    static std::deque<int> recent;
     if (n.gestWant) {  // le dictionnaire se charge
         const TalkClip& c = kTalkClips[n.gestWant - 1];
         if (!vh::invoke<bool>(id::HAS_ANIM_DICT_LOADED, c.dict)) {
@@ -1447,16 +1473,31 @@ void talkGesture(Npc& n, uint64_t t, bool talking) {
             if (++g_gestFails == 3) logf("gestes : dictionnaires introuvables, retour aux attitudes");
             return;
         }
-        if (talking) playClip(n.ped, c.dict, c.clip, c.ms), n.lastGest = n.gestWant - 1, n.gestUntil = t + c.ms + uint64_t(irand(150, 700));
+        if (talking) {
+            playClip(n.ped, c.dict, c.clip, c.ms);
+            n.lastGest = n.gestWant - 1;
+            recent.push_back(n.lastGest);
+            if (recent.size() > 8) recent.pop_front();
+            n.gestUntil = t + c.ms + uint64_t(irand(150, 700));
+            logf("geste conversation : %08X (%s)", c.clip, n.mood.c_str());
+        }
         n.gestWant = 0;
         return;
     }
     if (!talking || t < n.gestUntil) return;
     const uint8_t bit = moodBit(n.mood);
     const char sex = n.male ? 'm' : 'f';
-    std::vector<int> ok;
-    for (int i = 0; i < int(std::size(kTalkClips)); ++i)
-        if (kTalkClips[i].sex == sex && (kTalkClips[i].mood & bit) && i != n.lastGest) ok.push_back(i);
+    std::vector<int> ok, neutral, fallback;
+    for (int i = 0; i < int(std::size(kTalkClips)); ++i) {
+        const auto& c = kTalkClips[i];
+        if (c.sex != sex || i == n.lastGest) continue;
+        if (c.mood & bit) fallback.push_back(i);
+        if (std::find(recent.begin(), recent.end(), i) != recent.end()) continue;
+        if (c.mood & bit) ok.push_back(i);
+        else if (c.mood & 1) neutral.push_back(i);
+    }
+    if (!neutral.empty() && (ok.empty() || (bit == 2 && irand(0, 3) == 0))) ok.swap(neutral);
+    if (ok.empty()) ok.swap(fallback);
     if (ok.empty()) return;
     const int i = ok[size_t(irand(0, int(ok.size()) - 1))];
     vh::invoke<void>(id::REQUEST_ANIM_DICT, kTalkClips[i].dict);
@@ -1548,8 +1589,9 @@ void startTalk() {
         return;
     }
     if (C.keyGemini.empty() && (C.keyGroq.empty() || C.voiceMode != 2)) {
-        status(C.french ? (C.keyGroq.empty() ? "Ajoute ta cl\xC3\xA9 API dans le menu (F3)" : "Groq marche avec les voix Local (PC) : choisis-les dans le menu (F3)")
-                        : (C.keyGroq.empty() ? "Add your API key in the menu (F3)" : "Groq needs the Local (PC) voices: pick them in the menu (F3)"),
+        status(fmt(C.french ? (C.keyGroq.empty() ? "Ajoute ta cl\xC3\xA9 API dans le menu (%s)" : "Groq marche avec les voix Local (PC) : choisis-les dans le menu (%s)")
+                            : (C.keyGroq.empty() ? "Add your API key in the menu (%s)" : "Groq needs the Local (PC) voices: pick them in the menu (%s)"),
+                   menuKeys().c_str()),
                6000);
         return;
     }
@@ -1633,7 +1675,7 @@ void cloudTurn(const TurnIn& in) {
             if (r.ok) break;
             logf("IA %s : %s", kGeminiModels[used].id, r.error.c_str());
             const bool retry = r.error.find("429") != std::string::npos || r.error.find("503") != std::string::npos ||
-                               r.error.find("500") != std::string::npos || r.error.find("connexion") != std::string::npos;
+                               r.error.find("500") != std::string::npos || r.error == "reponse vide" || r.error.find("illisible") != std::string::npos || r.error.find("connexion") != std::string::npos;
             if (!retry) break;
         }
         const uint64_t ms = now() - t0;
@@ -1726,8 +1768,9 @@ void onReply(Ped who, const Reply& r0, bool greet, int used, uint64_t ms, bool s
     }
     // une vraie action (mains en l'air, s'asseoir, suivre...) garde sa propre animation ; parler seulement : attitude
     bool talkOnly = true;
-    for (const Act& a : r.acts) talkOnly = talkOnly && (a.name == "talk_to" || a.name == "none" || a.name.empty());
+    for (const Act& a : r.acts) talkOnly = talkOnly && (a.name == "talk_to" || a.name == "none" || a.name == "smirk" || a.name.empty());
     m->poseOk = talkOnly;
+    if (talkOnly && m->emoteUntil <= now()) m->poseAt = 0;
     if (!talkOnly) m->pose = 0;
     applyAction(*m, r);
 }
@@ -1763,6 +1806,9 @@ void sendTurn(Npc& n, const std::vector<int16_t>* pcm, const std::string& typed,
     if (n.mode == Mode::Idle || n.mode == Mode::Listening) n.mode = Mode::Thinking;  // garde suivre / garde du corps / action
     n.lastTalk = now();
     const bool local = svcReady();
+    if (C.aiOrder && !local && !in.key.empty())
+        status(C.french ? "Groq indisponible sans service local actif. Relais par Gemini."
+                        : "Groq needs the local service. Using Gemini for this turn.", 4500);
     logf("question : %s, %s, contexte %zu car., %s", n.name.c_str(),
          !typed.empty() ? ("ecrit \"" + typed + "\"").c_str() : pcm ? fmt("%.1f s de voix", double(pcm->size()) / 16000.0).c_str() : "salut",
          in.ctx.size(), local ? "service local" : "Gemini (voix)");
@@ -1791,6 +1837,7 @@ void finishTalk() {
 }
 
 #include "actions.inc"
+namespace apuTrace { void mark(uint64_t); void tick(); extern std::atomic<bool> enabled; }
 #include "living.inc"
 #include "more.inc"
 
@@ -1798,12 +1845,13 @@ void finishTalk() {
 // Menu
 // ---------------------------------------------------------------------------------------------------------------
 bool g_menuOpen = false, g_waitKey = false;
-int g_waitWhich = 0;  // touche attendue : 0 parler, 1 ecrire
+int g_waitWhich = 0;  // touche du clavier attendue : 0 parler, 1 ecrire, 2 menu
 int g_sel = 0;
 struct KeyEv {
     DWORD key;
     bool down;
-    wchar_t ch;  // caractere tape (seulement pendant la saisie au clavier)
+    wchar_t ch;        // caractere tape (seulement pendant la saisie au clavier)
+    bool pad = false;  // vient de la manette (traduit par padTick)
 };
 std::deque<KeyEv> g_keys;
 std::atomic<bool> g_typingNow{false};  // copie de g_typing lisible depuis le fil du clavier
@@ -1820,6 +1868,195 @@ std::string keyName(int vk) {
     if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
     if (GetKeyNameTextW(LONG(sc << 16), b, 64) > 0) return narrow(b);
     return fmt("0x%02X", vk);
+}
+
+// ---- Manette (Xbox et PlayStation) ----
+// Etat lu par getPadState de ViceHook : manettes XInput (Xbox, ou ce que DS4Windows / Steam montre comme telle) et, sous
+// VODKA / larp, toutes les manettes que lit SDL 3, PlayStation comprises. Sans getPadState (ViceHook ancien), XInput
+// directement. Boutons : bits XINPUT_GAMEPAD_* ; les gachettes prennent les deux bits libres 0x0400 / 0x0800.
+constexpr int kPadLT = 0x0400, kPadRT = 0x0800;
+constexpr int kPadShoulders = 0x0100 | 0x0200;
+constexpr int kStickUp = 0x10000, kStickDown = 0x20000;
+constexpr DWORD kKeyPadMenu = 0x10001, kKeyPadTalk = 0x10002;  // evenements de la manette (hors codes VK)
+
+struct PadRaw {  // = VhPad = XINPUT_GAMEPAD
+    WORD buttons;
+    BYTE lt, rt;
+    SHORT lx, ly, rx, ry;
+};
+
+int readPad() {
+    using GetPad = BOOL (*)(PadRaw*);
+    using XGet = DWORD(WINAPI*)(DWORD, void*);
+    static GetPad vh = nullptr;
+    static XGet xget = nullptr;
+    static bool resolved = false;
+    if (!resolved) {
+        resolved = true;
+        if (HMODULE m = GetModuleHandleW(L"ViceHook.dll")) vh = reinterpret_cast<GetPad>(GetProcAddress(m, "getPadState"));
+        if (!vh)
+            for (const wchar_t* dll : {L"xinput1_4.dll", L"xinput9_1_0.dll"})
+                if (HMODULE m = LoadLibraryW(dll); m && (xget = reinterpret_cast<XGet>(GetProcAddress(m, "XInputGetState")))) break;
+        logf("manette : %s", vh ? "getPadState de ViceHook" : xget ? "XInput" : "aucune lecture possible");
+    }
+    PadRaw p{};
+    if (vh) {
+        if (!vh(&p)) return 0;
+    } else if (xget) {
+        int all = 0;
+        for (DWORD i = 0; i < 4; ++i) {
+            struct {
+                DWORD packet;
+                PadRaw pad;
+            } st{};
+            if (xget(i, &st) != 0) continue;
+            all |= st.pad.buttons & ~(kPadLT | kPadRT);
+            if (st.pad.lt > 120) all |= kPadLT;
+            if (st.pad.rt > 120) all |= kPadRT;
+            if (st.pad.ly > 20000) all |= kStickUp;
+            if (st.pad.ly < -20000) all |= kStickDown;
+        }
+        return all;
+    } else {
+        return 0;
+    }
+    int b = p.buttons & ~(kPadLT | kPadRT);
+    if (p.lt > 120) b |= kPadLT;
+    if (p.rt > 120) b |= kPadRT;
+    // le stick gauche sert aussi a naviguer dans le menu (haut / bas) ; hors des 16 bits des touches configurables
+    if (p.ly > 20000) b |= kStickUp;
+    if (p.ly < -20000) b |= kStickDown;
+    return b;
+}
+
+// Noms : Xbox / PlayStation.
+std::string padName(int mask) {
+    if (!mask) return C.french ? "aucune" : "none";
+    static const struct {
+        int bit;
+        const char *xb, *ps;
+    } kNames[] = {{0x0100, "LB", "L1"},     {0x0200, "RB", "R1"},     {kPadLT, "LT", "L2"},         {kPadRT, "RT", "R2"},
+                  {0x1000, "A", "Cross"},   {0x2000, "B", "Circle"},  {0x4000, "X", "Square"},      {0x8000, "Y", "Triangle"},
+                  {0x0001, "\xE2\x86\x91", "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93", "\xE2\x86\x93"},
+                  {0x0004, "\xE2\x86\x90", "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92", "\xE2\x86\x92"},
+                  {0x0040, "L3", "L3"},     {0x0080, "R3", "R3"},     {0x0010, "Menu", "Options"},  {0x0020, "View", "Share"}};
+    std::string xb, ps;
+    for (const auto& n : kNames)
+        if (mask & n.bit) {
+            if (!xb.empty()) xb += " + ", ps += " + ";
+            xb += n.xb, ps += n.ps;
+        }
+    if (C.french) {  // noms PlayStation en francais
+        for (auto [en, fr] : {std::pair{"Cross", "Croix"}, {"Circle", "Rond"}, {"Square", "Carr\xC3\xA9"}, {"Triangle", "Triangle"}})
+            for (size_t at; (at = ps.find(en)) != std::string::npos;) ps.replace(at, strlen(en), fr);
+    }
+    return xb == ps ? xb : xb + " / " + ps;
+}
+
+std::string menuKeys() { return C.padMenu ? keyName(C.menuKey) + " / " + padName(C.padMenu) : keyName(C.menuKey); }
+
+struct PadWait {
+    int which = 0;       // bouton de manette attendu : 1 menu, 2 parler
+    bool armed = false;  // tout a ete relache depuis la demande
+    int got = 0;         // boutons tenus pendant la saisie (combinaison)
+    uint64_t since = 0;
+} g_padWait;
+int g_padPrev = 0;
+bool g_padTalking = false;
+bool g_lastPad = false;  // derniere touche venue de la manette : l'aide du menu montre les boutons
+int g_padRepeat = 0;     // direction tenue (repetition)
+uint64_t g_padRepeatAt = 0;
+
+// La combinaison est tenue, sans autre bouton (les gachettes ne comptent pas si elles n'en font pas partie : viser
+// en parlant reste possible).
+bool padExact(int held, int mask) {
+    if (!mask) return false;
+    return (held & 0xFFFF & ~((kPadLT | kPadRT) & ~mask)) == mask;
+}
+
+void pushPad(DWORD k, bool down) {
+    std::lock_guard<std::mutex> l(g_keysM);
+    if (g_keys.size() < 32) g_keys.push_back({k, down, 0, true});
+}
+
+// Lit la manette a chaque image et la traduit en touches du menu : croix (ou stick gauche) = fleches, A / Croix =
+// Entree, B / Rond = retour, X / Carre = Suppr. Plus le bouton du menu et celui pour parler (reglables).
+void padTick() {
+    const int held = readPad();
+    const int prev = g_padPrev;
+    g_padPrev = held;
+    const int pressed = held & ~prev;
+    if (pressed & 0xFFFF) g_lastPad = true;
+    const uint64_t t = now();
+    if ((held ^ prev) & 0xFFFF) {  // ce que la manette envoie (les 300 premiers changements) : pour comprendre un bouton qui ne repond pas
+        static int said = 0;
+        if (said < 300) ++said, logf("manette : %04X (%s)%s", held & 0xFFFF, padName(held & 0xFFFF).c_str(), padExact(held, C.padMenu) ? " = menu" : "");
+    }
+
+    if (g_padWait.which) {  // reglage d'un bouton : on attend que tout soit relache, puis la combinaison
+        if (t - g_padWait.since > 8000) {
+            g_padWait = {};
+            status(C.french ? "Aucun bouton : r\xC3\xA9glage annul\xC3\xA9" : "No button pressed: cancelled");
+            return;
+        }
+        const int b = held & 0xFFFF;
+        if (!g_padWait.armed) {
+            if (!b) g_padWait.armed = true;
+            return;
+        }
+        g_padWait.got |= b;
+        if (b || !g_padWait.got) return;
+        const int m = g_padWait.got, which = g_padWait.which;
+        g_padWait = {};
+        int n = 0;
+        for (int i = 0; i < 16; ++i) n += (m >> i) & 1;
+        if (n > 3) return status(C.french ? "Trois boutons au plus" : "Three buttons at most");
+        if (m == (which == 1 ? C.padTalk : C.padMenu)) return status(C.french ? "D\xC3\xA9j\xC3\xA0 utilis\xC3\xA9 pour autre chose" : "Already used for something else");
+        (which == 1 ? C.padMenu : C.padTalk) = m;
+        saveConfig();
+        logf("manette : %s = %s", which == 1 ? "menu" : "parler", padName(m).c_str());
+        return;
+    }
+
+    // parler : tant que les boutons restent tenus (d'autres boutons appuyes ensuite ne coupent pas)
+    if (g_padTalking) {
+        blockGameInput(VH_BLOCK_PAD_NAV);
+        if ((held & C.padTalk) != C.padTalk) g_padTalking = false, pushPad(kKeyPadTalk, false);
+    } else if (!g_menuOpen && !g_typingNow && padExact(held, C.padTalk) && !padExact(prev, C.padTalk)) {
+        g_padTalking = true;
+        pushPad(kKeyPadTalk, true);
+    }
+
+    // menu ouvert et bouton du menu qui sert aussi a naviguer (croix, A, B, X) : il navigue, B / Rond ferme
+    const bool menuIsNav = (C.padMenu & 0xF00F) && !(C.padMenu & ~0xF00F & 0xFFFF);
+    if (padExact(held, C.padMenu) && !padExact(prev, C.padMenu) && !((g_menuOpen || g_typingNow) && menuIsNav)) {
+        pushPad(kKeyPadMenu, true);
+        g_padRepeat = 0;
+        return;
+    }
+
+    if (!g_menuOpen && !g_typingNow) {
+        g_padRepeat = 0;
+        return;
+    }
+    static const struct {
+        int bits;
+        DWORD vk;
+        bool repeat;
+    } kNav[] = {{0x0001 | kStickUp, VK_UP, true},     {0x0002 | kStickDown, VK_DOWN, true}, {0x0004, VK_LEFT, true}, {0x0008, VK_RIGHT, true},
+                {0x1000, VK_RETURN, false},           {0x2000, VK_ESCAPE, false},           {0x4000, VK_DELETE, false}};
+    for (const auto& k : kNav) {
+        if (!(pressed & k.bits)) continue;
+        if (held & C.padMenu & ~k.bits & 0xFFFF) continue;  // une combinaison du menu est en cours (RB + ...)
+        pushPad(k.vk, true);
+        if (k.repeat) g_padRepeat = k.bits, g_padRepeatAt = t + 350;
+    }
+    if (g_padRepeat && !(held & g_padRepeat)) g_padRepeat = 0;
+    if (g_padRepeat && !(pressed & g_padRepeat) && t >= g_padRepeatAt) {
+        for (const auto& k : kNav)
+            if (k.bits == g_padRepeat) pushPad(k.vk, true);
+        g_padRepeatAt = t + 90;
+    }
 }
 
 std::string deviceName(const std::vector<AudioDevice>& list, const std::wstring& id) {
@@ -1875,6 +2112,12 @@ std::vector<Row> rows() {
     r.push_back(section("INTELLIGENCE ARTIFICIELLE", "ARTIFICIAL INTELLIGENCE"));
     r.push_back({fr ? "Priorit\xC3\xA9 IA" : "AI priority", C.aiOrder ? "Groq \xE2\x86\x92 Gemini" : "Gemini \xE2\x86\x92 Groq", [](int) {
                      C.aiOrder = 1 - C.aiOrder;
+                     if (C.aiOrder && !C.keyGroq.empty() && C.voiceMode != 2) {
+                         C.voiceMode = 2;
+                         C.geminiVoices = true;
+                         g_svcCheckedAt = 0;
+                         prepareCommonVoices();
+                     }
                      saveConfig();
                      status(C.french ? (C.aiOrder ? "Groq d'abord, Gemini quand Groq atteint sa limite (voix Local)"
                                                   : "Gemini d'abord, Groq quand Gemini atteint sa limite (voix Local)")
@@ -1987,17 +2230,7 @@ std::vector<Row> rows() {
                            C.french ? "Eh, toi l\xC3\xA0 ! Qu'est-ce que tu me veux ? J'ai pas toute la journ\xC3\xA9" "e, moi. <sigh>" : "Hey, you! What do you want? I don't have all day. <sigh>",
                            id, "annoyed", bucket);
                  }});
-    r.push_back(section("PNJ & CONTR\xC3\x94LES", "NPCS & CONTROLS"));
-    r.push_back({fr ? "Touche pour parler (maintenir)" : "Push-to-talk key (hold)", g_waitKey && g_waitWhich == 0 ? (fr ? "appuie..." : "press...") : keyName(C.talkKey),
-                 [](int d) {
-                     if (!d) g_waitKey = true, g_waitWhich = 0;
-                 }});
-    r.push_back({fr ? "Touche pour \xC3\xA9" "crire" : "Type-to-talk key", g_waitKey && g_waitWhich == 1 ? (fr ? "appuie..." : "press...") : keyName(C.typeKey),
-                 [](int d) {
-                     if (!d) g_waitKey = true, g_waitWhich = 1;
-                 }});
-    r.back().hint = fr ? "Ouvre une case pour \xC3\xA9" "crire au PNJ : Entr\xC3\xA9" "e envoie, \xE2\x86\x90/\xE2\x86\x92 change de personne"
-                       : "Opens a box to type to the NPC: Enter sends, \xE2\x86\x90/\xE2\x86\x92 picks someone else";
+    r.push_back(section("PNJ", "NPCS"));
     r.push_back({fr ? "Langue des PNJ" : "NPC language", C.french ? "Fran\xC3\xA7" "ais" : "English", [](int) {
                      C.french = !C.french;
                      saveConfig();
@@ -2012,6 +2245,19 @@ std::vector<Row> rows() {
     r.back().hint = fr ? "Facile : ils acceptent tout. Normal : il faut les convaincre. Difficile : presque jamais" : "Easy: they accept everything. Normal: convince them. Hard: almost never";
     r.push_back(section("AFFICHAGE & SON", "DISPLAY & SOUND"));
     r.push_back({fr ? "Sous-titres" : "Subtitles", C.subtitles ? (fr ? "Oui" : "Yes") : (fr ? "Non" : "No"), [](int) { C.subtitles = !C.subtitles, saveConfig(); }});
+    r.push_back({fr ? "Style des sous-titres" : "Subtitle style", C.gameSubs ? (fr ? "Jeu" : "Game") : "Mod", [](int) {
+                     C.gameSubs = !C.gameSubs;
+                     saveConfig();
+                     if (C.gameSubs && !gameSubsReady()) status(C.french ? "Sous-titres du jeu introuvables dans cette version : ceux du mod restent" : "Game subtitles not found in this version: the mod's stay", 6000);
+                 }});
+    r.back().hint = fr ? "Jeu : les sous-titres du jeu, en bas au centre (selon les r\xC3\xA9glages du jeu)" : "Game: the game's own subtitles, bottom centre (follows the game's settings)";
+    {
+        std::string v = C.gameLips ? (fr ? "Oui" : "Yes") : (fr ? "Non" : "No");
+        r.push_back({fr ? "L\xC3\xA8vres synchronis\xC3\xA9" "es (jeu)" : "Lip sync (game engine)", v, [](int) { C.gameLips = !C.gameLips, saveConfig(); }});
+        r.back().hint = fr ? "Anime la bouche sans lancer les dialogues du jeu" : "Animate the mouth without starting game dialogue";
+    }
+    r.push_back({"Diagnostic XApu (60 s)", apuTrace::enabled ? (fr ? "En cours" : "Running") : (fr ? "Lancer" : "Start"),
+                 [](int) { apuTrace::enabled = true; }});
     r.push_back({fr ? "Voix dans l'espace (3D)" : "Voices in 3D space", C.spatial ? (fr ? "Oui" : "Yes") : (fr ? "Non" : "No"),
                  [](int) { C.spatial = !C.spatial, g_player.setSpatial(C.spatial), saveConfig(); }});
     r.push_back({fr ? "Volume des voix" : "Voice volume", std::to_string(C.volume) + " %", [](int d) {
@@ -2053,6 +2299,31 @@ std::vector<Row> rows() {
                  }});
     const double voiceCost = (double(g_ttsIn) * 0.50 + double(g_ttsOut) * 6.0 + double(g_designTok) * 9.0) / 1e6;
     r.push_back({fr ? "Utilisation (IA + voix)" : "Usage (AI + voice)", fmt("%llu tok \xE2\x89\x88 %.3f $", (unsigned long long)(g_tokIn + g_tokOut + g_ttsIn + g_ttsOut + g_designTok), g_cost + voiceCost), nullptr});
+    // ---- touches (en bas) : clavier et manette ----
+    r.push_back(section("TOUCHES", "CONTROLS"));
+    const char* press = fr ? "appuie..." : "press...";
+    auto keyRow = [&](const char* lfr, const char* len, int which, int vk) {
+        r.push_back({fr ? lfr : len, g_waitKey && g_waitWhich == which ? press : keyName(vk), [which](int d) {
+                         if (!d) g_waitKey = true, g_waitWhich = which, g_padWait = {};
+                     }});
+        r.back().hint = fr ? "Entr\xC3\xA9" "e puis appuie sur la nouvelle touche (\xC3\x89" "chap annule)" : "Enter, then press the new key (Esc cancels)";
+    };
+    auto padRow = [&](const char* lfr, const char* len, int which, int mask) {
+        r.push_back({fr ? lfr : len, g_padWait.which == which ? press : padName(mask), [which](int d) {
+                         if (d == 2) (which == 1 ? C.padMenu : C.padTalk) = 0, saveConfig();
+                         else if (!d) g_padWait = {which, false, 0, now()}, g_waitKey = false;
+                     }});
+        r.back().clearable = true;
+        r.back().hint = fr ? "A / Croix puis le bouton ou la combinaison (3 au plus). X / Carr\xC3\xA9 : aucun"
+                           : "A / Cross, then the button or combination (3 at most). X / Square: none";
+    };
+    keyRow("Menu (clavier)", "Menu (keyboard)", 2, C.menuKey);
+    padRow("Menu (manette)", "Menu (gamepad)", 1, C.padMenu);
+    keyRow("Parler, maintenir (clavier)", "Push-to-talk, hold (keyboard)", 0, C.talkKey);
+    padRow("Parler, maintenir (manette)", "Push-to-talk, hold (gamepad)", 2, C.padTalk);
+    keyRow("\xC3\x89" "crire au PNJ (clavier)", "Type to the NPC (keyboard)", 1, C.typeKey);
+    r.back().hint = fr ? "Ouvre une case pour \xC3\xA9" "crire au PNJ : Entr\xC3\xA9" "e envoie, \xE2\x86\x90/\xE2\x86\x92 change de personne"
+                       : "Opens a box to type to the NPC: Enter sends, \xE2\x86\x90/\xE2\x86\x92 picks someone else";
     return r;
 }
 
@@ -2258,9 +2529,10 @@ void drawMenu() {
     drawRect(x + padX, y, W - 2.f * padX, 0.0011f, fade(kLine, a));
     struct Key { const char* cap; const char* fr; const char* en; };
     std::vector<Key> keys = {{"\xE2\x86\x91\xE2\x86\x93", "naviguer", "move"}, {"\xE2\x86\x90\xE2\x86\x92", "r\xC3\xA9gler", "change"},
-                             {"\xE2\x86\xB5", "valider", "select"}};
-    if (r[size_t(g_sel)].clearable) keys.push_back({"Suppr", "effacer", "clear"});
-    keys.push_back({"F3", "fermer", "close"});
+                             {g_lastPad ? "A" : "\xE2\x86\xB5", "valider", "select"}};
+    if (r[size_t(g_sel)].clearable) keys.push_back({g_lastPad ? "X" : "Suppr", "effacer", "clear"});
+    const std::string closeCap = g_lastPad ? "B" : keyName(C.menuKey);
+    keys.push_back({closeCap.c_str(), "fermer", "close"});
     float kx = x + padX;
     for (const Key& k : keys) {
         const float cw = std::max(0.018f / g_aspect * 1.2f, textW(k.cap, 0.0125f, 0.55f) + 0.009f / g_aspect * 1.2f);
@@ -2307,10 +2579,71 @@ void shadowText(const std::string& s, float x, float y, float size, uint32_t c, 
     menuText(s, x, y, size, fade(c, a), align, font);
 }
 
+// ---- Sous-titres du jeu ----
+// GTA VI 1.0.2.1 (game_scarlett_master.exe) : GetSubtitleData() rend l'objet des sous-titres, SubtitleData::AddSubtitle
+// (sd, duree_ms, texte_utf8) ajoute une ligne (texte copie, file sans verrou : appelable depuis le script). Adresses de
+// heavy-chassis (issue #1), verifiees octet par octet avant usage : une autre version du jeu garde les sous-titres du mod.
+using GetSubtitleDataFn = void* (*)();
+using AddSubtitleFn = int (*)(void*, uint32_t, const char*);
+GetSubtitleDataFn g_getSubData = nullptr;
+AddSubtitleFn g_addSub = nullptr;
+
+bool codeMatches(const uint8_t* at, const char* hex) {  // "48 8b 05 ?? c3"
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!VirtualQuery(at, &mi, sizeof mi) || mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+        return false;
+    for (const char* p = hex; *p;) {
+        while (*p == ' ') ++p;
+        if (!*p) break;
+        if (p[0] != '?') {
+            if (*at != uint8_t(std::strtoul(std::string(p, 2).c_str(), nullptr, 16))) return false;
+        }
+        ++at, p += 2;
+    }
+    return true;
+}
+
+HMODULE gameModule() {
+    // VODKA maps the title separately from the launcher executable.
+    if (void* base = getGameBase()) return static_cast<HMODULE>(base);
+    return GetModuleHandleW(L"game_scarlett_master.exe");
+}
+
+bool gameSubsReady() {
+    static int state = 0;  // 0 pas cherche, 1 trouves, 2 absents
+    if (!state) {
+        const auto* base = reinterpret_cast<const uint8_t*>(gameModule());
+        const bool ok = base && codeMatches(base + 0x22D3360, "48 8b 05 ?? ?? ?? ?? c3") &&
+                        codeMatches(base + 0x27F76F0, "41 56 56 57 55 53 48 83 ec 20 4d 89 c6 89 d5 48 89 ce");
+        if (ok) g_getSubData = reinterpret_cast<GetSubtitleDataFn>(base + 0x22D3360), g_addSub = reinterpret_cast<AddSubtitleFn>(base + 0x27F76F0);
+        state = ok ? 1 : 2;
+        logf("sous-titres du jeu : %s", ok ? "trouves (1.0.2.1)" : "absents de cette version du jeu");
+    }
+    return state == 1;
+}
+
+// Envoie au jeu chaque nouvelle ligne une fois. Vrai si le jeu l'affiche (le mod ne dessine pas la sienne).
+bool gameSubtitle(uint64_t t) {
+    if (!C.gameSubs || !gameSubsReady()) return false;
+    static std::string sent;
+    static uint64_t sentUntil = 0;
+    const std::string line = g_sub.who.empty() ? g_sub.text : g_sub.who + ": " + g_sub.text;
+    if (line == sent && g_sub.until == sentUntil) return true;
+    void* sd = g_getSubData();
+    if (!sd) return false;  // pas encore pret : le mod dessine, on reessaie a l'image suivante
+    sent = line, sentUntil = g_sub.until;
+    g_addSub(sd, uint32_t(std::min<uint64_t>(g_sub.until - t, 30000)), line.c_str());
+    return true;
+}
+
+#include "lipsync.inc"
+#include "apu_trace.inc"
+
 void drawSubtitle() {
     const uint64_t t = now();
     static uint64_t since = 0, lastFrame = 0;
     if (!C.subtitles || t >= g_sub.until || g_sub.text.empty()) return;
+    if (gameSubtitle(t)) return;
     updateAspect();
     if (t - lastFrame > 300) since = t;  // il vient d'apparaitre : fondu d'entree
     lastFrame = t;
@@ -2432,7 +2765,7 @@ void setTyping(bool on) {
 void openTyping() {
     if (!C.enabled) return;
     if (C.keyGemini.empty() && (C.keyGroq.empty() || C.voiceMode != 2))
-        return status(C.french ? "Ajoute ta cl\xC3\xA9 API dans le menu (F3)" : "Add your API key in the menu (F3)", 6000);
+        return status(fmt(C.french ? "Ajoute ta cl\xC3\xA9 API dans le menu (%s)" : "Add your API key in the menu (%s)", menuKeys().c_str()), 6000);
     g_typeCands = talkCandidates(14.f);
     if (g_typeCands.empty()) return status(C.french ? "Personne \xC3\xA0 qui \xC3\xA9" "crire autour de toi" : "Nobody around to type to");
     g_typeSel = 0, g_typed.clear(), g_typeAt = now();
@@ -2504,6 +2837,7 @@ void drawTyping() {
 }
 
 void onKey(DWORD key, WORD, BYTE scan, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) {
+    if (key >= 0xC3 && key <= 0xDA) return;  // VK_GAMEPAD_* : la manette est lue par padTick
     wchar_t ch = 0;
     const bool typing = g_typingNow.load();
     if (typing && !isUpNow) {  // le caractere selon la disposition du clavier (AZERTY, accents)
@@ -2531,10 +2865,31 @@ void handleKeys() {
     for (const KeyEv& ev : keys) {
         const DWORD k = ev.key;
         const bool down = ev.down;
-        if (g_waitKey) {
+        if (!ev.pad && down) g_lastPad = false;
+        if (g_waitKey) {  // reglage d'une touche du clavier
             if (!down) continue;
+            if (ev.pad && k != VK_ESCAPE) continue;
             g_waitKey = false;
-            if (k != VK_ESCAPE && int(k) != C.menuKey) (g_waitWhich ? C.typeKey : C.talkKey) = int(k), saveConfig();
+            if (ev.pad || k == VK_ESCAPE) continue;
+            int* const slots[3] = {&C.talkKey, &C.typeKey, &C.menuKey};
+            bool clash = false;
+            for (int i = 0; i < 3; ++i) clash |= i != g_waitWhich && *slots[i] == int(k);
+            int* const slot = slots[std::clamp(g_waitWhich, 0, 2)];
+            if (clash) {
+                status(C.french ? "D\xC3\xA9j\xC3\xA0 utilis\xC3\xA9" "e pour autre chose" : "Already used for something else");
+                continue;
+            }
+            *slot = int(k);
+            saveConfig();
+            continue;
+        }
+        if (g_padWait.which) {  // reglage d'un bouton de manette : Echap annule
+            if (down && !ev.pad && k == VK_ESCAPE) g_padWait = {};
+            continue;
+        }
+        if (k == kKeyPadTalk) {
+            if (down && !g_menuOpen && !g_typing) startTalk();
+            else if (!down) finishTalk();
             continue;
         }
         if (g_typing) {
@@ -2551,7 +2906,7 @@ void handleKeys() {
             continue;
         }
         if (!down) continue;
-        if (int(k) == C.menuKey) {
+        if (int(k) == C.menuKey || k == kKeyPadMenu) {
             g_menuOpen = !g_menuOpen;
             if (g_menuOpen) refreshDevices(), g_menuAt = now(), g_selY = -1.f;
             continue;
@@ -2636,63 +2991,53 @@ void voiceSituation(Npc& n, const Ped& me, float d, float& gain, float& range, c
     else if (quiet) gain = 0.6f, range = 0.35f, tone = "chuchote";
 }
 
-// Levres : animation de visage "parle" jouee en boucle pendant la replique. GTA VI ne donne pas les noms : le mod essaie
-// les noms connus (ceux de GTA V) et garde le premier qui existe ; [lips] dict= / anim= dans LeonidaVoices.ini
-// (nom ou 0x...) pour en essayer un autre sans recompiler.
-struct Lips {
-    uint32_t dict = 0, anim = 0;
-    bool probed = false;
-} g_lips;
-
 uint32_t hashOrName(const std::wstring& w) {
     if (w.empty()) return 0;
     if (w.size() > 2 && w[0] == L'0' && (w[1] == L'x' || w[1] == L'X')) return uint32_t(std::wcstoul(w.c_str() + 2, nullptr, 16));
     return joaat(narrow(w).c_str());
 }
 
-void probeLips() {
-    if (g_lips.probed) return;
-    g_lips.probed = true;
-    const uint32_t d = hashOrName(iniStr(L"lips", L"dict")), a = hashOrName(iniStr(L"lips", L"anim"));
-    if (d && a) {
-        g_lips = {d, a, true};
-        logf("levres : animation du .ini %08X / %08X (%s)", d, a, vh::invoke<bool>(id::DOES_ANIM_DICT_EXIST, d) ? "existe" : "introuvable");
-        return;
-    }
-    static const char* const kCands[][2] = {{"mp_facial", "mic_chatter"},
-                                            {"facials@gen_male@variations@normal", "mood_talking_1"},
-                                            {"facials@gen_female@variations@normal", "mood_talking_1"},
-                                            {"facials@gen_male@base", "mood_talking_1"},
-                                            {"facials@gen_female@base", "mood_talking_1"},
-                                            {"facials@p_m_zero@base", "mood_talking_1"},
-                                            {"mp_facial", "mood_talking_1"}};
-    std::string found;
-    for (const auto& c : kCands) {
-        const bool ok = vh::invoke<bool>(id::DOES_ANIM_DICT_EXIST, joaat(c[0]));
-        found += fmt("%s%s/%s %s", found.empty() ? "" : ", ", c[0], c[1], ok ? "OUI" : "non");
-        if (ok && !g_lips.dict) g_lips.dict = joaat(c[0]), g_lips.anim = joaat(c[1]);
-    }
-    logf("levres : %s", found.c_str());
-    if (!g_lips.dict) logf("levres : aucune animation de visage connue dans ce jeu (les PNJ parlent sans bouger les levres)");
-}
-
-void lipsTick(Npc& n, uint64_t t) {
-    if (!g_lips.dict || t < n.nextLips) return;
-    n.nextLips = t + 900;
-    vh::invoke<void>(id::REQUEST_ANIM_DICT, g_lips.dict);
-    if (vh::invoke<bool>(id::HAS_ANIM_DICT_LOADED, g_lips.dict)) vh::invoke<void>(id::PLAY_FACIAL_ANIM, n.ped, g_lips.anim, g_lips.dict);
-}
-
-// Bouche de ceux que l'IA fait parler : repliques muettes du jeu (living.inc), sinon animation de visage.
+// Visage seul. Ne jamais declencher une replique audio pour faire bouger la bouche.
 void lipsAll() {
+    if (!C.gameLips || g_paused) return;
+    static const uint32_t customDict = hashOrName(iniStr(L"lips", L"dict"));
+    static const uint32_t customAnim = hashOrName(iniStr(L"lips", L"anim"));
+    static const bool custom = customDict && customAnim;
+    static const uint32_t dict = custom ? customDict : joaat("face@face_human@gen_male@moods@layering");
+    static const uint32_t open = joaat("gm_mouthopen_and_close_01");
+    static const uint32_t close = joaat("gm_mouthclose_and_open_01_m");
+    static uint64_t requested = 0;
     const uint64_t t = now();
-    probeLips();
     for (Npc& n : g_npcs) {
-        if (!exists(n.ped)) continue;
-        const bool talking = g_player.speaking(audioKey(n.ped));
-        if (talking && !silentLineTick(n, t)) lipsTick(n, t);
-        if (!talking && n.lipWas) safe<void>(id::STOP_CURRENT_PLAYING_AMBIENT_SPEECH, n.ped, 0);  // fin de replique : bouche fermee
-        n.lipWas = talking;
+        if (!exists(n.ped) || storyCharacter(n.ped)) continue;
+        const auto tag = audioKey(n.ped);
+        if (!g_player.speaking(tag)) {
+            n.nextLips = 0;
+            n.lipWas = false;
+            continue;
+        }
+        if (!n.lipWas) {
+            n.lipWas = true;
+            apuTrace::mark(tag);
+            if (safe<bool>(id::IS_AMBIENT_SPEECH_PLAYING, n.ped))
+                safe<void>(id::STOP_CURRENT_PLAYING_AMBIENT_SPEECH, n.ped, 0);
+        }
+        if (!custom && lips::playLine(n.ped, tag, n.lastFaceLine)) continue;
+        if (t < n.nextLips) continue;
+        if (!safe<bool>(id::HAS_ANIM_DICT_LOADED, dict)) {
+            if (!requested || t - requested >= 1000) {
+                requested = t;
+                safe<void>(id::REQUEST_ANIM_DICT, dict);
+                logf("levres silencieuses : demande dictionnaire %08X", dict);
+            }
+            continue;
+        }
+        if (!g_player.voiced(tag)) continue;
+        const auto clip = custom ? customAnim : n.lipAlternate ? close : open;
+        safe<void>(id::PLAY_FACIAL_ANIM, n.ped, clip, dict);
+        logf("levres silencieuses : animation %08X demandee, dictionnaire %08X charge", clip, dict);
+        n.nextLips = t + (custom ? 900 : n.lipAlternate ? 1760 : 1540);
+        n.lipAlternate = !n.lipAlternate;
     }
 }
 
@@ -2756,6 +3101,9 @@ void mainFiber() {
     prepareCommonVoices();
     while (true) {
         ensureWorker();
+        apuTrace::tick();
+        if (C.gameLips) lips::prepare();
+        padTick();
         handleKeys();
         {
             std::deque<std::function<void()>> back;
@@ -2804,7 +3152,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.2.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.3.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();
@@ -2818,6 +3166,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         scriptRegister(module, longFiber1);
         scriptRegister(module, longFiber2);
         scriptRegister(module, longFiber3);
+        g_onVoicePcm = &lips::onVoice;
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH) {
         // Ici, plus aucun thread du mod ne tourne (ils tiennent une reference sur le module). Fin du processus :

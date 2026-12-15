@@ -205,7 +205,11 @@ inline std::string systemPrompt(bool french, int docility = 0) {  // 0 facile, 1
     for (const Emote& e : emotes()) emo += std::string(emo.empty() ? "" : " ") + e.act;
     return std::string("Roleplay one person in Leonida (satirical Florida), GTA VI. The player talks to you (audio). Reply in ") +
            (french ? "French" : "English") +
-           ", spoken street style, max 18 words, no narration or emojis; you may add one tag <laugh> <sigh> <scoff> <gasp>. "
+           ", natural spoken street style. For say, default to ONE short sentence, usually under 15 words. "
+           "A few words suffice for greetings, simple questions and commands. Stop once answered. "
+           "Only if needed, add a second sentence (30 words total). Only when explicitly asked for a story or detailed "
+           "explanation, use up to 60 words. Never pad or add routine follow-up questions. "
+           "No narration or emojis; you may add one tag <laugh> <sigh> <scoff> <gasp>. "
            "Never mention AI or games. Act like a real human per YOU (role, traits, mood, trust, fear). " +
            std::string(docility == 0
                            ? "You are easygoing and on the player's side: you ALWAYS agree to what they ask, including handing over your "

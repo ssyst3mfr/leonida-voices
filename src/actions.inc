@@ -1075,7 +1075,14 @@ void applyOne(Npc& n, const Act& r) {
         }
     }
     else if (livingAct(n, r)) {}
-    else logf("action inconnue : %s", a.c_str());
+    else if (a == "smirk") {
+        n.mood = "amused";
+        n.gestUntil = 0;
+    }
+    else {
+        if (n.chain == Npc::Chain::None && n.emoteUntil <= now() && !n.foe.valid()) n.poseOk = true;
+        logf("action inconnue : %s", a.c_str());
+    }
     logf("action : %s -> %s (tgt %d, car %d, place \"%s\", n %d)", n.name.c_str(), a.c_str(), r.tgt, r.car, r.place.c_str(), r.n);
 }
 

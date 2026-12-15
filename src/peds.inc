@@ -628,7 +628,7 @@ static const PedProfile kPedProfiles[] = {
     {0x68402e88bee9f9b3ull, 'm', 'x', "local", {6, 18, 5, 0, 0, 14, 0, 10, 0, 5, 22, 6, 4, 0, 10}, false},  // cmp_dstrc_m_02
     {0x68db25f75050b20cull, 'm', 'm', "local", {6, 18, 5, 0, 0, 14, 0, 10, 0, 5, 22, 6, 4, 0, 10}, false},  // g_m_m_cmp_wpnex_00
     {0x68eb4cbe3033b00full, 'm', 'x', "local", {6, 18, 5, 0, 0, 14, 0, 10, 0, 5, 22, 6, 4, 0, 10}, true},  // cs_theimmigrator
-    {0x693d0f612e97a026ull, 'm', 'x', "local", {6, 18, 5, 0, 0, 14, 0, 10, 0, 5, 22, 6, 4, 0, 10}, true},  // cs_theo
+    {0x693d0f612e97a026ull, 'm', 'x', "local", {6, 18, 5, 0, 0, 14, 0, 10, 0, 5, 22, 6, 4, 0, 10}, true},
     {0x6955e94595097d7cull, 'm', 'x', "mud park fan", {0, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 85}, false},  // a_m_x_aa_mudpark_mixed_mixed_mid_00
     {0x69be63292f881387ull, 'm', 'o', "older sugar daddy", {0, 35, 0, 0, 0, 0, 0, 0, 10, 0, 0, 35, 10, 10, 0}, false},  // a_m_o_aa_sugardaddy_mixed_mixed_high_00
     {0x6a562fc9f3674628ull, 'm', 'x', "local", {6, 18, 5, 0, 0, 14, 0, 10, 0, 5, 22, 6, 4, 0, 10}, true},  // cs_jose_bermudez

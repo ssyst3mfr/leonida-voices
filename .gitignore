@@ -9,6 +9,8 @@ __pycache__/
 # local files, never published (keys live in LeonidaVoices.ini, encrypted, outside the repo)
 *.ini
 *.log
+LeonidaVoices-lips.bin
+*.rpf
 release/
 dist/
 service/venv/

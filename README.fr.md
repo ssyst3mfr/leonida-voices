@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/2c416739-154a-40e0-b6c1-f4cca4cb87f9
   <img src="https://img.shields.io/badge/GTA%20VI-mode%20histoire%20%C2%B7%20hors%20ligne-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GTA VI mode histoire, hors ligne">
   <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="VODKA + ViceHook">
   <img src="https://img.shields.io/badge/IA-Gemini%20%C2%B7%20Groq-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="Gemini, Groq">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="MIT"></a>
+  <a href="THIRD-PARTY.md"><img src="https://img.shields.io/badge/licence-GPL--3.0-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -29,9 +29,8 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **Nouveau dans la 1.1.0** — écrire avec **T**, des lèvres qui bougent, souvenirs et contacts, des PNJ au courant de ce
-> qui se passe autour, dettes, amours, leur propre voiture, commissions, alcool… **177 actions** en tout. Voir le
-> [journal des changements](CHANGELOG.md) (en anglais).
+> **Version 1.3.0** · Manette configurable, lèvres animées par la voix IA et sous-titres du jeu en option.
+> Le mod récupère aussi les phrases lisibles dans les réponses incomplètes. [Changements](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -53,9 +52,14 @@ peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de 
 
 ## Ce qu'il sait faire
 
-**Parler naturellement.** Appuyer pour parler (**B** par défaut), en **français ou en anglais**. Le PNJ devant toi
+**Parler naturellement.** Appuyer pour parler (**B** au clavier, **croix droite** à la manette par défaut), en **français ou en anglais**. Le PNJ devant toi
 (jusqu'à 9 m environ) t'écoute, se tourne vers toi et répond. Les sous-titres affichent ce que tu as dit et sa
 réponse.
+
+**Clavier ou manette.** Les manettes Xbox et PlayStation marchent partout : la **croix bas** ouvre le menu, la croix ou le stick gauche s'y déplace, **A / Croix** valide, **B / Rond** revient, **X / Carré** efface.
+Maintiens la **croix droite** pour parler. Chaque touche et bouton se change en bas du menu. Sous VODKA toutes les
+manettes marchent ; avec un autre chargeur, une manette PlayStation a besoin de Steam ou DS4Windows (elle apparaît
+alors comme une manette Xbox).
 
 **De vraies voix, avec des accents.** Chaque PNJ a une voix qui lui va — haïtien, cubain, latino, jamaïcain, du Sud,
 new-yorkais, britannique, brésilien, russe, italien, ouest-africain, antillais, québécois… — choisie d'après qui il
@@ -101,9 +105,8 @@ compagnons lancent des sujets d'eux-mêmes.
 menaces, le charme et les mensonges marchent sur la bonne personne. *Difficile* : ils refusent presque tout.
 
 **Vivants pendant qu'ils parlent.** Les PNJ te font face et changent de posture selon leur humeur pendant qu'ils
-écoutent et réfléchissent. **Leurs lèvres bougent** : pendant la voix IA, le PNJ dit une de ses propres répliques du jeu
-à volume 0, et le jeu anime sa bouche et son visage. Les passants se taisent pendant que tu parles (jamais les
-personnages de l'histoire).
+écoutent et réfléchissent. **Leurs lèvres bougent** au rythme de la voix générée, sans lancer une deuxième
+réplique du jeu. Les passants se taisent pendant la conversation, sauf les personnages de l’histoire.
 
 **Écrire au lieu de parler.** Appuie sur **T** : une case de texte s'ouvre, **← →** choisit à qui tu écris, **Entrée**
 envoie.
@@ -124,7 +127,11 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 
 ## Installation
 
-1. Télécharge **`LeonidaVoices-v1.2.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+**Mise à jour.** Ferme le jeu et le service vocal avant de remplacer les fichiers. Garde ton INI et tes souvenirs.
+Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
+`[local] home` indiqué par ton INI. Conserve les modèles et les voix existants.
+
+1. Télécharge **`LeonidaVoices-v1.3.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
@@ -241,7 +248,7 @@ rapide, sans limite de voix par jour, et c'est obligatoire pour Groq.
 
 **Installation (une fois, ~10 Go, 10 à 30 minutes) :**
 
-1. Ouvre `vodka\mods\LeonidaVoices\service\` et double-clique sur **`install.bat`**.
+1. Ouvre `vodka\mods\LeonidaVoices\service` et double-clique sur **`install.bat`**.
    Il installe [uv](https://docs.astral.sh/uv/), Python 3.12, PyTorch pour cartes NVIDIA et les paquets de voix dans
    ce dossier. Rien n'est installé ailleurs sur ton PC.
 2. Lance le jeu. **F3** → **Moteur de voix** → **Local (PC)**.
@@ -281,6 +288,8 @@ police**, de **se cacher**… Plusieurs choses à la fois, ça marche : *« Suis
 <p align="center"><img src="docs/images/menu.png" alt="Le menu F3" width="60%"></p>
 
 **↑ ↓** naviguer · **← →** régler · **Entrée** valider · **Suppr** effacer une clé · **F3** fermer.
+À la manette : **croix / stick gauche** naviguer et régler · **A / Croix** valider · **X / Carré** effacer · **B / Rond**
+fermer · **croix bas** l'ouvre.
 
 Le menu est en **anglais** par défaut ; **NPC language** (*Langue des PNJ* une fois en français) le passe en **français**, et inversement.
 L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ**.
@@ -297,9 +306,7 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 | | **Service local** | Son état ; **Entrée** le revérifie |
 | | **Voix d'accent prêtes** | Combien de voix d'accent existent ; **Entrée** crée les plus courantes |
 | | **Écouter un accent** | Fait entendre chaque accent |
-| **PNJ & contrôles** | **Touche pour parler** | **Entrée**, puis appuie sur la touche voulue |
-| | **Touche pour écrire** | La touche qui ouvre la case de texte (**T** par défaut) |
-| | **Langue des PNJ** | Français ou anglais (aussi la langue du menu) |
+| **PNJ** | **Langue des PNJ** | Français ou anglais (aussi la langue du menu) |
 | | **Docilité des PNJ** | Facile · Normal · Difficile |
 | **Affichage & son** | **Sous-titres · Voix dans l'espace (3D) · Volume des voix** | |
 | | **Couper les voix du jeu autour** | Les passants se taisent pendant que tu parles |
@@ -307,6 +314,18 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 | **Contacts** | *(une ligne par contact)* | **Entrée** : il vient te voir · **Suppr** : l'oublier |
 | **Données** | **Oublier les conversations** | Efface ce dont les PNJ se souviennent pour cette session |
 | | **Utilisation** | Jetons utilisés et leur coût estimé si tu étais sur une offre payante |
+| **Touches** | **Menu (clavier) · Parler, maintenir (clavier) · Écrire au PNJ (clavier)** | **Entrée**, puis appuie sur la nouvelle touche (**Échap** annule). **F3**, **B** et **T** par défaut |
+| | **Menu (manette) · Parler, maintenir (manette)** | **A / Croix**, puis le bouton ou la combinaison (3 boutons au plus) ; **X / Carré** l'enlève. **croix bas** et **croix droite** par défaut |
+
+### Lèvres et sous-titres du jeu
+
+Dans **F3**, **Lèvres synchronisées (jeu)** génère une animation faciale à partir du volume de la voix IA.
+Le mod lit les poses dans ton fichier `audio.rpf` et crée un cache privé `LeonidaVoices-lips.bin`.
+Ne partage pas ce cache. Le mod ne déclenche aucun dialogue pour animer la bouche.
+En cas de problème, désactive cette option ou règle `game_lips=0` dans `[general]`. Les gestes restent actifs.
+
+Pour les sous-titres natifs, choisis **Style des sous-titres → Jeu** et active les sous-titres dans le jeu.
+Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent toujours par XAudio2.
 
 ## Conseils et limites
 
@@ -328,7 +347,7 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 
 | Problème | Solution |
 |---|---|
-| Rien ne se passe quand je maintiens B | Vérifie que **Mod actif** est allumé, que le bon **Micro** est choisi (**Tester le micro**), et regarde `mods\LeonidaVoices.log` |
+| Rien ne se passe quand je maintiens B (ou la croix droite) | Vérifie que **Mod actif** est allumé, que le bon **Micro** est choisi (**Tester le micro**), et regarde `mods\LeonidaVoices.log` |
 | « Ajoute ta clé API dans le menu (F3) » | Ajoute une clé : voir [Obtenir tes clés API gratuites](#obtenir-tes-clés-api-gratuites) |
 | « Groq marche avec les voix Local (PC) » | Installe les [voix locales](#voix-locales-conseillé) et choisis **Moteur de voix** → **Local (PC)** |
 | « IA : HTTP 400/403 » | Recolle ta clé (**F3** → clé → **Entrée**), après l'avoir recopiée sur le site |
@@ -373,6 +392,7 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 
 | Projet | Par | Licence | Sert à |
 |---|---|---|---|
+| SixNG | SixNG | GPL-3.0-only | Décodeur d’animations adapté de `crates/sixng-core/src/anim.rs` |
 | [ViceHook](https://github.com/0x000NULL/vicehook) · [`larp-support`](https://github.com/ACDevkit/vicehook) | Ethan Aldrich (0x000NULL) · ACDevkit | MIT | Script hook, chargeur de `.asi`, natives, menu à l'écran, touches |
 | [Kerosene](https://github.com/ACDevkit/Kerosene) | ACDevkit et contributeurs | MIT | Argent du joueur, armes, les 1 424 animations étiquetées, réglages de combat de GTA VI, noms de la météo |
 | [ViceNET](https://github.com/trevaun23/ViceNET) | trevaun23 et contributeurs (catalogue d'animations à deux : RageMC) | MIT | Idées et méthodes : lèvres par répliques muettes du jeu, passants qui se taisent, animations à deux et gestes, souvenirs et contacts, événements du monde, bagarres jusqu'à mi-vie, protection contre les natives qui plantent, et ses autres actions (dettes, couple, voiture à soi, commissions, surnoms, formation, ivresse, style de combat, changement de tenue) |
@@ -398,4 +418,4 @@ Licences complètes et détails : [THIRD-PARTY.md](THIRD-PARTY.md).
 
 <sub>Leonida Voices est un mod gratuit, fait par un fan, non commercial et pour le solo. Il ne contient aucun code,
 donnée ni fichier du jeu. GTA VI est une marque de Rockstar Games / Take-Two Interactive ; ce projet n'est ni affilié
-ni approuvé par eux. Utilise les mods hors ligne uniquement, à tes risques. Code sous [licence MIT](LICENSE).</sub>
+ni approuvé par eux. Utilise les mods hors ligne uniquement, à tes risques. Code original sous [MIT](LICENSE), module complet sous [GPL-3.0](THIRD-PARTY.md).</sub>

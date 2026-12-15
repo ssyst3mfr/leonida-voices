@@ -2,6 +2,36 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.3.0] — 2026-12-15
+
+### Added
+
+- Configure Xbox and PlayStation controls in F3. D-pad down opens the menu. Hold right to talk.
+  Navigate with the D-pad or left stick. Thanks to AmirBasy for [#2](https://github.com/ssyst3mfr/leonida-voices/issues/2).
+- Optional native subtitles and facial animation driven by the generated voice on game build 1.0.2.1.
+  Thanks to heavy-chassis for the [engine notes](https://github.com/ssyst3mfr/leonida-voices/issues/1)
+  and to SixNG for the animation decoder. The local pose cache stays on the player's PC.
+- Optional 60-second XApu diagnostics. Voice playback still uses XAudio2 and X3DAudio.
+
+### Changed
+
+- NPCs usually answer in one short sentence and can develop a story on request. Conversation gestures
+  vary across nearby NPCs and resume after paired actions.
+- Choosing Groq with a configured key activates local voices. The service waits for voice warm-up
+  and tries the other configured provider sooner after a failed request.
+
+### Fixed
+
+- A damaged response could show an unreadable-reply warning even while the NPC spoke. Keep a complete
+  spoken line, discard incomplete actions and retry unusable responses before speech starts.
+- Lip sync no longer starts a second audible game line. The animation follows voice intensity.
+- Controller input no longer arrives twice through keyboard events.
+
+### Updating
+
+Close the game and local voice service, then replace the files in the mods folder. For a separate local
+service folder, update server.py and fastloop.py there too. Keep existing settings, memories and voices.
+
 ## [1.2.0] — 2026-12-14
 
 Built with what [SixNG](https://github.com/holdmysocks/SixNG) reads from the game files (animation names, relationship
@@ -145,3 +175,4 @@ menu, one-command install.
 [1.1.1]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.1
 [1.1.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.0.0
+[1.3.0]: https://github.com/ssyst3mfr/leonida-voices/releases/tag/v1.3.0

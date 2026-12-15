@@ -2,10 +2,15 @@
 
 Leonida Voices' own code is MIT (see `LICENSE`). It ships, adapts or uses the following, each under its own licence.
 
+The combined module including the SixNG decoder is distributed under GPL-3.0-only.
+See `third_party/LICENSE-GPL-3.0.txt`. Original MIT notices remain in effect.
+
 ## In this repository
 
 | What | Author / source | Licence | Used for |
 |---|---|---|---|
+| SixNG 0.49.0 | SixNG contributors | GPL-3.0-only | Animation decoder adapted from `crates/sixng-core/src/anim.rs` into C++ in `src/lipsync.inc` on 2026-12-15. |
+| [VODKA](https://github.com/skuza-oss/vodka) | VODKA contributors | GPL | XApu command layout reference in `crates/larp-hle/src/modules/apu.rs`. |
 | **ViceHook SDK** (`third_party/vicehook/sdk`) | Ethan Aldrich ([0x000NULL/vicehook](https://github.com/0x000NULL/vicehook)), `larp-support` branch by [ACDevkit/vicehook](https://github.com/ACDevkit/vicehook) | MIT — `third_party/vicehook/LICENSE`, `third_party/vicehook/NOTICE.md` | Headers to call the game's natives, draw the overlay menu and read keys. `ViceHook.def` lists its exports to make the import library. `ViceHook.dll` is shipped in the release. |
 | **GTA VI NativeDB** (`third_party/vicehook/data/natives-1794606036.json`) | [ScriptHook VI](https://github.com/modpapi/scripthook-vi) | CC BY 4.0 — `third_party/vicehook/data/LICENSE-nativedb` | Native names and ids; `tools/gen_ids.py` turns the ones the mod uses into `src/ids.inc`. Included unchanged. |
 | **Kerosene** | [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene) | MIT — `third_party/LICENSE-Kerosene` | `src/wallet.h` (player cash, from `src/wallet.cpp`); weapon give / removal method and weapon table (`src/gameitems.h`, `src/weapons_table.inc`); `data/anims.tsv` (1,424 scenario labels from `src/animations_data.inc`, used to pick a working animation); GTA VI combat attribute ids (`fighterStyle` in `src/actions.inc`). |

@@ -239,6 +239,8 @@ private:
 // Voix dans l'espace (comme les sons du mode zombie) : X3DAudio place chaque voix a la position de la bouche du PNJ
 // (volume selon la distance, gauche / droite, un peu moins forte derriere). Positions et oreilles : repere du jeu (x est, y nord,
 // z haut), donnees chaque image par la fibre du jeu ; une voix sans etiquette (tag 0) reste au centre.
+inline void (*g_onVoicePcm)(uint64_t, const int16_t*, size_t, int) = nullptr;
+
 class Player {
 public:
     ~Player() {}  // XAudio2 est ferme explicitement par close() (jamais pendant le dechargement du mod)
@@ -308,6 +310,25 @@ public:
         }
         return false;
     }
+    // Lire 60 ms au curseur de la voix locale, sans enregistrer le son.
+    bool voiced(uint64_t tag) {
+        std::lock_guard<std::mutex> l(m_);
+        for (auto& v : live_) {
+            if (v.tag != tag || v.rate <= 0) continue;
+            XAUDIO2_VOICE_STATE st{};
+            v.sv->GetState(&st);
+            if (!st.BuffersQueued || st.SamplesPlayed >= v.pcm->size()) continue;
+            const size_t start = size_t(st.SamplesPlayed);
+            const size_t end = std::min(v.pcm->size(), start + size_t(v.rate) * 60 / 1000);
+            double power = 0;
+            for (size_t i = start; i < end; ++i) {
+                const double sample = (*v.pcm)[i];
+                power += sample * sample;
+            }
+            if (power > 160.0 * 160.0 * double(end - start)) return true;
+        }
+        return false;
+    }
     // Chaque image : les voix suivent la source et les oreilles.
     void update() {
         std::lock_guard<std::mutex> l(m_);
@@ -320,6 +341,7 @@ public:
         std::lock_guard<std::mutex> l(m_);
         reapLocked();
         if (!mv_ || pcm.empty()) return false;
+        if (tag && g_onVoicePcm) g_onVoicePcm(tag, pcm.data(), pcm.size(), rate);
         const bool sp = spatial_ && tag && x3dOk_;
         WAVEFORMATEX wf{WAVE_FORMAT_PCM, 1, DWORD(rate), DWORD(rate * 2), 2, 16, 0};
         IXAudio2SourceVoice* sv = nullptr;

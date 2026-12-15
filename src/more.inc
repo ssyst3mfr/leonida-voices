@@ -281,7 +281,7 @@ void outfitJob(Ped ped) {
         vh::invoke<void>(id::SET_PED_MONEY, f, m->wallet);
         const uint32_t w = currentWeapon(ped);
         deletePed(ped);
-        m->ped = f, m->mission = true, m->lipGame = true, m->lipFails = 0, m->pose = 0, m->badPose.clear(), m->foe = Entity{};
+        m->ped = f, m->mission = true, m->nextLips = 0, m->pose = 0, m->badPose.clear(), m->foe = Entity{};
         if (g_talkTo == ped) g_talkTo = f;
         if (w) giveWeapon(f, w, false);
         if (m->mode == Mode::Following || m->mode == Mode::Bodyguard) startFollow(*m);

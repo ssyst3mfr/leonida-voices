@@ -146,7 +146,7 @@ inline std::string geminiBody(const std::string& system, const std::vector<Turn>
     else b += "{\"text\":" + jstr("PLAYER: " + typed) + "},";
     b += "{\"text\":" + jstr(context) + "}]}],";
     b += "\"generationConfig\":{\"responseMimeType\":\"application/json\",\"responseSchema\":" + replySchema(actions) +
-         ",\"maxOutputTokens\":300,\"thinkingConfig\":{\"thinkingLevel\":\"" + model.thinking + "\"}}}";
+         ",\"maxOutputTokens\":512,\"thinkingConfig\":{\"thinkingLevel\":\"" + model.thinking + "\"}}}";
     return b;
 }
 
@@ -228,9 +228,21 @@ inline void splitActs(Reply& r) {
 inline Reply parseReplyJson(const std::string& text) {
     Reply r;
     Json j;
-    size_t a = text.find('{'), z = text.rfind('}');
-    if (a == std::string::npos || z == std::string::npos || !parseJson(text.substr(a, z - a + 1), j) || j.kind != Json::Obj) {
-        r.error = "reponse illisible";
+    const size_t a = text.find('{');
+    // Le parseur conserve les champs entierement lus avant une erreur de syntaxe.
+    // Ne jamais appliquer les actions ou souvenirs d'une reponse tronquee.
+    if (a == std::string::npos || !parseJson(text.substr(a), j) || j.kind != Json::Obj) {
+        const auto say = j["say"].str();
+        if (say.find_first_not_of(" \t\r\n") == std::string::npos) {
+            r.error = "reponse illisible";
+            return r;
+        }
+        r.say = say;
+        r.heard = j["heard"].str();
+        r.mood = "calm";
+        r.act = "none";
+        r.raw = "{\"say\":" + jstr(say) + ",\"act\":\"none\"}";
+        r.ok = true;
         return r;
     }
     r.heard = j["heard"].str();
@@ -260,7 +272,7 @@ inline Reply askGemini(const std::string& apiKey, const Model& model, const std:
     const std::string body = geminiBody(system, history, context, wav, typed, model, actions);
     const HttpResult h = httpsPost(L"generativelanguage.googleapis.com",
                                    L"/v1beta/models/" + widen(model.id) + L":generateContent",
-                                   {L"Content-Type: application/json", L"x-goog-api-key: " + widen(apiKey)}, body);
+                                   {L"Content-Type: application/json", L"x-goog-api-key: " + widen(apiKey)}, body, 6500);
     if (!h.error.empty()) {
         r.error = h.error;
         return r;

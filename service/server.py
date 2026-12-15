@@ -92,6 +92,8 @@ class Stt:
 # Qwen3-TTS 0.6B Base : clone la voix de reference du PNJ (faster-qwen3-tts : graphes CUDA ; fastloop.py : sans attentes)
 # ---------------------------------------------------------------------------------------------------------------
 class Qwen:
+    warming = False
+
     def __init__(self, model="Qwen/Qwen3-TTS-12Hz-0.6B-Base"):
         self.model_id, self.model, self.error, self.warm = model, None, "", False
 
@@ -103,7 +105,11 @@ class Qwen:
             fastloop.install()  # boucle sans attentes de la carte a chaque pas (voir fastloop.py)
             self.model = FasterQwen3TTS.from_pretrained(self.model_id, device="cuda", dtype=torch.bfloat16)
             LOG.info("qwen3-tts charge (%s)", self.model_id)
-            self.warmup()
+            self.warming = True
+            try:
+                self.warmup()
+            finally:
+                self.warming = False
         except Exception as e:
             self.error = f"{type(e).__name__}: {e}"
             LOG.exception("qwen3-tts indisponible")
@@ -290,12 +296,12 @@ def gemini_stream(key, model, body, stop):
     req = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse",
         data=body.encode("utf-8"), headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with urllib.request.urlopen(req, timeout=5) as r:
         for raw in r:
             if stop.is_set():
                 return
             line = raw.decode("utf-8", "replace").strip()
-            if not line.startswith("data:"):
+            if not line.startswith("data:") or line[5:].strip() == "[DONE]":
                 continue
             ev = json.loads(line[5:])
             for part in (ev.get("candidates") or [{}])[0].get("content", {}).get("parts", []):
@@ -343,7 +349,7 @@ def groq_call(key, model, gbody, stop):
                                      headers={"Content-Type": "application/json", "Authorization": "Bearer " + key,
                                               "User-Agent": "LeonidaVoices"})
         try:
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with urllib.request.urlopen(req, timeout=5) as r:
                 out = json.loads(r.read())
             break
         except urllib.error.HTTPError as e:
@@ -380,7 +386,10 @@ class SayExtractor:
             c = self.buf[i]
             if esc:
                 if c == "u" and i + 4 < len(self.buf):
-                    out.append(chr(int(self.buf[i + 1:i + 5], 16)))
+                    try:
+                        out.append(chr(int(self.buf[i + 1:i + 5], 16)))
+                    except ValueError:
+                        out.append("�")
                     i += 4
                 elif c == "u":
                     break  # sequence \uXXXX pas encore arrivee en entier
@@ -395,7 +404,7 @@ class SayExtractor:
             else:
                 out.append(c)
             i += 1
-        self.say = "".join(out)
+        self.say = "".join(out).encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
         return self.sentences(final=self.done)
 
     def sentences(self, final=False):
@@ -437,6 +446,33 @@ TURN = {"id": 0, "stop": threading.Event()}
 LIMITED = {}  # "fournisseur modele" -> heure jusqu'a laquelle on le saute (limite atteinte)
 
 
+def validated_reply(raw, who, spoken=""):
+    """Garder la parole seule si les metadonnees qui la suivent sont invalides."""
+    start = raw.find("{")
+    try:
+        if start < 0:
+            raise ValueError("objet absent")
+        obj, _ = json.JSONDecoder().raw_decode(raw, start)
+        say, act = obj.get("say"), obj.get("act")
+        if not (isinstance(say, str) and say.strip()) and not (
+                isinstance(act, str) and act.strip().lower() not in ("", "none", "listen")):
+            raise ValueError("reponse vide")
+        return json.dumps(obj, allow_nan=False)
+    except ValueError as exc:
+        # Meme champ que celui lu en flux. Ne pas redemarrer une voix deja jouee.
+        match = re.search(r'"say"\s*:\s*"', raw)
+        text = spoken
+        if match:
+            try:
+                text, _ = json.JSONDecoder().raw_decode(raw, match.end() - 1)
+            except ValueError:
+                pass
+        if not text.strip():
+            raise ValueError("aucune phrase complete") from exc
+        LOG.warning("IA %s : parole seule, JSON invalide a %s (%d caracteres)", who, getattr(exc, "pos", "?"), len(raw))
+        return json.dumps({"say": text, "act": "none", "mood": "calm"})
+
+
 def run_turn(req, turn_id, stop, with_voice=True):
     def ev(**k):
         return (json.dumps(k, ensure_ascii=False) + "\n").encode("utf-8")
@@ -462,10 +498,22 @@ def run_turn(req, turn_id, stop, with_voice=True):
     heard_json = json.dumps(heard, ensure_ascii=False)[1:-1]
     err = ""
     models = [m for m in req.get("models", []) if (req.get("groq_key") if m.get("provider") == "groq" else req.get("key"))]
+    # Try the other provider after one failure if both keys are present.
+    if models:
+        first = models[0].get("provider", "gemini")
+        for i, candidate in enumerate(models):
+            if candidate.get("provider", "gemini") != first:
+                models.insert(1, models.pop(i))
+                break
     ready = [m for m in models if LIMITED.get(m.get("provider", "gemini") + " " + m["id"], 0) < time.time()]
     if ready:  # ceux qui ont atteint leur limite il y a moins d'une minute passent en dernier
         models = ready + [m for m in models if m not in ready]
+    deadline = time.monotonic() + 10
     for k, m in enumerate(models):
+        if not alive():
+            return
+        if k and time.monotonic() >= deadline:
+            break
         body = req["body"].replace("%%HEARD%%", heard_json)
         groq = m.get("provider") == "groq"
         who = ("groq " if groq else "gemini ") + m["id"]
@@ -496,9 +544,16 @@ def run_turn(req, turn_id, stop, with_voice=True):
                         yield ev(t="sentence", text=strip_tags(s), engine=engine, ms=ms, wav=base64.b64encode(wav_bytes(a, sr)).decode())
             if not alive():
                 return
-            got = (ex.feed(raw) if groq else []) + ex.sentences(final=True) if with_voice else []
+            raw = validated_reply(raw, who, ex.say[:ex.cut] if sent else "")
+            if with_voice and (groq or ex.start < 0):
+                got = ex.feed(raw) + ex.sentences(final=True)
+            elif with_voice:
+                got = ex.sentences(final=True) if ex.done else []
+            else:
+                got = []
             rest = [p for i, s0 in enumerate(got) for p in (first_pieces(s0) if sent == 0 and i == 0 else [s0])]
             out_tok = usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0)
+            LOG.info("IA %s : %d ms depuis la transcription", who, int((time.monotonic() - deadline + 10) * 1000))
             if k:
                 LOG.info("reponse par %s (apres : %s)", who, err)
             # la reponse est complete : le jeu lance l'action maintenant, la voix suit des que chaque phrase est prete
@@ -523,12 +578,16 @@ def run_turn(req, turn_id, stop, with_voice=True):
                 msg = ""
             err = f"HTTP {e.code} ({who}) {msg[:160]}"
             LOG.warning("%s", err)
+            if e.code in (502, 503, 504, 529):
+                LIMITED[who] = time.time() + 30
             if e.code == 429:
                 LIMITED[m.get("provider", "gemini") + " " + m["id"]] = time.time() + 60
             if sent:  # deja en train de parler : pas de deuxieme reponse par-dessus
                 break
             # limite atteinte, serveur en panne, modele inconnu ou cle refusee : le suivant (autre modele / fournisseur)
         except Exception as e:
+            if isinstance(e, (TimeoutError, urllib.error.URLError)):
+                LIMITED[who] = time.time() + 30
             err = f"{type(e).__name__} ({who}): {e}"
             LOG.warning("%s", err)
             if sent:
@@ -579,7 +638,7 @@ def tts(req: dict):
 
 @app.get("/health")
 def health():
-    return {"stt": STT.pipe is not None, "stt_error": STT.error, "qwen": QWEN.model is not None, "qwen_warm": QWEN.warm,
+    return {"stt": STT.pipe is not None, "stt_error": STT.error, "qwen": QWEN.model is not None and not QWEN.warming, "qwen_warm": QWEN.warm,
             "qwen_error": QWEN.error, "voices": ready_voices(), "preparing": PREP["running"],
             "piper_for": max(0, int(SLOW["until"] - time.time()))}
 

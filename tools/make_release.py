@@ -1,7 +1,7 @@
 # Builds release\LeonidaVoices-<version>.zip from build\LeonidaVoices.asi, the repository's data and service files,
 # and a ViceHook.dll. Never takes an .ini, a log or anything with keys.
 # Usage: py tools\make_release.py <ViceHook.dll> <version>     e.g.  py tools\make_release.py C:\vodka\mods\ViceHook.dll 1.0.0
-import hashlib, os, shutil, sys, zipfile
+import hashlib, os, re, shutil, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 vicehook, ver = sys.argv[1], sys.argv[2]
@@ -34,6 +34,16 @@ cp('third_party/LICENSE-Kerosene', os.path.join(stage, 'licenses', 'Kerosene-LIC
 cp('third_party/LICENSE-GPL-3.0.txt', os.path.join(stage, 'licenses', 'GPL-3.0.txt'))
 cp('third_party/LICENSE-ViceNET', os.path.join(stage, 'licenses', 'ViceNET-LICENSE.txt'))
 cp('CHANGELOG.md', stage)
+# Include the exact sources needed to rebuild the combined module.
+source = os.path.join(stage, 'source')
+for sub in ('src', 'third_party/vicehook/sdk/inc'):
+    os.makedirs(os.path.join(source, sub), exist_ok=True)
+    for filename in sorted(os.listdir(os.path.join(ROOT, sub))):
+        if filename.endswith(('.h', '.cpp', '.inc')):
+            cp(os.path.join(sub, filename), os.path.join(source, sub))
+cp('build.bat', source)
+cp('third_party/vicehook/ViceHook.def', os.path.join(source, 'third_party/vicehook'))
+cp('third_party/LICENSE-GPL-3.0.txt', os.path.join(source, 'third_party'))
 with open(os.path.join(stage, 'README.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
     f.write(f'''Leonida Voices v{ver} - talk to any NPC in GTA VI with your voice. By syst3m.
 Full guide / Guide complet: https://github.com/ssyst3mfr/leonida-voices
@@ -46,22 +56,27 @@ INSTALL
 3. Recommended: run mods\\LeonidaVoices\\service\\install.bat once (local voices, NVIDIA card, ~10 GB).
 4. In game: F3 -> paste your Gemini and/or Groq key (copy it, then Enter on the key line).
    Gemini: https://aistudio.google.com/apikey    Groq: https://console.groq.com/keys
-5. Hold B near an NPC and talk, or press T to type.
+5. Hold B or D-pad right to talk. T types. F3 or D-pad down opens the menu.
+6. If upgrading a separate local service, stop it and copy server.py and fastloop.py to its folder.
 
 INSTALLATION
 1. Ferme le jeu.
 2. Copie le CONTENU du dossier "mods" dans le dossier "mods" a cote de vodka.exe.
 3. Conseille : lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales, carte NVIDIA, ~10 Go).
 4. En jeu : F3 -> colle ta cle Gemini et/ou Groq (copie-la, puis Entree sur la ligne de la cle).
-5. Maintiens B pres d'un PNJ et parle, ou appuie sur T pour ecrire.
+5. Maintiens B ou la croix droite pour parler. T pour ecrire. F3 ou la croix bas pour le menu.
+6. Service local separe : arrete-le puis copie server.py et fastloop.py dans son dossier.
 ''')
 for dp, _, files in os.walk(stage):  # garde-fou : jamais de reglages, de journaux ni de cles
     for fn in files:
         low = fn.lower()
+        if low.endswith(('.bin', '.rpf')):
+            raise ValueError(f'Unexpected game data or cache: {fn}')
         assert not low.endswith(('.ini', '.log', '.pyc')), fn
         if low.endswith(('.py', '.txt', '.md', '.ps1', '.bat', '.tsv')):
             t = open(os.path.join(dp, fn), encoding='utf-8', errors='ignore').read()
-            assert 'AIza' not in t and 'gsk_' not in t.replace('`gsk_`', '').replace('"gsk_"', ''), fn
+            if re.search(r'AIza[\w-]{25,}|gsk_[\w-]{20,}', t):
+                raise ValueError(f'Possible API key in {fn}')
 zpath = os.path.join(out, name + '.zip')
 with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for dp, _, files in os.walk(stage):

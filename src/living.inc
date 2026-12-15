@@ -159,7 +159,15 @@ bool livingAct(Npc& n, const Act& r) {
         // pas d'attitude ni de suivi par-dessus (ex. "calin + suis-moi" : il suit apres) ; marche jusqu'a 10 s + l'animation
         n.pose = 0, n.poseAt = n.emoteUntil = t + 11500 + uint64_t(pa->ms);
         const PairAnim copy = *pa;
-        g_animJobs.push_back([ped, anchor, copy] { runPair(ped, anchor, copy); });
+        const auto deadline = n.poseAt;
+        g_animJobs.push_back([ped, anchor, copy, deadline] {
+            runPair(ped, anchor, copy);
+            if (Npc* m = findNpc(ped); m && m->poseAt == deadline) {
+                m->poseAt = now();
+                if (m->emoteUntil == deadline) m->emoteUntil = 0;
+                m->poseOk = true;
+            }
+        });
         return true;
     }
     if (const Gesture* g = gestureOf(a)) {
@@ -314,46 +322,6 @@ void remarkTick() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Bouche et voix du jeu. Levres : pendant que l'IA le fait parler, le PNJ dit ses propres repliques du jeu a volume 0 ;
-// le jeu joue leurs visemes et leur visage, la voix IA passe par-dessus (methode ViceNET). Le bloc d'arguments de
-// PLAY_PED_AMBIENT_SPEECH_NATIVE est celui de ViceNET (comme RDR2).
-// ---------------------------------------------------------------------------------------------------------------
-struct SpeechParams {
-    const char* speechName;
-    const char* voiceName;
-    alignas(8) int32_t variation;
-    alignas(8) uint32_t paramsHash;
-    alignas(8) Entity listener;
-    alignas(8) int32_t sync;
-    alignas(8) int32_t v7;
-    alignas(8) int32_t v8;
-};
-// renvoie false si la methode ne marche pas pour lui (il faudra l'animation de visage)
-bool silentLineTick(Npc& n, uint64_t t) {
-    if (!n.lipGame || g_paused || !nativeOk(id::PLAY_PED_AMBIENT_SPEECH_NATIVE) || !nativeOk(id::SET_PED_VOICE_VOLUME) || storyCharacter(n.ped))
-        return false;
-    safe<void>(id::SET_PED_VOICE_VOLUME, n.ped, 0.f);
-    if (safe<bool>(id::IS_AMBIENT_SPEECH_PLAYING, n.ped)) {
-        n.lipFails = 0;
-        return true;
-    }
-    if (t < n.nextLips) return true;
-    if (++n.lipFails > 6) {
-        n.lipGame = false;
-        logf("levres de %s : le jeu ne joue pas ses repliques, animation de visage a la place", n.name.c_str());
-        return false;
-    }
-    static const char* const kLines[] = {"CHAT_STATE", "CHAT_RESP", "GENERIC_HOWS_IT_GOING", "CHAT_STATE", "GENERIC_WHATEVER"};
-    static int k = 0;
-    alignas(16) SpeechParams sp{};
-    sp.speechName = kLines[(k++) % 5];
-    sp.voiceName = nullptr;
-    sp.paramsHash = joaat("SPEECH_PARAMS_FORCE_NORMAL");
-    safe<void>(id::PLAY_PED_AMBIENT_SPEECH_NATIVE, n.ped, reinterpret_cast<uint64_t>(&sp));
-    n.nextLips = t + 350;
-    return true;
-}
-
 // Repliques du jeu des gens autour coupees pendant une discussion (jamais les personnages du scenario ni les missions) ;
 // ceux qu'on tient (hold) ne marmonnent pas quand l'IA ne les fait pas parler.
 struct Hush {
@@ -379,7 +347,6 @@ void hushTick(bool talkingNow) {
     }
     for (const Hush& h : g_hush) {
         if (h.skip || !exists(h.p)) continue;
-        if (const Npc* n = findNpc(h.p); n && g_player.speaking(audioKey(n->ped))) continue;  // sa bouche : replique muette
         if (safe<bool>(id::IS_AMBIENT_SPEECH_PLAYING, h.p)) safe<void>(id::STOP_CURRENT_PLAYING_AMBIENT_SPEECH, h.p, 0);
     }
 }
