@@ -34,6 +34,7 @@
 
 #include "audio.h"
 #include "llm.h"
+#include "pad_names.h"
 #include "persona.h"
 #include "tts.h"
 #include "util.h"
@@ -1874,7 +1875,6 @@ std::string keyName(int vk) {
 // Etat lu par getPadState de ViceHook : manettes XInput (Xbox, ou ce que DS4Windows / Steam montre comme telle) et, sous
 // VODKA / larp, toutes les manettes que lit SDL 3, PlayStation comprises. Sans getPadState (ViceHook ancien), XInput
 // directement. Boutons : bits XINPUT_GAMEPAD_* ; les gachettes prennent les deux bits libres 0x0400 / 0x0800.
-constexpr int kPadLT = 0x0400, kPadRT = 0x0800;
 constexpr int kPadShoulders = 0x0100 | 0x0200;
 constexpr int kStickUp = 0x10000, kStickDown = 0x20000;
 constexpr DWORD kKeyPadMenu = 0x10001, kKeyPadTalk = 0x10002;  // evenements de la manette (hors codes VK)
@@ -1929,29 +1929,7 @@ int readPad() {
     return b;
 }
 
-// Noms : Xbox / PlayStation.
-std::string padName(int mask) {
-    if (!mask) return C.french ? "aucune" : "none";
-    static const struct {
-        int bit;
-        const char *xb, *ps;
-    } kNames[] = {{0x0100, "LB", "L1"},     {0x0200, "RB", "R1"},     {kPadLT, "LT", "L2"},         {kPadRT, "RT", "R2"},
-                  {0x1000, "A", "Cross"},   {0x2000, "B", "Circle"},  {0x4000, "X", "Square"},      {0x8000, "Y", "Triangle"},
-                  {0x0001, "\xE2\x86\x91", "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93", "\xE2\x86\x93"},
-                  {0x0004, "\xE2\x86\x90", "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92", "\xE2\x86\x92"},
-                  {0x0040, "L3", "L3"},     {0x0080, "R3", "R3"},     {0x0010, "Menu", "Options"},  {0x0020, "View", "Share"}};
-    std::string xb, ps;
-    for (const auto& n : kNames)
-        if (mask & n.bit) {
-            if (!xb.empty()) xb += " + ", ps += " + ";
-            xb += n.xb, ps += n.ps;
-        }
-    if (C.french) {  // noms PlayStation en francais
-        for (auto [en, fr] : {std::pair{"Cross", "Croix"}, {"Circle", "Rond"}, {"Square", "Carr\xC3\xA9"}, {"Triangle", "Triangle"}})
-            for (size_t at; (at = ps.find(en)) != std::string::npos;) ps.replace(at, strlen(en), fr);
-    }
-    return xb == ps ? xb : xb + " / " + ps;
-}
+std::string padName(int mask) { return formatPadName(mask, C.french); }
 
 std::string menuKeys() { return C.padMenu ? keyName(C.menuKey) + " / " + padName(C.padMenu) : keyName(C.menuKey); }
 

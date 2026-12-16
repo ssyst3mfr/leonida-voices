@@ -1,0 +1,26 @@
+// Standalone regression test for issue #3. No game or controller required.
+#include "../src/pad_names.h"
+#include <cassert>
+#include <cstdio>
+
+int main() {
+    using lv::formatPadName;
+    assert(formatPadName(0, true) == "aucune");
+    assert(formatPadName(0, false) == "none");
+    assert(formatPadName(0x8000, true) == "Y / Triangle");
+    assert(formatPadName(0x8100, true) == "LB + Y / L1 + Triangle");
+    assert(formatPadName(0xf000, true) == "A + B + X + Y / Croix + Rond + Carr\xC3\xA9 + Triangle");
+    assert(formatPadName(0xf000, false) == "A + B + X + Y / Cross + Circle + Square + Triangle");
+    assert(formatPadName(0x40, true) == "L3");
+    for (unsigned mask = 1; mask <= 0xffff; ++mask) {
+        for (bool french : {false, true}) {
+            const auto text = formatPadName(mask, french);
+            assert(!text.empty());
+            assert((text.find("Triangle") != std::string::npos) == bool(mask & 0x8000));
+            assert((text.find(french ? "Croix" : "Cross") != std::string::npos) == bool(mask & 0x1000));
+            assert((text.find(french ? "Rond" : "Circle") != std::string::npos) == bool(mask & 0x2000));
+            assert((text.find(french ? "Carr\xC3\xA9" : "Square") != std::string::npos) == bool(mask & 0x4000));
+        }
+    }
+    puts("PASS: all 65536 controller masks in French and English");
+}

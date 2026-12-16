@@ -2,6 +2,12 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- Fixed a freeze in French when formatting a controller binding containing Y / Triangle, alone or in a combination. Thanks to @bruno32600 for [#3](https://github.com/ssyst3mfr/leonida-voices/issues/3).
+
 ## [1.3.0] — 2026-12-15
 
 ### Added
