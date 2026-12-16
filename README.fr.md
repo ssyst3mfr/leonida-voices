@@ -29,8 +29,7 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **Version 1.3.0** · Manette configurable, lèvres animées par la voix IA et sous-titres du jeu en option.
-> Le mod récupère aussi les phrases lisibles dans les réponses incomplètes. [Changements](CHANGELOG.md).
+> **La version 1.3.1** corrige un blocage en français quand un raccourci de manette contient Y / Triangle. [Changements](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -131,7 +130,7 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
 `[local] home` indiqué par ton INI. Conserve les modèles et les voix existants.
 
-1. Télécharge **`LeonidaVoices-v1.3.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.3.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.

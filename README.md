@@ -28,8 +28,7 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **New in 1.3.0** · Configurable gamepads, voice-driven facial animation and optional native subtitles.
-> Complete dialogue can now survive an incomplete AI response. [Changelog](CHANGELOG.md).
+> **v1.3.1** fixes a freeze in French when a controller binding includes Y / Triangle. [Changelog](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -127,7 +126,7 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 If you installed the service elsewhere, also copy the new `server.py` and `fastloop.py` to the folder specified by
 `[local] home` in your INI. Keep existing models and voices.
 
-1. Download **`LeonidaVoices-v1.3.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Download **`LeonidaVoices-v1.3.1.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
