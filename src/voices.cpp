@@ -1181,7 +1181,7 @@ void designerLoop() {
         std::string err;
         const std::string desc = voiceDescription(bucket, lang == "fr" ? LANG_FR : lang == "tr" ? LANG_TR : LANG_EN), key = apiKey();
         const uint64_t t0 = now();
-        const std::string id = key.empty() ? std::string() : geminiDesignVoice(key, "lv-" + lang + "-" + bucket, lang == "fr" ? "fr-FR" : lang == "tr" ? "tr-" : "en-US", male, desc, err);
+        const std::string id = key.empty() ? std::string() : geminiDesignVoice(key, "lv-" + lang + "-" + bucket, lang == "fr" ? "fr-FR" : lang == "tr" ? "tr-TR" : "en-US", male, desc, err);
         {
             std::lock_guard<std::mutex> l(g_voiceM);
             g_designing.erase(std::remove(g_designing.begin(), g_designing.end(), lk), g_designing.end());
