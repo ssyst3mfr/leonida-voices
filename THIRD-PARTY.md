@@ -26,7 +26,7 @@ See `third_party/LICENSE-GPL-3.0.txt`. Original MIT notices remain in effect.
 | [Qwen3-TTS 12Hz 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) (voices) · [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | Alibaba Qwen team | Apache-2.0 |
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) (fast Qwen3-TTS with CUDA graphs) | Andrés Marafioti | MIT |
 | [Piper](https://github.com/OHF-voice/piper1-gpl) (backup voices on the CPU) | Open Home Foundation / Rhasspy | GPL-3.0-or-later |
-| [Piper voices](https://huggingface.co/rhasspy/piper-voices) fr_FR tom / siwis, en_US ryan / amy | Rhasspy and the voices' datasets | each voice's `MODEL_CARD` |
+| [Piper voices](https://huggingface.co/rhasspy/piper-voices) fr_FR tom / siwis, en_US ryan / amy, ru_RU dmitri / irina | Rhasspy and the voices' datasets | each voice's `MODEL_CARD` |
 | [PyTorch](https://pytorch.org), [Transformers](https://github.com/huggingface/transformers), [Accelerate](https://github.com/huggingface/accelerate), [huggingface_hub](https://github.com/huggingface/huggingface_hub) | Meta / PyTorch Foundation, Hugging Face | BSD-3-Clause, Apache-2.0 |
 | [FastAPI](https://github.com/fastapi/fastapi), [Uvicorn](https://uvicorn.dev/), [python-soundfile](https://github.com/bastibe/python-soundfile), [NumPy](https://numpy.org), [ONNX Runtime](https://onnxruntime.ai) | their authors | MIT, BSD-3-Clause |
 | [uv](https://docs.astral.sh/uv/) (installs Python and the packages, if missing) | Astral | MIT / Apache-2.0 |

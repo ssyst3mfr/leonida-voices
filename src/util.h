@@ -28,6 +28,33 @@ inline std::string narrow(const std::wstring& w) {
     return s;
 }
 
+// Nombre de lettres (et non d'octets) d'un texte UTF-8 : une lettre russe fait deux octets.
+inline size_t letters(const std::string& s) {
+    size_t n = 0;
+    for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+    return n;
+}
+// Les n premieres lettres, sans jamais en couper une en deux.
+inline std::string firstLetters(const std::string& s, size_t n) {
+    size_t i = 0;
+    for (; i < s.size(); ++i)
+        if ((uint8_t(s[i]) & 0xC0) != 0x80 && n-- == 0) break;
+    return s.substr(0, i);
+}
+// Minuscules : lettres simples et cyrillique (A-YA, YO).
+inline std::string lowerStr(std::string s) {
+    for (size_t i = 0; i < s.size(); ++i) {
+        const unsigned char c = uint8_t(s[i]);
+        if (c >= 'A' && c <= 'Z') s[i] = char(c + 32);
+        if (c != 0xD0 || i + 1 >= s.size()) continue;
+        const unsigned char d = uint8_t(s[++i]);
+        if (d >= 0x90 && d <= 0x9F) s[i] = char(d + 0x20);
+        else if (d >= 0xA0 && d <= 0xAF) s[i - 1] = char(0xD1), s[i] = char(d - 0x20);
+        else if (d == 0x81) s[i - 1] = char(0xD1), s[i] = char(0x91);
+    }
+    return s;
+}
+
 inline std::string base64(const uint8_t* p, size_t n) {
     static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string o;

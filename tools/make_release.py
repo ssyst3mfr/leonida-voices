@@ -58,6 +58,7 @@ INSTALL
    Gemini: https://aistudio.google.com/apikey    Groq: https://console.groq.com/keys
 5. Hold B or D-pad right to talk. T types. F3 or D-pad down opens the menu.
 6. If upgrading a separate local service, stop it and copy server.py and fastloop.py to its folder.
+7. Russian with local voices, service already installed: run install.bat again (two backup voices, ~120 MB).
 
 INSTALLATION
 1. Ferme le jeu.
@@ -66,6 +67,7 @@ INSTALLATION
 4. En jeu : F3 -> colle ta cle Gemini et/ou Groq (copie-la, puis Entree sur la ligne de la cle).
 5. Maintiens B ou la croix droite pour parler. T pour ecrire. F3 ou la croix bas pour le menu.
 6. Service local separe : arrete-le puis copie server.py et fastloop.py dans son dossier.
+7. Russe avec les voix locales, service deja installe : relance install.bat (deux voix de secours, ~120 Mo).
 ''')
 for dp, _, files in os.walk(stage):  # garde-fou : jamais de reglages, de journaux ni de cles
     for fn in files:

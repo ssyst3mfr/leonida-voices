@@ -1065,7 +1065,7 @@ void applyOne(Npc& n, const Act& r) {
             const std::string what = n.hist.empty() ? std::string() : n.hist.back().heard;  // la demande du joueur a ce tour
             chargePlayer(n, r.n, [who, amount, what] {
                 if (Npc* m = findNpc(who)) {
-                    m->paid += amount, m->paidAt = now(), m->paidFor = what.substr(0, 80);
+                    m->paid += amount, m->paidAt = now(), m->paidFor = firstLetters(what, 80);
                     if (m->owed > 0) {  // il te devait de l'argent : ca rembourse d'abord
                         m->owed = std::max(0, m->owed - amount);
                         if (!m->owed) m->dueAt = 0;

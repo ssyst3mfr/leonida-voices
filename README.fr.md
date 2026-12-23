@@ -29,7 +29,7 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **La version 1.3.1** corrige un blocage en français quand un raccourci de manette contient Y / Triangle. [Changements](CHANGELOG.md).
+> **La version 1.5.0** ajoute le russe. [Changements](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -51,7 +51,7 @@ peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de 
 
 ## Ce qu'il sait faire
 
-**Parler naturellement.** Appuyer pour parler (**B** au clavier, **croix droite** à la manette par défaut), en **français ou en anglais**. Le PNJ devant toi
+**Parler naturellement.** Appuyer pour parler (**B** au clavier, **croix droite** à la manette par défaut), en **français, anglais, turc ou russe**. Le PNJ devant toi
 (jusqu'à 9 m environ) t'écoute, se tourne vers toi et répond. Les sous-titres affichent ce que tu as dit et sa
 réponse.
 
@@ -130,15 +130,21 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
 `[local] home` indiqué par ton INI. Conserve les modèles et les voix existants.
 
-1. Télécharge **`LeonidaVoices-v1.4.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.5.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
 4. *(Conseillé)* Installe les voix locales : voir [Voix locales](#voix-locales-conseillé).
 5. Lance le jeu, charge ta partie, appuie sur **F3** et ajoute ta ou tes clés.
 
-> **Langue du menu.** Le menu F3 et les PNJ sont en **anglais** par défaut. Pour jouer en **français** : **F3** →
-> **NPC language** → **← →**. Ce seul réglage change le menu et la langue des PNJ (anglais ou français).
+> **Langue du menu.** Le menu F3 et les PNJ sont en **anglais** par défaut. Pour jouer en **français**, en **turc** ou en **russe** : **F3** →
+> **NPC language** → **← →** (anglais → français → turc → russe). Ce seul réglage change le menu et la langue des PNJ.
+> Tu peux aussi mettre `language=en`, `fr`, `tr` ou `ru` sous `[general]` dans `LeonidaVoices.ini`. Le turc utilise les
+> voix Gemini : le moteur local (Qwen3-TTS) ne parle pas turc, donc avec **Local (PC)** le mod passe aux voix Gemini.
+> Le russe marche avec les trois moteurs de voix ; **Windows** a besoin d'une voix russe installée dans Windows.
+>
+> Le russe est nouveau dans la version 1.5.0. Il n'a pas encore été testé en jeu et aucun russophone natif n'a relu les
+> textes. Les corrections sont bienvenues : les textes sont dans [`src/ru.inc`](src/ru.inc).
 
 ```
 vodka\
@@ -267,6 +273,11 @@ Pas assez de place sur `C:` ? Installe-le sur un autre disque : ouvre PowerShell
 home=E:\LeonidaVoices
 ```
 
+**Voix de secours russes.** Si tu as installé les voix locales avant la version 1.5.0, copie les nouveaux fichiers de
+`service` par-dessus les anciens et relance `install.bat` (ou la commande `-Dest` ci-dessus, si tu l'as utilisée). Il ajoute
+deux voix Piper russes, Dmitri et Irina, environ 60 Mo chacune. Sans elles, le russe marche quand même avec Qwen3-TTS, mais
+sans voix de secours.
+
 Le mod démarre le service tout seul au lancement du jeu, et le service se ferme quand le jeu se ferme. Il met les
 voix en priorité temps réel sur la carte graphique pour qu'elles restent rapides pendant que le jeu l'utilise.
 
@@ -290,7 +301,7 @@ police**, de **se cacher**… Plusieurs choses à la fois, ça marche : *« Suis
 À la manette : **croix / stick gauche** naviguer et régler · **A / Croix** valider · **X / Carré** effacer · **B / Rond**
 fermer · **croix bas** l'ouvre.
 
-Le menu est en **anglais** par défaut ; **NPC language** (*Langue des PNJ* une fois en français) le passe en **français**, et inversement.
+Le menu est en **anglais** par défaut ; **NPC language** (*Langue des PNJ* une fois en français) le fait passer, avec les PNJ, en **français**, en **turc**, en **russe**, puis de nouveau en anglais.
 L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ**.
 
 | Section | Réglage | Ce qu'il fait |
@@ -305,7 +316,7 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 | | **Service local** | Son état ; **Entrée** le revérifie |
 | | **Voix d'accent prêtes** | Combien de voix d'accent existent ; **Entrée** crée les plus courantes |
 | | **Écouter un accent** | Fait entendre chaque accent |
-| **PNJ** | **Langue des PNJ** | Français ou anglais (aussi la langue du menu) |
+| **PNJ** | **Langue des PNJ** | Anglais, français, turc ou russe (aussi la langue du menu) |
 | | **Docilité des PNJ** | Facile · Normal · Difficile |
 | **Affichage & son** | **Sous-titres · Voix dans l'espace (3D) · Volume des voix** | |
 | | **Couper les voix du jeu autour** | Les passants se taisent pendant que tu parles |
@@ -324,6 +335,7 @@ Ne partage pas ce cache. Le mod ne déclenche aucun dialogue pour animer la bouc
 En cas de problème, désactive cette option ou règle `game_lips=0` dans `[general]`. Les gestes restent actifs.
 
 Pour les sous-titres natifs, choisis **Style des sous-titres → Jeu** et active les sous-titres dans le jeu.
+Le russe garde toujours les sous-titres du mod : on ne sait pas si la police des sous-titres du jeu contient le cyrillique.
 Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent toujours par XAudio2.
 
 ## Conseils et limites
@@ -380,7 +392,7 @@ du SDK ViceHook ; la bibliothèque d'import est faite à partir de `ViceHook.def
 
 | Dossier | Contenu |
 |---|---|
-| `src/` | Le mod : `voices.cpp` (boucle, menu, PNJ), `actions.inc`, `living.inc`, `more.inc` (ce que font les PNJ), `world.inc` (ce qu'ils voient autour), `persona.h` (les consignes de l'IA et la liste des actions), `llm.h` (requêtes Gemini), `audio.h` (micro, voix 3D), `local*.inc` (dialogue avec le service local) |
+| `src/` | Le mod : `voices.cpp` (boucle, menu, PNJ), `actions.inc`, `living.inc`, `more.inc` (ce que font les PNJ), `world.inc` (ce qu'ils voient autour), `persona.h` (les consignes de l'IA et la liste des actions), `ru.inc` (les textes russes), `llm.h` (requêtes Gemini), `audio.h` (micro, voix 3D), `local*.inc` (dialogue avec le service local) |
 | `service/` | Le service de voix locales (`server.py` : Whisper, Qwen3-TTS, Groq) et son installateur |
 | `data/` | Étiquettes des animations, noms des scénarios, points des quartiers |
 | `tools/` | `gen_ids.py` (identifiants des natives), `gen_peds.py` (profils des PNJ), programmes de test, `make_readme_images.py` + `readme-images/` (les images de cette page, du HTML rendu par Chrome) |

@@ -8,10 +8,6 @@ int g_pace = 0;  // 0 comme toi, 1 marche, 2 course, 3 sprint
 std::vector<uint64_t> g_seenCars;               // modeles de voitures vus autour (voiture d'un PNJ croise a pied)
 std::vector<std::pair<uint32_t, uint32_t>> g_gangs;  // bandes que le joueur a rejointes : (leur groupe, celui du joueur)
 
-std::string lowerStr(std::string s) {
-    for (char& c : s) c = char(std::tolower(uint8_t(c)));
-    return s;
-}
 bool hasWord(const std::string& s, std::initializer_list<const char*> words) {
     const std::string l = lowerStr(s);
     for (const char* w : words)
@@ -20,7 +16,7 @@ bool hasWord(const std::string& s, std::initializer_list<const char*> words) {
 }
 void remember(Npc& n, const std::string& s) {
     if (s.empty()) return;
-    n.notes.push_back(s.substr(0, 120));
+    n.notes.push_back(firstLetters(s, 120));
     if (n.notes.size() > 12) n.notes.erase(n.notes.begin());
 }
 const char* drunkWord(float v) {
@@ -303,7 +299,7 @@ void handOverJob(Ped ped, Ped t, std::string item, int cash) {
             g->wallet = std::max(0, g->wallet - cash);
             vh::invoke<void>(id::SET_PED_MONEY, ped, g->wallet);
             what = fmt("$%d", cash);
-        } else if (const uint32_t w = currentWeapon(ped); w && (item.empty() || hasWord(item, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue"}))) {
+        } else if (const uint32_t w = currentWeapon(ped); w && (item.empty() || hasWord(item, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue", "оруж", "пистолет", "ствол", "пушк", "нож"}))) {
             if (giveWeapon(t, w, true)) removeOneWeapon(ped, w);
             what = weaponName(w).empty() ? "a weapon" : weaponName(w);
         }
@@ -421,7 +417,7 @@ bool moreAct(Npc& n, const Act& r) {
     if (a == "expose_affair") {
         const std::string who = text.empty() ? "the player" : text;
         remember(n, "you know " + who + " cheated");
-        if (who == "the player" || hasWord(who, {"player", "you", "toi"})) n.trust = std::max(-5, n.trust - 2);
+        if (who == "the player" || hasWord(who, {"player", "you", "toi", "игрок", "тебе"})) n.trust = std::max(-5, n.trust - 2);
         return keep(), true;
     }
     if (a == "forgive_affair") {
@@ -446,17 +442,17 @@ bool moreAct(Npc& n, const Act& r) {
     if (a == "give_item_to") {
         const Ped other = nearTarget(r.tgt);
         if (!other.valid() || !alive(other)) return logf("give_item_to : cible %d inconnue", r.tgt), true;
-        const int cash = r.n > 0 ? std::min(r.n, n.wallet) : hasWord(text, {"$", "money", "cash", "dollar", "argent"}) ? std::min(20, n.wallet) : 0;
+        const int cash = r.n > 0 ? std::min(r.n, n.wallet) : hasWord(text, {"$", "money", "cash", "dollar", "argent", "деньг", "денег", "доллар", "бакс", "налич"}) ? std::min(20, n.wallet) : 0;
         n.pose = 0, n.poseAt = n.emoteUntil = t + 16000;
         handOverJob(ped, other, text, cash);
         return true;
     }
     if (a == "accept_item") {
-        if (r.n > 0 || hasWord(text, {"$", "money", "cash", "dollar", "argent"})) {
+        if (r.n > 0 || hasWord(text, {"$", "money", "cash", "dollar", "argent", "деньг", "денег", "доллар", "бакс", "налич"})) {
             Act m = r;
             m.name = "take_money";
             applyOne(n, m);
-        } else if (currentWeapon(p) && (text.empty() || hasWord(text, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue"}))) {
+        } else if (currentWeapon(p) && (text.empty() || hasWord(text, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue", "оруж", "пистолет", "ствол", "пушк", "нож"}))) {
             npcTakesWeapon(n);
         } else {
             remember(n, "the player gave you " + (text.empty() ? std::string("something") : text));
@@ -493,7 +489,7 @@ bool moreAct(Npc& n, const Act& r) {
         if (maxp < 1 || maxp > 15) maxp = 3;
         auto freeSeat = [&](int s) { return !seatPed(v, s).valid(); };
         int want = r.n > 0 && r.n < maxp ? r.n : -3;
-        if (hasWord(text, {"driver", "wheel", "volant"})) want = -1;
+        if (hasWord(text, {"driver", "wheel", "volant", "водител", "за рул"})) want = -1;
         if (want == -3 || !freeSeat(want)) {
             want = -3;
             for (int k = 1; k <= maxp && want == -3; ++k) {

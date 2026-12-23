@@ -2,6 +2,36 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.5.0] — 2026-12-23
+
+### Added
+
+- Russian: `language=ru` in `LeonidaVoices.ini`, or **NPC language** in F3 (← → cycles English → French → Turkish →
+  Russian). The menu, help, notifications and contacts are translated, NPCs answer in spoken street-style Russian,
+  Gemini gets a Russian hint for your voice, and the local service transcribes Russian with Whisper. English, French
+  and Turkish are unchanged.
+- Russian voices with all three engines: **Gemini** (accent voices made with `ru-RU`, kept in a new `[voices_ru]`
+  section), **Local (PC)** (Qwen3-TTS speaks Russian) and **Windows** (needs a Russian voice installed in Windows).
+- Two Russian backup voices (Piper, Dmitri and Irina) for the local service. If it is already installed, update its
+  files and run `install.bat` again to get them.
+- With **Subtitle style** on **Game**, Russian uses the mod's own subtitles: it is not known whether the game's subtitle
+  font has Cyrillic.
+- The Russian texts are in `src/ru.inc`. No native speaker has reviewed them yet, and corrections are welcome. Russian
+  has not been tested in game yet.
+
+### Fixed
+
+- What an NPC remembers about you and who they are could be cut in the middle of a letter, or saved as `?`, in alphabets
+  other than Latin (some Turkish letters too). Texts are now cut by letters, and those letters survive in
+  `LeonidaVoices-memoire.ini` on any Windows language.
+- The menu's Delete key is shown as `Del` outside French (it said `Suppr` in every language), and the French
+  "vérification..." is no longer garbled.
+
+Thanks to @Kuronamiqp, who made their own Russian version of v1.4.0 and offered to share it in
+[#7](https://github.com/ssyst3mfr/leonida-voices/issues/7). We have not received that code: this is a separate
+implementation, built on the structure of the Turkish contribution by @tarikkemalyanik
+([#5](https://github.com/ssyst3mfr/leonida-voices/pull/5)). Thanks to both.
+
 ## [1.4.1] — 2026-12-23
 
 ### Fixed

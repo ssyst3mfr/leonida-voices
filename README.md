@@ -28,7 +28,7 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **v1.3.1** fixes a freeze in French when a controller binding includes Y / Triangle. [Changelog](CHANGELOG.md).
+> **v1.5.0** adds Russian. [Changelog](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -50,7 +50,7 @@ them, threaten them or lie to them: it depends on who they are.
 
 ## What it can do
 
-**Talk naturally.** Push-to-talk (**B** on the keyboard, **D-pad →** on a gamepad by default), speak in **English, French or Turkish**. The NPC in front of you (up to
+**Talk naturally.** Push-to-talk (**B** on the keyboard, **D-pad →** on a gamepad by default), speak in **English, French, Turkish or Russian**. The NPC in front of you (up to
 about 9 m) listens, turns to you and answers. Subtitles show what you said and what they answer. Rather type? Press
 **T**: a text box opens, **← →** picks who you talk to, **Enter** sends.
 
@@ -126,17 +126,21 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 If you installed the service elsewhere, also copy the new `server.py` and `fastloop.py` to the folder specified by
 `[local] home` in your INI. Keep existing models and voices.
 
-1. Download **`LeonidaVoices-v1.4.1.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Download **`LeonidaVoices-v1.5.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
 4. *(Recommended)* Install the local voices: see [Local voices](#local-voices-recommended).
 5. Start the game, load your save, press **F3** and add your key(s).
 
-> **Menu language.** The F3 menu and the NPCs are in **English** by default. To play in **French** or **Turkish**: **F3** →
-> **NPC language** → **← →** (English → French → Turkish). This one setting switches both the menu and what the NPCs say.
-> You can also set `language=en`, `fr` or `tr` under `[general]` in `LeonidaVoices.ini`. Turkish uses Gemini voices:
+> **Menu language.** The F3 menu and the NPCs are in **English** by default. To play in **French**, **Turkish** or **Russian**: **F3** →
+> **NPC language** → **← →** (English → French → Turkish → Russian). This one setting switches both the menu and what the NPCs say.
+> You can also set `language=en`, `fr`, `tr` or `ru` under `[general]` in `LeonidaVoices.ini`. Turkish uses Gemini voices:
 > the local voice engine (Qwen3-TTS) has no Turkish, so with **Local (PC)** selected the mod falls back to Gemini voices.
+> Russian works with all three voice engines; **Windows** needs a Russian voice installed in Windows.
+>
+> Russian is new in v1.5.0. It has not been tested in game yet, and no native speaker has reviewed the text. Corrections
+> are welcome: the texts are in [`src/ru.inc`](src/ru.inc).
 
 ```
 vodka\
@@ -263,6 +267,10 @@ Short of space on `C:`? Install it on another drive: open PowerShell in the `ser
 home=E:\LeonidaVoices
 ```
 
+**Russian backup voices.** If you installed the local voices before v1.5.0, copy the new `service` files over the old
+ones and run `install.bat` again (or the `-Dest` command above, if you used it). It adds two Russian Piper voices, Dmitri
+and Irina, about 60 MB each. Without them, Russian still works with Qwen3-TTS but has no backup voice.
+
 The mod starts the service by itself when the game starts and the service closes when the game closes. It sets the
 graphics card priority of the voices to real time so they stay fast while the game uses the card.
 
@@ -286,7 +294,7 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 On a gamepad: **D-pad / left stick** move and change · **A / Cross** select · **X / Square** clear · **B / Circle**
 close · **D-pad ↓** opens it.
 
-The menu is in **English** by default; **NPC language** cycles it (and the NPCs) through **English**, **French** and **Turkish**.
+The menu is in **English** by default; **NPC language** cycles it (and the NPCs) through **English**, **French**, **Turkish** and **Russian**.
 
 | Section | Setting | What it does |
 |---|---|---|
@@ -300,7 +308,7 @@ The menu is in **English** by default; **NPC language** cycles it (and the NPCs)
 | | **Local service** | Its state; **Enter** checks it again |
 | | **Accent voices ready** | How many accent voices exist; **Enter** creates the common ones |
 | | **Listen to an accent** | Plays a sample of each accent |
-| **NPCs** | **NPC language** | English, French or Turkish (also the menu's language) |
+| **NPCs** | **NPC language** | English, French, Turkish or Russian (also the menu's language) |
 | | **NPC compliance** | Easy · Normal · Hard |
 | **Display & sound** | **Subtitles · Voices in 3D space · Voice volume** | |
 | | **Mute game voices around** | Passers-by go quiet while you talk |
@@ -319,6 +327,7 @@ Keep this cache on your PC. Facial animation starts no game dialogue.
 If needed, disable this option or set `game_lips=0` under `[general]`. Conversation gestures remain active.
 
 For native subtitles, select **Subtitle style → Game** and enable subtitles in the game settings.
+Russian always uses the mod's own subtitles: it is not known whether the game's subtitle font has Cyrillic.
 Both features are experimental on 1.0.2.1. Voices still play through XAudio2.
 
 ## Tips and limits
@@ -375,7 +384,7 @@ ViceHook SDK headers; the import library is made from `ViceHook.def`).
 
 | Folder | What is inside |
 |---|---|
-| `src/` | The mod: `voices.cpp` (main loop, menu, NPCs), `actions.inc`, `living.inc`, `more.inc` (what NPCs do), `world.inc` (what they see around them), `persona.h` (the AI's instructions and the list of actions), `llm.h` (Gemini requests), `audio.h` (microphone, 3D voices), `local*.inc` (talks to the local service) |
+| `src/` | The mod: `voices.cpp` (main loop, menu, NPCs), `actions.inc`, `living.inc`, `more.inc` (what NPCs do), `world.inc` (what they see around them), `persona.h` (the AI's instructions and the list of actions), `ru.inc` (the Russian texts), `llm.h` (Gemini requests), `audio.h` (microphone, 3D voices), `local*.inc` (talks to the local service) |
 | `service/` | The local voice service (`server.py`: Whisper, Qwen3-TTS, Groq) and its installer |
 | `data/` | Animation labels, scenario names, district points |
 | `tools/` | `gen_ids.py` (native ids), `gen_peds.py` (NPC profiles), test programs, `make_readme_images.py` + `readme-images/` (the images of this page, HTML rendered by Chrome) |

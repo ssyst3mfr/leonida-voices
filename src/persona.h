@@ -7,7 +7,8 @@ namespace lv {
 
 // Langue des PNJ et du menu. Les valeurs suivent l'ancien booleen (false = anglais, true = francais) : les outils qui
 // passent encore true / false restent justes.
-enum Lang : int { LANG_EN = 0, LANG_FR = 1, LANG_TR = 2 };
+enum Lang : int { LANG_EN = 0, LANG_FR = 1, LANG_TR = 2, LANG_RU = 3 };
+constexpr int kLangs = 4;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Actions que l'IA peut choisir. Les animations sont des scenarios du jeu joues sur place.
@@ -208,7 +209,8 @@ inline std::string systemPrompt(int lang, int docility = 0) {  // lang : Lang ; 
         acts += std::string(acts.empty() ? "" : " ") + x[0] + (*x[1] && *x[1] != '~' ? std::string("(") + x[1] + ")" : std::string());
     for (const Emote& e : emotes()) emo += std::string(emo.empty() ? "" : " ") + e.act;
     return std::string("Roleplay one person in Leonida (satirical Florida), GTA VI. The player talks to you (audio). Reply in ") +
-           (lang == LANG_TR ? "Turkish, natural spoken street-style Turkish" : lang == LANG_FR ? "French, natural spoken street style"
+           (lang == LANG_RU ? "Russian, natural spoken street-style Russian written in Cyrillic"
+            : lang == LANG_TR ? "Turkish, natural spoken street-style Turkish" : lang == LANG_FR ? "French, natural spoken street style"
                             : "English, natural spoken street style") +
            ". For say, default to ONE short sentence, usually under 15 words. "
            "A few words suffice for greetings, simple questions and commands. Stop once answered. "

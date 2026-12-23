@@ -1,5 +1,6 @@
 // Test hors du jeu de la saisie au clavier (issue #6) : pendant qu'on ecrit, les commandes du jeu sont coupees a
 // chaque passage ; apres Entree ou Echap, elles restent coupees tant que la touche est enfoncee, puis sont rendues.
+// Puis la langue russe (issue #7) : reglage, menu, consigne, memoire des PNJ, mots reconnus.
 #define VICEHOOK_BUILDING
 #include "../src/voices.cpp"
 
@@ -57,7 +58,81 @@ static void key(DWORD k, bool down) {
 }
 static bool off(const char* name) { return std::find(g_off.begin(), g_off.end(), joaat(name)) != g_off.end(); }
 
+static bool cyrillic(const std::string& s) {
+    for (size_t i = 0; i + 1 < s.size(); ++i)
+        if (uint8_t(s[i]) == 0xD0 || uint8_t(s[i]) == 0xD1) return true;
+    return false;
+}
+static bool validUtf8(const std::string& s) {
+    return s.empty() || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), int(s.size()), nullptr, 0) > 0;
+}
+static std::string dance(const char* heard) {
+    Reply r;
+    r.heard = heard;
+    r.acts.push_back({});
+    r.acts.back().name = "dance";
+    matchDance(r);
+    return r.acts.back().name;
+}
+
+static void russianTests() {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    g_dir = std::wstring(tmp) + L"lv-test-ru";  // jamais l'ini du joueur
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    for (int l = 0; l < kLangs; ++l) {  // le reglage survit a un redemarrage
+        C.lang = Lang(l);
+        saveConfig();
+        C.lang = LANG_EN;
+        loadConfig();
+        CHECK(C.lang == l);
+        CHECK(langOf(kLang[l].code) == l);
+        CHECK(isToggle(yesNo(true)) && isOn(yesNo(true)) && isToggle(yesNo(false)) && !isOn(yesNo(false)));  // interrupteurs du menu
+    }
+    CHECK(langOf("xx") == LANG_EN);
+
+    std::vector<Row> en, ru;
+    C.voiceMode = 2;
+    C.lang = LANG_EN, en = rows();
+    C.lang = LANG_RU, ru = rows();
+    CHECK(en.size() == ru.size() && ru.size() > 30);
+    for (size_t i = 0; i < ru.size() && i < en.size(); ++i) {
+        if (en[i].label.rfind("Diagnostic", 0) == 0) continue;  // outil de mise au point, dans aucune langue
+        if (textW(ru[i].label, 0.0178f) + textW(ru[i].value, 0.0162f) > 0.245f - 2 * 0.0105f - 0.010f)  // panneau du menu
+            ++g_failed, std::printf("ECHEC ligne trop longue : %s | %s\n", ru[i].label.c_str(), ru[i].value.c_str());
+        for (const auto& p : {std::make_pair(en[i].label, ru[i].label), std::make_pair(en[i].hint, ru[i].hint)}) {
+            CHECK(validUtf8(p.second));
+            if (p.first.empty() || cyrillic(p.second)) continue;
+            ++g_failed;
+            std::printf("ECHEC pas de russe : %s\n", p.first.c_str());
+        }
+    }
+    CHECK(voiceMode() == 2 && !trLocalFallback());  // les voix locales parlent russe, pas turc
+    CHECK(localVoiceName("cuban_f") == "ru_cuban_f" && langKey("cuban_f") == "ru:cuban_f");
+    CHECK(systemPrompt(LANG_RU).find("Reply in Russian") != std::string::npos);
+    CHECK(systemPrompt(LANG_FR).find("Reply in French") != std::string::npos && systemPrompt(LANG_EN).find("Reply in English") != std::string::npos);
+    CHECK(voiceDescription("russian_m", LANG_RU).find("speaking Russian with") != std::string::npos);
+    CHECK(std::string(T3("absent", "a", "b")) == "absent");  // texte oublie : anglais, jamais vide
+    C.lang = LANG_TR;
+    CHECK(voiceMode() == 1 && trLocalFallback());
+
+    CHECK(lowerStr("ТАНЦУЙ Ёлка, Привет ABC") == "танцуй ёлка, привет abc");
+    CHECK(letters("Привет") == 6 && firstLetters("Привет", 3) == "При" && firstLetters("abc", 9) == "abc" && firstLetters("abc", 0).empty());
+    CHECK(dance("Станцуй Тверк") == "twerk" && dance("ДАВАЙ САЛЬСУ") == "dance_latin" && dance("В четверг потанцуем") == "dance");
+    CHECK(dance("Danse la salsa") == "dance_latin");
+
+    for (const char* v : {"Старый рыбак из порта", "José, pêcheur", "Işçi", "plain", ""}) {
+        memSet(L"test", L"bio", v);
+        CHECK(memGet(L"test", L"bio") == v);
+    }
+    DeleteFileW(memoryPath().c_str()), DeleteFileW(iniPath().c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    C = {};
+}
+
 int main() {
+    SetConsoleOutputCP(CP_UTF8);
+    russianTests();
     const size_t all = std::size(kTypingControls);
     ticks(5);
     CHECK(g_blocks == 0 && g_off.empty());  // sans saisie, le jeu garde ses touches

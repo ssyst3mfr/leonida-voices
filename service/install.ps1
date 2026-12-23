@@ -13,7 +13,7 @@ if (-not (Test-Path $uv)) {
 }
 New-Item -ItemType Directory -Force $Dest, "$Dest\piper" | Out-Null
 $env:UV_CACHE_DIR = "$Dest\uv-cache"
-& $uv venv --python 3.12 "$Dest\venv"
+& $uv venv --allow-existing --python 3.12 "$Dest\venv"  # run again: keep the packages already there
 if ($LASTEXITCODE) { throw "uv venv failed" }
 $py = "$Dest\venv\Scripts\python.exe"
 & $uv pip install --python $py "torch==2.11.0" "torchaudio==2.11.0" --index-url https://download.pytorch.org/whl/cu128
@@ -23,7 +23,8 @@ if ($LASTEXITCODE) { throw "package install failed" }
 if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) { Copy-Item "$PSScriptRoot\server.py", "$PSScriptRoot\fastloop.py" $Dest -Force }
 $hf = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 foreach ($v in "fr/fr_FR/tom/medium/fr_FR-tom-medium", "fr/fr_FR/siwis/medium/fr_FR-siwis-medium",
-               "en/en_US/ryan/medium/en_US-ryan-medium", "en/en_US/amy/medium/en_US-amy-medium") {
+               "en/en_US/ryan/medium/en_US-ryan-medium", "en/en_US/amy/medium/en_US-amy-medium",
+               "ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium", "ru/ru_RU/irina/medium/ru_RU-irina-medium") {
     $n = Split-Path $v -Leaf
     foreach ($e in "onnx", "onnx.json") {
         if (-not (Test-Path "$Dest\piper\$n.$e")) { Invoke-WebRequest "$hf/$v.$e" -OutFile "$Dest\piper\$n.$e" }

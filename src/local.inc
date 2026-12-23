@@ -47,7 +47,8 @@ void pumpSpeech() {
         ln = std::move(g_lines.front());
         g_lines.pop_front();
     }
-    const uint64_t dur = ln.rate > 0 ? uint64_t(ln.pcm.size()) * 1000 / uint64_t(ln.rate) : 0;
+    uint64_t dur = ln.rate > 0 ? uint64_t(ln.pcm.size()) * 1000 / uint64_t(ln.rate) : 0;
+    if (dur < 50) dur = 1000 + 60 * letters(ln.text);  // phrase muette (pas de voix pour cette langue) : le temps de la lire
     const Npc* n = findNpc(ln.who);
     g_player.play(std::move(ln.pcm), ln.rate, float(C.volume) / 100.f, audioKey(ln.who));
     g_lineEnd = now() + dur + 120;  // petite respiration entre deux phrases

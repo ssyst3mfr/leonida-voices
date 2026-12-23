@@ -68,7 +68,7 @@ class Stt:
     def transcribe(self, audio, lang="fr", timestamps=False, hint=""):
         if self.pipe is None:
             raise RuntimeError("whisper pas pret" + (f" ({self.error})" if self.error else ""))
-        gk = {"language": {"fr": "french", "tr": "turkish"}.get(lang, "english"), "task": "transcribe"}
+        gk = {"language": {"fr": "french", "tr": "turkish", "ru": "russian"}.get(lang, "english"), "task": "transcribe"}
         if hint:  # prenoms des gens autour : Whisper les ecrit juste (idee de ViceNET)
             try:
                 gk["prompt_ids"] = self.pipe.tokenizer.get_prompt_ids(hint, return_tensors="pt").to(self.pipe.device)
@@ -143,7 +143,7 @@ class Qwen:
             fastloop.ABORT.clear()
             # 12 pas par seconde, ~14 caracteres dits par seconde : au plus ~2x la duree normale + 3 s
             fastloop.LIMIT[0] = int(len(text) * 1.6) + 36
-            wavs, sr = self.model.generate_voice_clone(text=text, language="French" if lang == "fr" else "English",
+            wavs, sr = self.model.generate_voice_clone(text=text, language={"fr": "French", "ru": "Russian"}.get(lang, "English"),
                                                        ref_audio=str(d / "ref.wav"), ref_text=ref_text, xvec_only=xvec,
                                                        instruct=MOOD_TONE.get(mood))
             if fastloop.ABORT.is_set() or not len(wavs) or wavs[0] is None:
@@ -159,17 +159,24 @@ class Qwen:
 class Piper:
     """Secours sur le processeur : une voix homme et une voix femme par langue (rhasspy/piper-voices)."""
     MODELS = {("fr", "m"): "fr_FR-tom-medium", ("fr", "f"): "fr_FR-siwis-medium",
-              ("en", "m"): "en_US-ryan-medium", ("en", "f"): "en_US-amy-medium"}
+              ("en", "m"): "en_US-ryan-medium", ("en", "f"): "en_US-amy-medium",
+              ("ru", "m"): "ru_RU-dmitri-medium", ("ru", "f"): "ru_RU-irina-medium"}
 
     def __init__(self):
         self.voices, self.lock = {}, threading.Lock()
 
+    def model(self, lang, sex):
+        """Fichier de la voix de cette langue ; None s'il n'est pas installe (jamais la voix d'une autre langue)."""
+        name = self.MODELS.get((lang, sex if sex in ("m", "f") else "m"))
+        f = ROOT / "piper" / f"{name}.onnx"
+        return f if name and f.exists() and Path(f"{f}.json").exists() else None
+
     def say(self, text, lang, sex):
         from piper import PiperVoice
-        key = (lang if lang in ("fr", "en") else "fr", sex if sex in ("m", "f") else "m")
+        key = self.model(lang, sex)
         with self.lock:
             if key not in self.voices:
-                self.voices[key] = PiperVoice.load(str(ROOT / "piper" / f"{self.MODELS[key]}.onnx"))
+                self.voices[key] = PiperVoice.load(str(key))
             buf = io.BytesIO()
             with wave.open(buf, "wb") as w:
                 self.voices[key].synthesize_wav(text, w)
@@ -235,7 +242,8 @@ def speak(text, voice, lang, sex, stop=None, imitate=False, mood=""):
     if not clean:
         return np.zeros(1, np.float32), 24000, "none", 0
     v = pick_voice(voice, lang, sex)
-    if QWEN.model is not None and v and time.time() >= SLOW["until"]:
+    backup = PIPER.model(lang, sex)  # absente (service installe avant l'arrivee de cette langue) : Qwen a tout son temps
+    if QWEN.model is not None and v and (not backup or time.time() >= SLOW["until"]):
         import fastloop
         box = {}
 
@@ -251,14 +259,15 @@ def speak(text, voice, lang, sex, stop=None, imitate=False, mood=""):
 
         th = threading.Thread(target=run, daemon=True)
         th.start()
-        # chronometre : 5 s + le double de la duree probable de la phrase (~14 caracteres par seconde de voix)
-        budget = (WATCHDOG_S + 2.0 * len(clean) / 14.0) if QWEN.warm else 60
+        # chronometre : 5 s + le double de la duree probable de la phrase (~14 caracteres par seconde de voix) ;
+        # sans voix de secours, 25 s (le mod attend 30 s)
+        budget = (WATCHDOG_S + 2.0 * len(clean) / 14.0) if QWEN.warm and backup else 25 if QWEN.warm else 60
         deadline = time.time() + budget
         while th.is_alive() and time.time() < deadline and not stop.is_set():
             th.join(0.05)
         if th.is_alive():
             fastloop.ABORT.set()
-            if not stop.is_set():
+            if backup and not stop.is_set():
                 SLOW["until"] = time.time() + 20
                 LOG.warning("qwen : plus de %.1f s pour \"%s\", Piper pendant 20 s", budget, clean)
             th.join(10)
@@ -270,6 +279,10 @@ def speak(text, voice, lang, sex, stop=None, imitate=False, mood=""):
             LOG.warning("qwen : %s", box.get("e"))
         if stop.is_set():
             return np.zeros(1, np.float32), 24000, "none", 0
+    if not backup:
+        LOG.warning("phrase muette, \"%s\" : Qwen absent, en echec ou trop lent, et voix de secours \"%s\" pas installee. "
+                    "Fermer le jeu et relancer install.bat pour la telecharger", clean, lang)
+        return np.zeros(1, np.float32), 24000, "none", 0
     audio, sr = PIPER.say(clean, lang, sex)
     return audio, sr, "piper", int((time.time() - t0) * 1000)
 

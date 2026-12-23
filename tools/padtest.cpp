@@ -12,6 +12,10 @@ int main() {
     assert(formatPadName(0xf000, true) == "A + B + X + Y / Croix + Rond + Carr\xC3\xA9 + Triangle");
     assert(formatPadName(0xf000, false) == "A + B + X + Y / Cross + Circle + Square + Triangle");
     assert(formatPadName(0x40, true) == "L3");
+    assert(formatPadName(0, 2) == "yok");
+    assert(formatPadName(0, 3) == "нет");
+    assert(formatPadName(0xf000, 3) == "A + B + X + Y / крестик + круг + квадрат + треугольник");
+    assert(formatPadName(0x40, 3) == "L3");
     for (unsigned mask = 1; mask <= 0xffff; ++mask) {
         for (bool french : {false, true}) {
             const auto text = formatPadName(mask, french);
@@ -21,6 +25,11 @@ int main() {
             assert((text.find(french ? "Rond" : "Circle") != std::string::npos) == bool(mask & 0x2000));
             assert((text.find(french ? "Carr\xC3\xA9" : "Square") != std::string::npos) == bool(mask & 0x4000));
         }
+        const auto ru = formatPadName(mask, 3);
+        assert((ru.find("треугольник") != std::string::npos) == bool(mask & 0x8000));
+        assert((ru.find("крестик") != std::string::npos) == bool(mask & 0x1000));
+        assert((ru.find("круг") != std::string::npos) == bool(mask & 0x2000));
+        assert((ru.find("квадрат") != std::string::npos) == bool(mask & 0x4000));
     }
-    puts("PASS: all 65536 controller masks in French and English");
+    puts("PASS: all 65536 controller masks in French, English and Russian");
 }
