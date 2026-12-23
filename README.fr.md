@@ -130,7 +130,7 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
 `[local] home` indiqué par ton INI. Conserve les modèles et les voix existants.
 
-1. Télécharge **`LeonidaVoices-v1.3.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.4.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.

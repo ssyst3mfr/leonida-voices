@@ -2,6 +2,16 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.4.1] — 2026-12-23
+
+### Fixed
+
+- Typing to an NPC (T) no longer moves your character or throws punches. Under VISE, the keyboard block the mod asked
+  for only stopped window messages, while VODKA polls the keys directly, so the game still received them. The mod now
+  also turns the game's own controls off on every frame while the text box is open, with any loader. Enter and Esc stay
+  blocked until you release them, so closing the box does not jump or open the pause menu. The camera stays free.
+  Thanks to @thuslarro for [#6](https://github.com/ssyst3mfr/leonida-voices/issues/6).
+
 ## [1.4.0] — 2026-12-19
 
 ### Added

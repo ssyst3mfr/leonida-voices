@@ -2815,9 +2815,42 @@ std::vector<Ped> talkCandidates(float range) {
     return out;
 }
 
+// Pendant la saisie, le jeu ne doit recevoir aucune touche (issue #6). blockGameInput suffit avec ViceHook, qui
+// intercepte GetAsyncKeyState. Sous VISE, le meme appel n'arrete que les messages de la fenetre, alors que VODKA lit
+// le clavier par GetAsyncKeyState : le personnage bougeait et frappait. Les commandes sont donc aussi coupees dans le
+// jeu, a chaque image, quel que soit le chargeur. La camera reste libre.
+const char* const kTypingControls[] = {
+    "MOVE_LR", "MOVE_UD", "MOVE_UP_ONLY", "MOVE_DOWN_ONLY", "MOVE_LEFT_ONLY", "MOVE_RIGHT_ONLY", "SPRINT", "JUMP", "DUCK",
+    "DIVE", "COVER", "ENTER", "ATTACK", "AIM", "ACCURATE_AIM", "RELOAD", "MELEE_ATTACK", "MELEE_ATTACK_LIGHT",
+    "MELEE_ATTACK_HEAVY", "MELEE_BLOCK", "MELEE_GRAPPLE", "CONTEXT", "CONTEXT_A", "CONTEXT_B", "CONTEXT_X", "CONTEXT_Y",
+    "INTERACT_LOCKON", "PICKUP", "OPEN_WHEEL_MENU", "CHARACTER_WHEEL", "SELECT_WEAPON", "SELECT_NEXT_WHEEL",
+    "QUICK_SWAP_WEAPON", "QUICK_THROW_AIM", "TOGGLE_HOLSTER", "DRAW_WEAPON", "SPECIAL_ABILITY", "FOCUS", "HUD_SPECIAL",
+    "PHONE", "CELLPHONE_UP", "PLAYER_MENU", "SWITCH_CHARACTER", "SHOW_SWITCH_CHARACTER", "LOOK_BEHIND", "NEXT_CAMERA",
+    "FRONTEND_PAUSE", "FRONTEND_PAUSE_ALTERNATE", "VEH_MOVE_LR", "VEH_MOVE_UD", "VEH_ACCELERATE", "VEH_BRAKE",
+    "VEH_HANDBRAKE", "VEH_EXIT", "VEH_HORN", "VEH_ATTACK", "VEH_AIM"};
+
+uint64_t g_typeHoldUntil = 0;  // la touche qui ferme la saisie (Entree, Echap) est encore enfoncee
+
 void setTyping(bool on) {
+    if (g_typing && !on) g_typeHoldUntil = now() + 1500;  // au plus : relachee avant, voir handleKeys
     g_typing = on;
     g_typingNow = on;
+}
+
+// Dans sa propre fibre : la coupure tient a chaque image, meme si la fibre principale attend le jeu.
+void inputFiber() {
+    static const std::vector<uint32_t> controls = [] {
+        std::vector<uint32_t> v;
+        for (const char* c : kTypingControls) v.push_back(joaat((std::string("INPUT_") + c).c_str()));
+        return v;
+    }();
+    while (true) {
+        if (g_typing || now() < g_typeHoldUntil) {
+            blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
+            for (uint32_t c : controls) vh::invoke<void>(id::DISABLE_CONTROL_ACTION, 0, c, FALSE);
+        }
+        scriptWait(0);
+    }
 }
 
 void openTyping() {
@@ -2868,7 +2901,6 @@ void typingKey(DWORD k, wchar_t ch) {
 
 void drawTyping() {
     if (!g_typing) return;
-    blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
     // la personne choisie est partie : la suivante
     while (g_typeSel < g_typeCands.size() && !alive(g_typeCands[g_typeSel])) g_typeCands.erase(g_typeCands.begin() + long(g_typeSel));
     if (g_typeCands.empty()) return status(T3("They are gone", "La personne est partie", "Gitti bile")), setTyping(false);
@@ -2925,6 +2957,7 @@ void handleKeys() {
         const DWORD k = ev.key;
         const bool down = ev.down;
         if (!ev.pad && down) g_lastPad = false;
+        if (!ev.pad && !down && (k == VK_RETURN || k == VK_ESCAPE)) g_typeHoldUntil = std::min(g_typeHoldUntil, now() + 100);
         if (g_waitKey) {  // reglage d'une touche du clavier
             if (!down) continue;
             if (ev.pad && k != VK_ESCAPE) continue;
@@ -3213,7 +3246,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.4.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.4.1 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();
@@ -3222,6 +3255,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_lastTick = now();
         refreshDevices();  // traite des que la fibre lance le thread de travail
         scriptRegister(module, mainFiber);
+        scriptRegister(module, inputFiber);
         scriptRegister(module, actionFiber);
         scriptRegister(module, animFiber);
         scriptRegister(module, longFiber1);

@@ -180,4 +180,5 @@ constexpr uint64_t IS_ENTITY_ON_SCREEN = 0x272487E09EC3EA2Aull;  // 2 cases : en
 constexpr uint64_t DELETE_PED = 0x066C9A3A33F10EBFull;  // 1 cases : any
 constexpr uint64_t TASK_SHUFFLE_TO_NEXT_VEHICLE_SEAT = 0x4259BC148557FDF6ull;  // 5 cases : entity, entity, int
 constexpr uint64_t SET_RELATIONSHIP_BETWEEN_GROUPS = 0xC8A5C85240DA1476ull;  // 3 cases : int, uint, uint
+constexpr uint64_t DISABLE_CONTROL_ACTION = 0xF863094301664992ull;  // 3 cases : int, uint, bool
 }  // namespace id
