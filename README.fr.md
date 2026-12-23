@@ -18,6 +18,10 @@ https://github.com/user-attachments/assets/2c416739-154a-40e0-b6c1-f4cca4cb87f9
 </p>
 
 <p align="center">
+  <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest" title="Télécharger la dernière version"><img src="docs/images/button-download-fr.png" alt="Télécharger la dernière version" width="49%"></a> <a href="https://github.com/ssyst3mfr/leonida-voices" title="Clique sur Star en haut à droite de la page"><img src="docs/images/button-star-fr.png" alt="Mets une étoile sur GitHub" width="49%"></a>
+</p>
+
+<p align="center">
   <a href="README.md">English</a> &nbsp;·&nbsp; <b>Français</b>
 </p>
 
@@ -430,3 +434,7 @@ Licences complètes et détails : [THIRD-PARTY.md](THIRD-PARTY.md).
 <sub>Leonida Voices est un mod gratuit, fait par un fan, non commercial et pour le solo. Il ne contient aucun code,
 donnée ni fichier du jeu. GTA VI est une marque de Rockstar Games / Take-Two Interactive ; ce projet n'est ni affilié
 ni approuvé par eux. Utilise les mods hors ligne uniquement, à tes risques. Code original sous [MIT](LICENSE), module complet sous [GPL-3.0](THIRD-PARTY.md).</sub>
+
+<p align="center">
+  <a href="https://github.com/ssyst3mfr/leonida-voices" title="Clique sur Star en haut à droite de la page"><img src="docs/images/button-star-fr.png" alt="Mets une étoile sur GitHub" width="49%"></a>
+</p>
