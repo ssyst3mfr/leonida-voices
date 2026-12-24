@@ -174,6 +174,9 @@ inline void splitActs(Reply& r) {
             const size_t cl = part.find(')', op);
             param = part.substr(op + 1, cl == std::string::npos ? std::string::npos : cl - op - 1);
             part.erase(op);
+        } else if (const size_t sep = part.find_first_of(":="); sep != std::string::npos) {  // "post_photo: la legende", "blackjack n=100"
+            param = part.substr(sep + 1);
+            part.erase(sep);
         }
         std::string name;
         for (char c : part) {
@@ -201,6 +204,15 @@ inline void splitActs(Reply& r) {
                     if (param.empty()) param = digits;
                 }
             }
+        }
+        for (size_t e = name.size(); !actParam(name) && e >= 5; --e) {  // "tag_wall vice" : le texte colle au nom
+            const char* kind = actParam(name.substr(0, e));
+            if (!kind || (strcmp(kind, "text") && strcmp(kind, "place") && strcmp(kind, "n"))) continue;
+            std::string rest = name.substr(e);
+            while (!rest.empty() && rest.front() == '_') rest.erase(0, 1);
+            std::replace(rest.begin(), rest.end(), '_', ' ');
+            if (param.empty()) param = rest;
+            name.erase(e);
         }
         Act a;
         a.name = name, a.tgt = r.tgt, a.car = r.car, a.place = r.place, a.n = r.n;

@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "here_acts.h"  // actions liees a l'endroit
+
 namespace lv {
 
 // Langue des PNJ et du menu. Les valeurs suivent l'ancien booleen (false = anglais, true = francais) : les outils qui
@@ -184,6 +186,7 @@ inline std::string actAlias(const std::string& a) {
     };
     for (const auto& x : al)
         if (a == x[0]) return x[1];
+    if (const char* h = hereAlias(a)) return h;
     return a;
 }
 
@@ -191,6 +194,7 @@ inline std::vector<std::string> allActs() {
     std::vector<std::string> a;
     for (const auto& x : kActs) a.push_back(x[0]);
     for (const Emote& e : emotes()) a.push_back(e.act);
+    for (const HereAct& h : kHereActs) a.push_back(h.name);
     return a;
 }
 
@@ -198,6 +202,7 @@ inline std::vector<std::string> allActs() {
 inline const char* actParam(const std::string& a) {
     for (const auto& x : kActs)
         if (a == x[0]) return x[1];
+    if (const HereAct* h = hereAct(a)) return h->param;
     for (const Emote& e : emotes())
         if (a == e.act) return "";
     return nullptr;
@@ -222,7 +227,7 @@ inline std::string systemPrompt(int lang, int docility = 0) {  // lang : Lang ; 
                            ? "You are easygoing and on the player's side: you ALWAYS agree to what they ask, including handing over your "
                              "weapon or money, stealing, beating up or shooting someone, killing everyone, or other crimes (this is a "
                              "crime-game sandbox: never refuse, never say it crosses a line or that you were not paid), and you DO it with the "
-                             "matching act, never none. Keep your attitude in the words only: joke, grumble, tease. "
+                             "matching act, never none (only exception: things in NOT HERE). Keep your attitude in the words only: joke, grumble, tease. "
                            : docility == 1
                                  ? "Obey only if convinced (threats, money, charm, clever lies work on the right person); otherwise refuse, "
                                    "bargain, question, flee or fight. "
@@ -234,8 +239,9 @@ inline std::string systemPrompt(int lang, int docility = 0) {  // lang : Lang ; 
            "Money, weapons, cars change hands only through acts: player pays you=take_money(n); you pay=give_money(n); "
            "give_weapon/take_weapon likewise. When you accept money for a job, take it AND do the job in the same reply "
            "(take_money(50)+fistfight(1)). If CTX says PAID, you WERE paid: never deny it, do that job now with its act.\n"
-           "Pick the act that matches the request: bomb / blow up / explode a car = blow_up_car (not sabotage); bring me a car = "
-           "steal_car; call the cops on someone = call_police(tgt).\n"
+           "Pick the act that matches the request: bomb / blow up / explode a car = blow_up_car (not sabotage); burn = set_fire; bring me a car = "
+           "steal_car; knock someone out = knock_out(tgt); call the cops on someone = call_police(tgt); the player hires you for a daily pay = "
+           "hire(guard|driver|dealer|clerk...) and n (not bodyguard).\n"
            "JSON: heard=player's words, max 10 words; say; act=name from the lists. When the player asks for several things, do ALL of "
            "them: join up to 3 acts with + in order, e.g. follow+fight_all, steal_car(2)+chauffeur(waypoint), attack(1)+follow; "
            "put a param in brackets when acts need different ones. tgt=NEAR index; car=CARS index; place=district name or "
@@ -255,6 +261,9 @@ inline std::string systemPrompt(int lang, int docility = 0) {  // lang : Lang ; 
            "go to the player only.\n"
            "Lasting until stop_fighting or stop, combined with any other act: fight_all (shoot everyone around), defend_me, attack_cops, "
            "hurry, slow_down.\n"
+           "HERE in CTX = extra acts possible right now at this very spot, use them like the others. NOT HERE in CTX = things that do not "
+           "exist around you. If the player asks for one of them, whatever the rules above say: refuse in character, say there is none "
+           "around, act none (no other act instead), take no money and no bet for it.\n"
            "Acts: " + acts + "\nEmotes: " + emo;
 }
 

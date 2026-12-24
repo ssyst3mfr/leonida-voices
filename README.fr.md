@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/2c416739-154a-40e0-b6c1-f4cca4cb87f9
 
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?label=release&color=f4f4f4&style=flat-square&labelColor=0a0a0a" alt="Release"></a>
-  <img src="https://img.shields.io/badge/actions-177-f4f4f4?style=flat-square&labelColor=0a0a0a" alt="177 actions">
+  <img src="https://img.shields.io/badge/actions-291-f4f4f4?style=flat-square&labelColor=0a0a0a" alt="291 actions">
   <img src="https://img.shields.io/badge/GTA%20VI-mode%20histoire%20%C2%B7%20hors%20ligne-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GTA VI mode histoire, hors ligne">
   <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="VODKA + ViceHook">
   <img src="https://img.shields.io/badge/IA-Gemini%20%C2%B7%20Groq-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="Gemini, Groq">
@@ -33,7 +33,8 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **La version 1.6.0** existe en deux versions, **NVIDIA** et **AMD** : les voix locales marchent maintenant avec toutes les cartes graphiques. [Changements](CHANGELOG.md).
+> **La 1.7.0 est la plus grosse mise à jour du mod** : **114 nouvelles actions** (177 → 291), chacune seulement là où c'est
+> vraiment possible, et tu peux monter à côté d'un PNJ sans voler sa voiture. [Changements](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -69,10 +70,10 @@ new-yorkais, britannique, brésilien, russe, italien, ouest-africain, antillais,
 est (son modèle dans le jeu). Sa voix suit son humeur : en colère, effrayé, dragueur, ivre, chuchoté. Les voix sont
 placées **en 3D** : plus loin c'est moins fort, à gauche c'est à gauche.
 
-**Ils agissent, pas seulement ils parlent.** **177 actions** et **60 animations** que l'IA peut déclencher,
+**Ils agissent, pas seulement ils parlent.** **291 actions** et **60 animations** que l'IA peut déclencher,
 jusqu'à **3 à la fois** (« suis-moi et tire sur tout le monde » = suivre + tout attaquer) :
 
-<p align="center"><img src="docs/images/features.png" alt="177 actions en 9 familles" width="100%"></p>
+<p align="center"><img src="docs/images/features.png" alt="291 actions en 12 familles" width="100%"></p>
 
 | | Exemples |
 |---|---|
@@ -87,8 +88,22 @@ jusqu'à **3 à la fois** (« suis-moi et tire sur tout le monde » = suivre + t
 | **Dettes** | te prêter de l'argent, t'en emprunter, te rembourser, te faire une ardoise, réclamer avant une échéance (sinon il vient te chercher), effacer la dette, te racketter |
 | **Sa voiture** | aller chercher sa voiture (celle avec laquelle tu l'as vu rouler, amenée sur la route), te suivre avec, emmener quelqu'un, partir avec, changer de place, sortir quelques minutes, changer de destination en route |
 | **Commissions et groupe** | transmettre un message, aller chercher quelqu'un, donner un objet ou de l'argent à quelqu'un, utiliser ce qu'il y a autour (distributeur, banc…), te donner un surnom, changer de tenue, formation du groupe (ligne, file, V, cercle) et allure, style de combat, appeler des renforts et les renvoyer, te faire entrer dans sa bande |
+| **Braquages et business** | braquer un magasin, voler à l'étalage, ouvrir un coffre, pirater un distributeur, braquer un fourgon blindé, couper l'alarme, les caméras ou le courant, brouiller la radio des flics, mettre une cagoule, démonter une voiture, blanchir l'argent, vendre ta marchandise ou des armes, plantation, racket, tag |
+| **Menaces et gangs** | assommer, tendre une embuscade, tueurs à gages, émeute, bagarre avec une mise, otage, enlèvement et rançon, interrogatoire, mettre le feu, frappe aérienne, trêve avec un gang, attaque de sa planque, infiltration |
+| **Travail de police et secours** | contrôle routier, amende, papiers, alcootest, fouilles, barrage, SWAT, hélico de police, sirène, caution, témoignage, ambulance, pompiers, dépanneuse, réanimer quelqu'un |
+| **Air, mer et route** | tours en hélico et en bateau, parachute, tir depuis l'hélico, cheval, benne d'un pick-up, klaxon, phares, vitres, clignotants, radio, peinture, moteur, plein d'essence, remorque |
+| **Travail et vie sociale** | travailler pour toi contre une paie par jour, formation, livraisons, courses de taxi, rendez-vous à une heure précise, partager sa position, te tenir la main, amener un ami, fête, même tenue que toi, emménager, poster une photo, parler à la presse |
+| **Loisirs** | basket, blackjack avec une vraie mise, muscu, piscine, crème solaire, cuisine, jardin, télé, lèche-vitrine |
 | **Alcool** | il devient pompette, saoul ou ivre mort en buvant (ça s'entend dans sa façon de parler et dans sa voix), puis dessoûle avec le temps |
 | **Animations** | danser (plusieurs styles), twerker, applaudir, fumer, prendre une photo, pompes, étirements, s'asseoir, s'adosser, dormir, pleurer… |
+
+**Seulement là où c'est possible.** Les actions ajoutées dans la 1.7.0 ont besoin de quelque chose de réel autour du PNJ :
+un panier pour le basket, un jeu de cartes sur une table pour le blackjack, un vendeur pour un braquage, un hélico pour
+voler. S'il n'y a rien, il refuse et il ne se passe rien.
+
+**Monter avec eux.** Quand un PNJ t'attend au volant, va à la voiture et appuie sur la touche pour monter (**F** au clavier,
+**Y / Triangle** à la manette) : tu t'assois à côté de lui et il conduit. Pour lui voler sa voiture quand même, vise-le
+avec une arme.
 
 **Personnalités et mémoire.** Chaque PNJ a un métier, des traits de caractère, un portefeuille, une confiance et une
 peur qui changent selon la discussion. Dès tes premiers mots, il s'invente qui il est (âge, métier, une ligne
@@ -138,8 +153,8 @@ Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.p
 `install.bat`, il ne télécharge que ce qui manque.
 
 1. Dans la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), télécharge le zip de ta carte graphique :
-   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.6.0-NVIDIA.zip`**
-   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.6.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.7.0-NVIDIA.zip`**
+   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.7.0-other-cards-AMD.zip`**
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
@@ -384,6 +399,11 @@ Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent touj
 - **Les contacts** reviennent avec le même modèle, la même voix et leurs souvenirs, mais le jeu peut les habiller autrement.
 - **Tout n'est pas parfait.** « Remettre » un chapeau est seulement retenu, un gang rejoint ne dure que la session, la
   nouvelle tenue est choisie par le jeu, et un PNJ ivre parle ivre mais ne marche pas ivre.
+- **Des hélicos, pas d'avions.** Les pilotes du jeu ne savent pas poser un avion : les PNJ pilotent seulement des hélicos.
+- **Le blackjack** se joue sur les 103 tables de la carte où un jeu de cartes est posé ; le jeu n'a pas d'animation de
+  cartes. Pas de billard non plus, pour la même raison.
+- **La coupure de courant** a besoin d'un ViceHook qui laisse les mods changer les lumières. Celui du zip ne le fait pas
+  encore : avec lui, le PNJ dit que ce n'est pas possible.
 - **Solo uniquement.** Joue hors ligne.
 
 ## Problèmes courants

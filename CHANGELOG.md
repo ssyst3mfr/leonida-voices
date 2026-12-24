@@ -2,6 +2,49 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.7.0] — 2026-12-24
+
+The biggest update so far: 114 new actions (177 → 291), and you can ride next to an NPC without stealing their car.
+
+### Added
+
+- 114 new actions, each one only where it is really possible. Basketball needs a hoop, blackjack a table with a deck of
+  cards, cooking a kitchen or a grill, a robbery a shop with its shopkeeper. If the place, object, vehicle or person is
+  not there, the NPC says no and nothing happens.
+  - **Threats and gangs (15)**: knock someone out, ambush, hitmen, riot, truce with a gang, raid on its hideout, step
+    between you and an attacker, street fight with a bet, hostage, kidnapping, ransom, interrogation, set fire, air
+    strike, enemies marked on your map.
+  - **Robberies and shady business (26)**: rob a shop, shoplift, crack a safe, hack an ATM, rob an armored truck, cut the
+    alarm, wipe the cameras, cut the power, jam the police radio, distract the cops, free an arrested person, pay bail,
+    mask, search the bodies, clean the scene, carry the bag to the trunk, launder the money, sell your goods, sell you
+    weapons, run a weed grow, protection money, chop a car, remove its tracker, set off car alarms, tag a wall, infiltrate
+    a gang and warn you.
+  - **Police and rescue (19)**: traffic stop, ticket, papers, breath test, search a person or a car, uncuff, take someone
+    to the station, roadblock, close a street, SWAT, police helicopter, siren, testify for you, ambulance, firefighters,
+    put out a fire, bring someone back to life, tow truck.
+  - **Vehicles (19)**: helicopter and boat rides, parachute, shoot from the helicopter, horse, ride in the back of a
+    pickup, bring you your car, buy it, paint it, tune it, refuel, hitch a trailer, horn, headlights, windows up and down,
+    blinkers, radio, let you pass.
+  - **Working for you (9)**: hire someone for a daily pay, fire them, give them a raise, train them, collect what they
+    earned, serve or refuse a customer, taxi fare with you as the driver, delivery with the cash brought back.
+  - **Social life (13)**: hold hands, meet at a set hour, share their location, set your GPS, bring a friend, matchmaking,
+    party, gather a crowd, same outfit as you, move in, sleep until morning, photo posted online, talk to the press.
+  - **Leisure and small jobs (13)**: basketball, blackjack with a real bet, gym, swimming pool, sunscreen, cook, garden,
+    watch TV, window shopping, drill on a building site, stock check, clean a weapon, makeup.
+- People who work for you, their pay, their level and where they live are kept between sessions.
+
+### Changed
+
+- Up to 10 long actions run at the same time, instead of 3: several NPCs can be busy at once.
+- If you get out on the way, your driver stops, waits, and sets off again when you get back in.
+- An NPC you ask to get in a car waits for you at the wheel for up to 10 minutes.
+- The AI is told what is possible around the NPC, and what is not.
+
+### Fixed
+
+- When an NPC waits for you at the wheel, the enter-vehicle key puts you in a passenger seat instead of throwing them out
+  of the car. Aim a weapon at the driver to steal the car anyway. Cars of strangers are stolen as before.
+
 ## [1.6.0] — 2026-12-24
 
 ### Added

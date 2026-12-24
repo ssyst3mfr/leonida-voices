@@ -19,9 +19,6 @@ void longLoop() {
         WAIT(0);
     }
 }
-void longFiber1() { longLoop(); }
-void longFiber2() { longLoop(); }
-void longFiber3() { longLoop(); }
 
 constexpr uint32_t kDefaultPistol = 0x5875B5DCu;  // Klose K17, un vrai pistolet du jeu (boutique du mode zombie)
 constexpr int kCalmStyle = 786603, kFastStyle = 786468, kWildStyle = 1074528293 | 256 | 512 | 2097152;
@@ -151,7 +148,8 @@ bool districtCoords(const std::string& said, Vector3* out) {
             const float dd = (d.x - pc.x) * (d.x - pc.x) + (d.y - pc.y) * (d.y - pc.y);
             if (dd < best) best = dd, *out = vec(d.x, d.y, pc.z);
         }
-    logf("destination \"%s\" -> quartier %s", said.c_str(), bestName.c_str());
+    static std::string last;  // un chauffeur la redemande deux fois par seconde
+    if (const std::string found = said + "\" -> quartier " + bestName; found != last) last = found, logf("destination \"%s", found.c_str());
     return true;
 }
 
@@ -426,14 +424,16 @@ void fighterStyle(const Ped& p) {
     vh::invoke<void>(id::SET_PED_FLEE_ATTRIBUTES, p, 0, FALSE);
 }
 
+bool flying(const Vehicle& v);  // possible.inc
+bool airborne(const Ped& p) { return inVehicle(p) && flying(vehicleOf(p)); }
 void fightTask(Npc& n) {
     if (!n.foe.valid()) return;
     if (inVehicle(n.ped)) {  // en voiture : il tire par la fenetre au lieu de descendre
-        vh::invoke<void>(id::TASK_DRIVE_BY, n.ped, n.foe, Entity{}, vec(0, 0, 0), 60.f, 70, TRUE, joaat("FIRING_PATTERN_FULL_AUTO"));
+        vh::invoke<void>(id::TASK_DRIVE_BY, n.ped, n.foe, Entity{}, vec(0, 0, 0), airborne(n.ped) ? 220.f : 60.f, 70, TRUE, joaat("FIRING_PATTERN_FULL_AUTO"));
     } else {
         // une attitude ou une animation (scenario) en cours garde la main sur l'ordre de combat : on l'arrete net
         n.pose = 0, n.poseOk = false;
-        if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped)) vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, TRUE, FALSE);
+        if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE)) vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, TRUE, FALSE);
         if (n.fists) equipFists(n.ped);
         vh::invoke<void>(id::TASK_COMBAT_PED, n.ped, n.foe, 0u, 0, 0, 0);
     }
@@ -578,6 +578,8 @@ bool combatTick(Npc& n, uint64_t t) {
                 status(won ? fmt(T3("%s won the fight", "%s a gagn\xC3\xA9 la bagarre", "%s kavgay\xC4\xB1 kazand\xC4\xB1"), n.name.c_str())
                            : fmt(T3("%s lost the fight", "%s a perdu la bagarre", "%s kavgay\xC4\xB1 kaybetti"), n.name.c_str()), 5000);
                 const Ped f = n.foe;
+                if (atPlayer && n.bet > 0) won ? chargePlayer(n, n.bet) : payPlayer(n.name, n.bet);  // street_fight : la mise
+                n.bet = 0;
                 calm(n);
                 vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
                 if (!atPlayer && exists(f)) {
@@ -590,7 +592,7 @@ bool combatTick(Npc& n, uint64_t t) {
                 return false;
             }
         }
-        if (down || stuck || dist(coords(n.ped), coords(n.foe)) > 90.f || t - n.foeAt > (atPlayer ? 180000ull : 90000ull)) {
+        if (down || stuck || dist(coords(n.ped), coords(n.foe)) > (airborne(n.ped) ? 230.f : 90.f) || t - n.foeAt > (atPlayer ? 180000ull : 90000ull)) {
             if (down) n.fightNote = std::string("you took down ") + (atPlayer ? "the player" : "the one you fought"), n.fightAt = t;
             logf("combat %s : %s", n.name.c_str(), down ? "cible a terre" : stuck ? "n'arrive pas a la blesser, cible suivante" : "abandonne");
             n.foe = Entity{};
@@ -615,7 +617,7 @@ bool combatTick(Npc& n, uint64_t t) {
         if (t >= n.nextFight && (inVehicle(n.ped) || !vh::invoke<bool>(id::IS_PED_IN_COMBAT, n.ped, n.foe))) {
             if (!inVehicle(n.ped)) ++n.idleFight;
             logf("combat %s : pas en combat, ordre relance (%.0f m, scenario %s)", n.name.c_str(), dist(coords(n.ped), coords(n.foe)),
-                 vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped) ? "oui" : "non");
+                 vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE) ? "oui" : "non");
             fightTask(n);
             n.nextFight = t + 4000;
         }
@@ -719,8 +721,10 @@ void refreshDrive(Npc& n) {
 bool livingAct(Npc& n, const Act& r);  // living.inc : gestes, a deux, relation...
 bool gestureAct(const std::string& a);
 bool moreInstant(const std::string& a);  // more.inc
+const char* whyNot(const Npc& n, const std::string& act);  // possible.inc : ce qui manque ici pour cette action
+bool refuse(const Npc& n, const char* why);
 bool instantAct(const std::string& a) {
-    if (gestureAct(a) || moreInstant(a)) return true;
+    if (gestureAct(a) || moreInstant(a) || hereInstant(a)) return true;
     static const char* const k[] = {"give_money", "take_money", "give_weapon", "take_weapon", "give_ammo", "clear_wanted", "add_wanted",
                                     "bribe", "call_friends", "arm_up", "holster", "lights_on", "lights_off", "lock_car", "unlock_car",
                                     "start_car", "reload", "hat_off", "stop_fighting", "fight_all", "defend_me", "attack_cops", "hurry",
@@ -757,6 +761,7 @@ void applyOne(Npc& n, const Act& r) {
         if (!follows && n.chain == Npc::Chain::None && n.posted < tm + 120000) post("", 180000);
     };
     if (a.empty() || a == "none" || a == "listen") return;
+    if (const char* miss = whyNot(n, a)) return void(refuse(n, miss));  // pas possible ici : ce qu'il fait continue
     if (playScenario(n, a.c_str())) return;
     const bool instant = instantAct(a);
     if (!instant) {
@@ -1109,6 +1114,7 @@ void runActs(Npc& n, const std::vector<Act>& acts) {
     }
 }
 
+void fixMoney(const Npc& n, const std::string& heard, std::vector<Act>& acts);  // possible.inc
 void applyAction(Npc& n, const Reply& r) {
     if (n.mode == Mode::Thinking) n.mode = Mode::Listening;
     // une meme action deux fois ne compte qu'une fois ; "donne ton flingue a la fille" : give_item_to, pas give_weapon (au joueur)
@@ -1121,6 +1127,7 @@ void applyAction(Npc& n, const Reply& r) {
         for (const Act& b : acts) dup = dup || b.name == a.name;
         if (!dup) acts.push_back(a);
     }
+    fixMoney(n, r.heard, acts);
     bool task = false;
     for (const Act& a : acts) task = task || !instantAct(a.name);
     if (task) n.queue.clear(), n.carFollow = false;  // nouvel ordre : l'ancienne file est oubliee
@@ -1168,7 +1175,7 @@ void stepChain(Npc& n) {
     const Vector3 pc = coords(p), nc = coords(ped);
     using C_ = Npc::Chain;
     const uint64_t limit = n.chain == C_::Goto || n.chain == C_::Tail || n.chain == C_::PickUp ? 360000 : 120000;
-    if (tm - n.chainAt > limit && n.chain != C_::Lookout && n.chain != C_::Chauffeur) return endChain(n, "trop long");
+    if (tm - n.chainAt > limit && n.chain != C_::Lookout && n.chain != C_::Chauffeur && n.chain != C_::Wait) return endChain(n, "trop long");
     switch (n.chain) {
     case C_::Wait:  // une tache qui se fait ailleurs (more.inc) : elle finit la chaine elle-meme
         if (tm > n.waitUntil + 5000) return endChain(n, "trop long");
@@ -1182,7 +1189,10 @@ void stepChain(Npc& n) {
                 if (tm - n.chainAt > 25000 && dist(nc, coords(n.veh)) < 4.f) vh::invoke<void>(id::SET_PED_INTO_VEHICLE, ped, n.veh, -1);
                 return;
             }
-            if (n.chainAct == "use_car") return endChain(n, "au volant");
+            if (n.chainAct == "use_car") {
+                if (n.queue.empty()) n.stayInCar = true, n.postAct.clear(), n.posted = tm + 600000;  // il t'attend au volant
+                return endChain(n, "au volant");
+            }
             if (n.chain == C_::Carjack) {
                 vh::invoke<void>(id::TASK_VEHICLE_DRIVE_WANDER, ped, n.veh, 30.f, uint32_t(kFastStyle), FALSE);
                 return endChain(n, "voiture volee, il file", n.queue.empty() ? Mode::Gone : Mode::Listening);
@@ -1245,8 +1255,16 @@ void stepChain(Npc& n) {
             return;
         }
         if (!vh::invoke<bool>(id::IS_PED_IN_VEHICLE, p, n.veh, FALSE, FALSE, FALSE)) {
-            if (n.chainAct == "cruise" && n.step >= 2) return endChain(n, "le joueur est descendu");
-            if (tm - n.warnedAt > 10000) n.warnedAt = tm, status(T3("Get in as a passenger", "Monte c\xC3\xB4t\xC3\xA9 passager", "Yolcu koltu\xC4\x9Funa bin"), 6000);
+            if (n.step >= 2) {
+                vh::invoke<void>(id::TASK_VEHICLE_TEMP_ACTION, ped, n.veh, 1, 6000);
+                if (n.chainAct == "cruise") {
+                    n.stayInCar = true, n.posted = tm + 600000;
+                    return endChain(n, "le joueur est descendu");
+                }
+                n.step = 1;  // il repart quand le joueur remonte
+                logf("chauffeur %s : le joueur est descendu, il attend", n.name.c_str());
+            }
+            if (flat(pc, coords(n.veh)) > 11.f && tm - n.warnedAt > 10000) n.warnedAt = tm, status(T3("Get in as a passenger", "Monte c\xC3\xB4t\xC3\xA9 passager", "Yolcu koltu\xC4\x9Funa bin"), 6000);
             return;
         }
         if (n.chainAct == "cruise") {  // balade sans destination
@@ -1592,6 +1610,7 @@ void stepChain(Npc& n) {
 }
 
 // Suivre le joueur a pied et en voiture ; combat durable ; rendre les PNJ dont on ne s'occupe plus.
+bool sharing(const Ped& p);  // acts_life.inc : il a envoye sa position, on le garde meme loin
 void updateNpcs() {
     const Ped p = me();
     if (!exists(p)) return;
@@ -1605,7 +1624,8 @@ void updateNpcs() {
         }
         const bool dead = vh::invoke<bool>(id::IS_PED_DEAD_OR_DYING, n.ped, TRUE);
         const float d = dist(pc, coords(n.ped));
-        if (dead || (d > 150.f && n.chain == Npc::Chain::None)) {
+        const bool shares = !dead && d < 4000.f && sharing(n.ped);
+        if (dead || (d > 150.f && n.chain == Npc::Chain::None && !shares)) {
             if (n.mission) letGo(n, false);
             if (dead || d > 300.f) {
                 g_npcs.erase(g_npcs.begin() + long(i));
@@ -1644,8 +1664,10 @@ void updateNpcs() {
         }
         // conversation finie depuis 40 s (et pas de suivi / poste / combat / enchainement) : il retourne a sa vie
         if ((n.mode == Mode::Listening || n.mode == Mode::Acting) && n.chain == Npc::Chain::None && !n.nemesis && !n.foe.valid() &&
-            n.lastTalk && t - n.lastTalk > 40000 && t > n.posted && n.ped != g_talkTo)
-            letGo(n, true);
+            n.lastTalk && t - n.lastTalk > 40000 && t > n.posted && n.ped != g_talkTo) {
+            if (shares) n.mode = Mode::Idle, vh::invoke<void>(id::TASK_WANDER_STANDARD, n.ped, 10.f, 10);
+            else letGo(n, true);
+        }
         if (n.mode == Mode::Gone && n.chain == Npc::Chain::None && n.lastTalk && t - n.lastTalk > 15000) letGo(n, false);
         ++i;
     }

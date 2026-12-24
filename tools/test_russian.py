@@ -15,7 +15,7 @@ FUNCS = {"T3": 0, "section": 1, "say": 1, "relation": 2, "setRel": 2, "keyRow": 
 # Parametres de ces fonctions, repasses tels quels a T3 : leurs textes sont lus la ou elles sont appelees.
 PASSED = {"en", "e", "enT", "len"}
 # Textes ranges dans une structure : expression passee a T3 -> fonction qui les lit (plus bas).
-STRUCTS = {"it->second.en": "relation_names", "k.en": "key_names"}
+STRUCTS = {"it->second.en": "relation_names", "k.en": "key_names", "p.en": "place_texts"}
 # Les seuls textes russes qui peuvent rester identiques a l'anglais, sans cyrillique.
 SAME = {"Windows"}
 
@@ -147,6 +147,13 @@ def key_names(s):
     rows = split_args(s, m.end())[0] + [split_args(s, x.end())[0][0] for x in re.finditer(r"\bkeys\.push_back\(", s)]
     rows = [braces(x) for x in rows]
     return [literal(r[2]) for r in rows] if all(r and len(r) == 4 for r in rows) else None
+
+
+def place_texts(s):
+    """La table kPlaces de possible.inc : {condition, objet, portee, meme cote, en, fr, tr}."""
+    m = re.search(r"\bkPlaces\[\]\s*=\s*\{", s)
+    rows = [braces(x) for x in split_args(s, m.end())[0] if x] if m else []
+    return [literal(r[4]) for r in rows] if rows and all(r and len(r) == 7 for r in rows) else None
 
 
 def used_texts(problems):

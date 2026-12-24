@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/503cafac-4d9c-48d4-8ca0-73c75803760f
 
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices/releases/latest"><img src="https://img.shields.io/github/v/release/ssyst3mfr/leonida-voices?label=release&color=f4f4f4&style=flat-square&labelColor=0a0a0a" alt="Release"></a>
-  <img src="https://img.shields.io/badge/actions-177-f4f4f4?style=flat-square&labelColor=0a0a0a" alt="177 actions">
+  <img src="https://img.shields.io/badge/actions-291-f4f4f4?style=flat-square&labelColor=0a0a0a" alt="291 actions">
   <img src="https://img.shields.io/badge/GTA%20VI-story%20mode%20%C2%B7%20offline-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="GTA VI">
   <img src="https://img.shields.io/badge/runtime-VODKA%20%2B%20ViceHook-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="VODKA + ViceHook">
   <img src="https://img.shields.io/badge/AI-Gemini%20%C2%B7%20Groq-2b2b2b?style=flat-square&labelColor=0a0a0a" alt="Gemini, Groq">
@@ -32,7 +32,8 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **v1.6.0** comes in two versions, **NVIDIA** and **AMD**: the local voices now work with any graphics card. [Changelog](CHANGELOG.md).
+> **v1.7.0 is the biggest update so far**: **114 new actions** (177 → 291), each one only where it is really possible, and you
+> can ride next to an NPC without stealing their car. [Changelog](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -70,10 +71,10 @@ placed **in 3D**: farther away is quieter, left is left. **Their lips move** wit
 The mod animates faces without starting a second line of dialogue. Nearby pedestrians quiet down during
 conversations, except for story characters.
 
-**They act, not only talk.** **177 actions** and **60 animations** the AI can trigger, up to **3 at once**
+**They act, not only talk.** **291 actions** and **60 animations** the AI can trigger, up to **3 at once**
 ("follow me and shoot everyone" = follow + fight all):
 
-<p align="center"><img src="docs/images/features.png" alt="177 actions in 9 families" width="100%"></p>
+<p align="center"><img src="docs/images/features.png" alt="291 actions in 12 families" width="100%"></p>
 
 | | Examples |
 |---|---|
@@ -88,8 +89,22 @@ conversations, except for story characters.
 | **Debts** | lend you money, borrow from you, pay you back, put it on your tab, demand payment by a deadline (or they come for you), forgive the debt, shake you down |
 | **Their own car** | go get their car (the one you saw them drive, brought to the road), follow you in it, drive someone somewhere, leave in it, switch seats, step out for a few minutes, change destination on the way |
 | **Errands & group** | pass a message to someone, fetch someone, hand an item or money to someone, use what's nearby (vending machine, bench…), give you a nickname, change outfit, group formation (line, file, V, circle) and pace, combat style, call backup and send it home, let you join their gang |
+| **Robberies & business** | rob a shop, shoplift, crack a safe, hack an ATM, rob an armored truck, cut the alarm, the cameras or the power, jam the police radio, wear a mask, chop a car, launder the money, sell goods or weapons, weed grow, protection money, tag a wall |
+| **Threats & gangs** | knock out, ambush, hitmen, riot, street fight with a bet, hostage, kidnapping and ransom, interrogation, set fire, air strike, truce with a gang, raid its hideout, infiltrate it |
+| **Police work & rescue** | traffic stop, ticket, papers, breath test, searches, roadblock, SWAT, police helicopter, siren, bail, testimony, ambulance, firefighters, tow truck, bring someone back to life |
+| **Air, sea & road** | helicopter and boat rides, parachute, shoot from the helicopter, horse, back of a pickup, horn, lights, windows, blinkers, radio, paint, tuning, refuel, trailer |
+| **Work & social life** | work for you for a daily pay, training, deliveries, taxi fares, meet at a set hour, share their location, hold hands, bring a friend, party, same outfit as you, move in, post a photo, talk to the press |
+| **Leisure** | basketball, blackjack with a real bet, gym, swimming pool, sunscreen, cook, garden, watch TV, window shopping |
 | **Drinks** | they get tipsy, drunk or wasted as they drink (and it shows in how they talk and sound), and sober up over time |
 | **Animations** | dance (several styles), twerk, cheer, smoke, take a photo, push-ups, stretch, sit, lean, sleep, cry… |
+
+**Only where it is possible.** The actions added in v1.7.0 need something real around the NPC: a hoop for basketball, a deck
+of cards on a table for blackjack, a shopkeeper for a robbery, a helicopter to fly. If it is not there, they say no and
+nothing happens.
+
+**Ride with them.** When an NPC waits for you at the wheel, walk to the car and press the enter-vehicle key (**F** on the
+keyboard, **Y / Triangle** on a gamepad): you sit next to them, and they drive. To steal their car anyway, aim a weapon at
+them.
 
 **Personalities and memory.** Each NPC has a role, traits, a wallet, trust and fear that change as you talk. On your
 first words they make up who they are (age, job, a line of story) and stick to it. They keep **memories** of what
@@ -134,8 +149,8 @@ If you installed the service elsewhere, also copy the new `server.py` and `fastl
 downloads what is missing.
 
 1. From the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), download the zip for your graphics card:
-   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.6.0-NVIDIA.zip`**
-   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.6.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.7.0-NVIDIA.zip`**
+   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.7.0-other-cards-AMD.zip`**
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
@@ -374,6 +389,11 @@ Both features are experimental on 1.0.2.1. Voices still play through XAudio2.
 - **Contacts** come back with the same model, voice and memories, but the game may dress them differently.
 - **Not everything is perfect.** "Put on" a hat is only remembered, gangs you join only last for the session, a changed
   outfit is picked by the game, and drunk NPCs talk drunk but do not walk drunk.
+- **Helicopters, not planes.** The game's own pilots cannot land a plane, so NPCs only fly helicopters.
+- **Blackjack** is played on the 103 tables of the map where a deck of cards lies; there is no card animation in the game.
+  No game of pool either, for the same reason.
+- **The power cut** needs a ViceHook that lets mods change the lights. The one in the zip does not yet: with it, the NPC
+  says it is not possible.
 - **Single-player only.** Play offline.
 
 ## Troubleshooting

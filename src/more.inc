@@ -326,6 +326,7 @@ bool moreInstant(const std::string& a) {
     return false;
 }
 
+bool hereActs(Npc& n, const Act& r);
 bool moreAct(Npc& n, const Act& r) {
     const std::string& a = r.name;
     const Ped ped = n.ped, p = me();
@@ -680,7 +681,7 @@ bool moreAct(Npc& n, const Act& r) {
         logf("bande : le joueur rejoint le groupe %08X de %s", g, n.name.c_str());
         return say("Tu fais partie de la bande de %s : ses potes ne t'attaquent plus", "You're in %s's crew: their people leave you alone", "Art\xC4\xB1k %s \xC3\xA7" "etesindesin: adamlar\xC4\xB1 sana dokunmaz"), true;
     }
-    return false;
+    return hereActs(n, r);  // actions liees a l'endroit (possible.inc et acts_*.inc)
 }
 
 // ---------------------------------------------------------------------------------------------------------------

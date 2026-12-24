@@ -48,6 +48,22 @@ when the local service is not used. Nothing is sent to anyone else.
 - [VODKA](https://github.com/skuza-oss/vodka) by skuza, or another runtime that loads ViceHook.
 - Microsoft Windows APIs: XAudio2, X3DAudio, WinHTTP, DPAPI (`CryptProtectData`, to keep your API keys encrypted), SAPI / OneCore voices.
 
+## Ideas for the actions tied to a place
+
+These mods showed that the game can do these things, and with which natives. The code of Leonida Voices is its own: none of
+theirs was copied, whatever their licence.
+
+| Family | Mods |
+|---|---|
+| Threats and fights | [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene) (MIT), [peva3/enrage-vi](https://github.com/peva3/enrage-vi) (MIT), [viper-mods/mod-fight-club](https://github.com/viper-mods/mod-fight-club) (GPL-3.0), [viper-mods/mod-crime-syndicate](https://github.com/viper-mods/mod-crime-syndicate) (GPL-3.0), [viper-mods/mod-nemesis-system](https://github.com/viper-mods/mod-nemesis-system) (GPL-3.0), [viper-mods/mod-hostage-shield](https://github.com/viper-mods/mod-hostage-shield) (GPL-3.0), [viper-mods/mod-kidnap-ransom](https://github.com/viper-mods/mod-kidnap-ransom) (GPL-3.0), [trevaun23/PandaMart-ViceNet-bridge](https://github.com/trevaun23/PandaMart-ViceNet-bridge) (MIT) |
+| Robberies and shady business | [SIEMIPIER/Bank-Heist-Mod](https://github.com/SIEMIPIER/Bank-Heist-Mod) (MIT), [viper-mods/mod-partner-loot](https://github.com/viper-mods/mod-partner-loot) (GPL-3.0), [viper-mods/mod-prison-life](https://github.com/viper-mods/mod-prison-life) (GPL-3.0), [CrumbleCode/vice-wars](https://github.com/CrumbleCode/vice-wars), [YeokiNoewChi/larp-bot](https://github.com/YeokiNoewChi/larp-bot) (MIT), [wqwda44/WorkshopVI-Trainer](https://github.com/wqwda44/WorkshopVI-Trainer) (GPL-3.0), [Sumo1433/vice-harbor-butcher](https://github.com/Sumo1433/vice-harbor-butcher) (all rights reserved) |
+| Police and rescue | [viper-mods/mod-leonida-first-response](https://github.com/viper-mods/mod-leonida-first-response) (GPL-3.0), [Fritix8477/leonida-dispatch](https://github.com/Fritix8477/leonida-dispatch) (GPL-3.0), [keiranross/HelpMe](https://github.com/keiranross/HelpMe) (GPL-3.0), [keiranross/SorryOfficer](https://github.com/keiranross/SorryOfficer) (GPL-3.0), [PrometheusOW/FairWitness](https://github.com/PrometheusOW/FairWitness) |
+| Vehicles | [ywsav/leonida-air](https://github.com/ywsav/leonida-air) (all rights reserved), [NoseeMods/nosee-flash-to-pass](https://github.com/NoseeMods/nosee-flash-to-pass), [nilszh/make-way](https://github.com/nilszh/make-way) (MIT), [viper-mods/leonida-trucking](https://github.com/viper-mods/leonida-trucking) (GPL-3.0), [keiranross/Ofhorse](https://github.com/keiranross/Ofhorse) (GPL-3.0), [sjackp/leonida-motels](https://github.com/sjackp/leonida-motels), [eeoonf/ViceCarSleep](https://github.com/eeoonf/ViceCarSleep) (MIT) |
+| Work, social life, leisure | [trevaun23/ViceNET](https://github.com/trevaun23/ViceNET) (MIT), [benzobak83/Yandaxi](https://github.com/benzobak83/Yandaxi) (MIT), [pictoe/vice-living](https://github.com/pictoe/vice-living) (MIT), [viper-mods/mod-better-snapmatic](https://github.com/viper-mods/mod-better-snapmatic) (GPL-3.0), [Audacity6L/Leonida-News](https://github.com/Audacity6L/Leonida-News) (GPL-3.0), [ItsOutlawzs/That-RV-Life](https://github.com/ItsOutlawzs/That-RV-Life), [HailLucifer666/Vice-Restoration](https://github.com/HailLucifer666/Vice-Restoration) (GPL-3.0) |
+
+The positions in `src/spots.inc` (basketball hoops, card tables, safes, pools...) were read from the game files with SixNG by
+`tools/gen_spots.py`: coordinates only, no game file.
+
 ## Inspiration
 
 - *Scam With Your Friends* — the idea of doing the voice locally and sending only text to the AI. No code or data

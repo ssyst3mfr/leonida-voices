@@ -534,6 +534,10 @@ struct Npc {
     Ped ridePax;
     std::string ridePlace;
     int rideStage = 0, cstyle = 0;
+    // travail pour le joueur et logement (acts_life.inc) ; mise d'une bagarre (street_fight)
+    std::string job, home;           // "guard", "driver"... ; quartier ou il habite avec le joueur
+    int wage = 0, level = 1, earned = 0, bet = 0;  // $ par jour du jeu, niveau, argent gagne pas encore rendu, mise
+    uint64_t dueSell = 0;              // prochaine vente possible (sell_goods)
 };
 std::vector<Npc> g_npcs;
 
@@ -598,6 +602,9 @@ void readMind(Npc& n, const std::wstring& sec) {
     n.aka = memGet(sec, L"aka");
     n.openRel = memGet(sec, L"open") == "1";
     n.carModel = strtoull(memGet(sec, L"car").c_str(), nullptr, 16);
+    n.job = memGet(sec, L"job"), n.home = memGet(sec, L"home");
+    n.wage = atoi(memGet(sec, L"wage").c_str()), n.earned = atoi(memGet(sec, L"earned").c_str());
+    n.level = std::max(1, atoi(memGet(sec, L"level").c_str()));
     n.hist.clear();
     for (int i = 0; i < 4; ++i) {
         const std::vector<uint8_t> raw = unbase64(memGet(sec, widen(fmt("t%d", i)).c_str()));
@@ -619,6 +626,10 @@ void writeMind(const Npc& n, const std::wstring& sec) {
     memSet(sec, L"aka", n.aka);
     memSet(sec, L"open", n.openRel ? "1" : "");
     memSet(sec, L"car", n.carModel ? fmt("%016llX", (unsigned long long)n.carModel) : std::string());
+    memSet(sec, L"job", n.job), memSet(sec, L"home", n.home);
+    memSet(sec, L"wage", n.job.empty() ? std::string() : std::to_string(n.wage));
+    memSet(sec, L"earned", n.earned ? std::to_string(n.earned) : std::string());
+    memSet(sec, L"level", n.level > 1 ? std::to_string(n.level) : std::string());
     for (int i = 0; i < 4; ++i) {
         std::string v;
         if (i < int(n.hist.size())) {
@@ -864,8 +875,17 @@ std::string direction(const Ped& from, Vector3 to) {
     if (std::fabs(ang) > 140.f) return "behind";
     return ang > 0 ? "left" : "right";
 }
+// La meme chose dans une phrase : pour l'IA, et a l'ecran.
+const char* wayForAi(const std::string& d) { return d == "ahead" ? "straight ahead" : d == "behind" ? "behind you" : d == "left" ? "to the left" : "to the right"; }
+const char* wayText(const std::string& d) {
+    return d == "ahead"    ? T3("ahead of you", "devant toi", "önünde")
+           : d == "behind" ? T3("behind you", "derrière toi", "arkanda")
+           : d == "left"   ? T3("on your left", "à ta gauche", "solunda")
+                           : T3("on your right", "à ta droite", "sağında");
+}
 
 const char* drunkWord(float v);  // more.inc
+std::string lifeFacts(const Npc& n);  // acts_life.inc : travail, logement, rendez-vous
 std::string context(Npc& n) {
     const Ped p = me();
     const Vector3 pc = coords(p), nc = coords(n.ped);
@@ -891,6 +911,7 @@ std::string context(Npc& n) {
         for (size_t i = n.notes.size() > 6 ? n.notes.size() - 6 : 0; i < n.notes.size(); ++i) mem += (mem.empty() ? "" : " | ") + n.notes[i];
         s += ". MEMORY " + mem;
     }
+    s += lifeFacts(n);
     if (!n.fightNote.empty() && now() - n.fightAt < 300000) s += ". LAST FIGHT " + n.fightNote;
     if (n.paid > 0 && now() - n.paidAt < 600000)
         s += fmt(". PAID: the player already gave you $%d for \"%s\": do it now when asked", n.paid, n.paidFor.c_str());
@@ -1575,7 +1596,7 @@ void talkPose(Npc& n, uint64_t t, bool talking) {
     }
     if (n.pose && n.poseCheck && t >= n.poseCheck) {  // le jeu l'a-t-il vraiment lancee ?
         n.poseCheck = 0;
-        if (!vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped)) {
+        if (!vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE)) {
             logf("attitude %08X refusee par le jeu pour %s, une autre", n.pose, n.name.c_str());
             n.badPose.push_back(n.pose), n.pose = 0;
         }
@@ -1601,7 +1622,7 @@ void scenarioTick(Npc& n, uint64_t t) {
     if (!n.scenCheck || t < n.scenCheck) return;
     n.scenCheck = 0;
     if (!(n.mode == Mode::Scenario || n.emoteUntil > t) || !alive(n.ped)) return;
-    if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped)) return logf("animation %s de %s : en cours", n.scenAct.c_str(), n.name.c_str());
+    if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE)) return logf("animation %s de %s : en cours", n.scenAct.c_str(), n.name.c_str());
     if (n.scenTry.empty()) return logf("animation %s de %s : le jeu refuse toutes les variantes", n.scenAct.c_str(), n.name.c_str());
     const uint32_t h = n.scenTry.front();
     n.scenTry.erase(n.scenTry.begin());
@@ -1837,14 +1858,18 @@ std::string namesHint(const Npc& n) {
 }
 
 // Un tour de parole : la voix enregistree (pcm), un texte ecrit au clavier, ou une reaction spontanee ("[...]").
+std::string hereLine(const Npc& n);  // possible.inc : ce qu'il peut faire en plus ici
 void sendTurn(Npc& n, const std::vector<int16_t>* pcm, const std::string& typed, bool greet) {
+#ifdef LV_BENCH
+    return logf("BANC l'IA n'est pas appelee (%s) : %s", n.name.c_str(), typed.c_str());  // les essais ne depensent aucun quota
+#endif
     TurnIn in;
     in.who = n.ped;
     in.greet = greet;
     if (pcm && !greet) in.wav = wavBytes(*pcm, 16000);
     in.typed = typed;
     in.hint = namesHint(n);
-    in.ctx = context(n);
+    in.ctx = context(n) + hereLine(n);
     in.sys = systemPrompt(C.lang, C.docility);
     in.audioNote = C.lang == LANG_TR ? kTrAudioNote : C.lang == LANG_RU ? kRuAudioNote : nullptr;  // indice de langue pour la transcription de la voix
     in.hist = n.hist;
@@ -1892,6 +1917,16 @@ void finishTalk() {
 namespace apuTrace { void mark(uint64_t); void tick(); extern std::atomic<bool> enabled; }
 #include "living.inc"
 #include "more.inc"
+#include "possible.inc"    // ce qui est possible la ou se trouve le PNJ
+#include "outfit.inc"      // vetements : cagoule, meme tenue que quelqu'un
+#include "acts_fight.inc"  // menaces et bagarres
+#include "acts_crime.inc"  // braquages et business louche
+#include "acts_law.inc"    // police, justice et secours
+#include "acts_ride.inc"   // vehicules, helico, bateau, parachute, cheval
+void rideTick();             // ride.inc : monter a cote d'un PNJ qui conduit
+void hereTick();             // acts_play.inc : ce que font les actions liees a l'endroit, a chaque image
+bool cardsOpen();            // une partie de blackjack est en cours
+bool cardKey(DWORD k);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Menu
@@ -2065,7 +2100,7 @@ void padTick() {
         return;
     }
 
-    if (!g_menuOpen && !g_typingNow) {
+    if (!g_menuOpen && !g_typingNow && !cardsOpen()) {
         g_padRepeat = 0;
         return;
     }
@@ -2883,13 +2918,18 @@ void inputFiber() {
         return v;
     }();
     while (true) {
-        if (g_typing || now() < g_typeHoldUntil) {
+        if (g_typing || cardsOpen() || now() < g_typeHoldUntil) {
             blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
             for (uint32_t c : controls) vh::invoke<void>(id::DISABLE_CONTROL_ACTION, 0, c, FALSE);
         }
+        rideTick();
         scriptWait(0);
     }
 }
+
+#include "ride.inc"
+#include "acts_life.inc"  // travail pour le joueur, vie sociale
+#include "acts_play.inc"  // loisirs, basket, blackjack
 
 void openTyping() {
     if (!C.enabled) return;
@@ -3039,6 +3079,11 @@ void handleKeys() {
         if (int(k) == C.menuKey || k == kKeyPadMenu) {
             g_menuOpen = !g_menuOpen;
             if (g_menuOpen) refreshDevices(), g_menuAt = now(), g_selY = -1.f;
+            continue;
+        }
+        if (!g_menuOpen && cardsOpen()) {
+            cardKey(k);
+            if (!cardsOpen()) g_typeHoldUntil = now() + 400;  // la touche qui ferme le jeu n'ouvre rien d'autre
             continue;
         }
         if (!g_menuOpen) continue;
@@ -3260,6 +3305,7 @@ void mainFiber() {
         eventsTick();
         remarkTick();
         moreTick();
+        hereTick();
         updateBodies();
         drawSubtitle();
         drawToasts();
@@ -3274,6 +3320,10 @@ void mainFiber() {
     }
 }
 
+#ifdef LV_BENCH
+#include "../tools/bench.inc"  // essais automatiques en jeu, jamais dans une version publiee
+#endif
+
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
@@ -3284,7 +3334,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.6.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.7.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();
@@ -3296,9 +3346,11 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         scriptRegister(module, inputFiber);
         scriptRegister(module, actionFiber);
         scriptRegister(module, animFiber);
-        scriptRegister(module, longFiber1);
-        scriptRegister(module, longFiber2);
-        scriptRegister(module, longFiber3);
+        for (int i = 0; i < 10; ++i) scriptRegister(module, longLoop);
+#ifdef LV_BENCH
+        scriptRegister(module, bench::fiber);
+        scriptRegister(module, bench::camFiber);
+#endif
         g_onVoicePcm = &lips::onVoice;
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH) {

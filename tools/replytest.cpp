@@ -18,5 +18,17 @@ int main() {
     assert(!parseReplyJson(R"({"say":"incomplet)").ok);
     assert(!parseReplyJson("no data").ok);
     assert(parseReplyJson(R"({"act":"follow"})").ok);
+    // le texte colle au nom de l'action, avec ou sans deux-points
+    const auto acts = [](const char* act) { Reply r; r.act = act, r.n = 50; splitActs(r); return r.acts; };
+    auto a = acts("photo+post_photo: Big boss en ville");
+    assert(a.size() == 2 && a[1].name == "post_photo" && a[1].place == "Big boss en ville");
+    a = acts("tag_wall vice");
+    assert(a.size() == 1 && a[0].name == "tag_wall" && a[0].place == "vice");
+    a = acts("blackjack n=100");
+    assert(a.size() == 1 && a[0].name == "blackjack" && a[0].n == 100);
+    a = acts("hire(guard)+follow");
+    assert(a.size() == 2 && a[0].place == "guard" && a[0].n == 50 && a[1].name == "follow");
+    a = acts("give_ride_to1+fistfight");
+    assert(a.size() == 2 && a[0].name == "give_ride_to" && a[1].name == "fistfight");
     puts("Reply tests OK");
 }

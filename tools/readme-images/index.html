@@ -56,7 +56,7 @@ const el = (tag, cls, html, style) => { const e = document.createElement(tag); i
 const stage = el('div', 'stage', null, `width:${W}px;height:${H}px`);
 root.appendChild(stage);
 const L = el('div', 'layer'); stage.appendChild(L);
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.7.0';
 
 function corners(parent) { for (const c of ['tl', 'tr', 'bl', 'br']) parent.appendChild(el('div', 'corner c-' + c)); }
 // onde : barres deterministes, plus hautes au centre, qui s'effacent sur les bords
@@ -92,7 +92,7 @@ function hero() {
   const wv = el('div', null, null, `position:absolute;left:${W * 0.04}px;right:${W * 0.04}px;top:${top0 + big * 0.24 + (big * 0.86 - wh) / 2 + big * 0.06}px;height:${wh}px;display:flex;justify-content:center;opacity:.16;z-index:0`);
   wv.appendChild(wave(Math.round(W * 0.92 / 9), wh, { gap: 6 }));
   L.insertBefore(wv, L.firstChild);
-  const stats = [['177', 'actions'], ['Voice', 'or keyboard'], ['Local', 'voices on your PC'], ['Free', 'AI keys']];
+  const stats = [['291', 'actions'], ['Voice', 'or keyboard'], ['Local', 'voices on your PC'], ['Free', 'AI keys']];
   const row = el('div', null, null, `position:absolute;left:50%;transform:translateX(-50%);bottom:${card ? H * 0.15 : H * 0.085}px;display:flex;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.55);backdrop-filter:blur(4px)`);
   stats.forEach(([a, b], i) => {
     const c = el('div', null, null, `padding:${H * 0.022}px ${W * 0.022}px;text-align:center;${i ? 'border-left:1px solid var(--line)' : ''}`);
@@ -237,35 +237,39 @@ function menuView(gallery) {
   }
 }
 
-// ---------------------------------------------------------------- features (177 actions)
+// ---------------------------------------------------------------- features (291 actions)
 const FEATS = [
-  ['Moving', 'follow · stay · come here · go to a place · guide you · hide · flee · patrol · lookout · fetch someone'],
-  ['Cars', 'steal · carjack · pick you up · drive you anywhere · race · chase · ram · drive-by · burnout · fix · wash · blow up'],
-  ['Their own car', 'bring it round · follow you in it · give someone a ride · leave in it · switch seats · step out · new destination'],
-  ['Fighting', 'attack · fist fight to half health · shoot everyone · defend you · bodyguard · warning shots · combat style'],
-  ['Money & debts', 'pay · get paid · rob · pickpocket · lend · borrow · pay back · tab · deadline · forgive · shake down'],
-  ['Relationships', 'number · fling · dating · engaged · married · open · break-up · divorce · affairs · nicknames'],
-  ['Face to face', 'hug · kiss · handshake · slap · headbutt · chest bump · stare-down · wave · laugh · nod · shrug'],
-  ['Errands & group', 'pass a message · hand an item · use what’s nearby · formation · pace · call backup · join their gang'],
-  ['World & memory', 'weather · indoors · who’s armed · gunshots, deaths, crashes, cops · a bio, memories and contacts'],
+  ['Moving', 'follow · stay · come here · go to a place · guide you · hide · flee · patrol · lookout'],
+  ['Cars & road', 'drive you anywhere · carjack · chase · race · paint · tune · refuel · horn · windows · radio'],
+  ['Air & sea', 'helicopter rides · boats · parachute · shoot from the helicopter · police helicopter · air strike'],
+  ['Fighting', 'attack · fist fight with a bet · bodyguard · knock out · ambush · riot · hitmen · hostage'],
+  ['Robberies & business', 'shops · safes · ATMs · armored trucks · alarms · blackout · launder money · chop cars'],
+  ['Police & rescue', 'traffic stop · ticket · searches · roadblock · SWAT · bail · ambulance · firefighters · tow truck'],
+  ['Money & debts', 'pay · rob · pickpocket · lend · borrow · pay back · tab · deadline · ransom · protection money'],
+  ['Relationships', 'number · dating · engaged · married · break-up · affairs · hold hands · move in · matchmaking'],
+  ['Work & social life', 'work for a daily pay · deliveries · taxi fares · meetings · parties · friends · photos · press'],
+  ['Leisure', 'basketball · blackjack · gym · swimming pool · cook · garden · watch TV · dance · window shopping'],
+  ['Face to face', 'hug · kiss · handshake · slap · headbutt · stare-down · wave · laugh · nod · shrug · flip off'],
+  ['Groups & memory', 'formation · backup · gangs · messages · items · nicknames · a bio, memories and contacts'],
 ];
 function features(gallery) {
   corners(L);
   bars(['<span class="dot"></span>What they can do', 'Up to 3 actions in one reply']);
   const top = H * 0.14;
   const left = el('div', null, null, `position:absolute;left:64px;top:${top}px;width:${W * 0.25}px`);
-  left.appendChild(el('div', 'cond', '177', `font-size:${H * 0.26}px;text-shadow:0 0 50px rgba(255,255,255,.15)`));
+  left.appendChild(el('div', 'cond', '291', `font-size:${H * 0.26}px;text-shadow:0 0 50px rgba(255,255,255,.15)`));
   left.appendChild(el('div', 'mono', 'actions', `font-size:${H * 0.022}px;color:var(--text);margin-top:${H * 0.01}px`));
-  left.appendChild(el('div', 'sub', '+ 60 animations. Ask for several things at once: they do them in order, and the lasting ones (shoot everyone, defend me, hurry) stay on.', `font-size:${H * 0.022}px;margin-top:${H * 0.04}px`));
+  left.appendChild(el('div', 'sub', '+ 60 animations. Ask for several things at once: they do them in order. The new actions only happen where they are really possible.', `font-size:${H * 0.022}px;margin-top:${H * 0.04}px`));
   left.appendChild(el('div', 'mono', '“follow me and shoot anyone who attacks us”', `font-size:${H * 0.016}px;margin-top:${H * 0.04}px;color:var(--text);text-transform:none;letter-spacing:.04em;line-height:1.6`));
   left.appendChild(el('div', 'mono', '→ follow + defend_me', `font-size:${H * 0.016}px;margin-top:4px;color:var(--dim);text-transform:none;letter-spacing:.04em`));
   L.appendChild(left);
-  const grid = el('div', null, null, `position:absolute;left:${64 + W * 0.28}px;right:64px;top:${top}px;bottom:${H * 0.1}px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:14px`);
+  const grid = el('div', null, null, `position:absolute;left:${64 + W * 0.28}px;right:64px;top:${top}px;bottom:${H * 0.1}px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:12px`);
   FEATS.forEach(([t, d], i) => {
-    const k = el('div', 'card', null, `padding:${H * 0.028}px;display:flex;flex-direction:column`);
+    const k = el('div', 'card', null, `padding:${H * 0.02}px ${H * 0.024}px;display:flex;flex-direction:column`);
     k.appendChild(el('div', 'mono', String(i + 1).padStart(2, '0'), `font-size:${H * 0.015}px;color:var(--dim)`));
-    k.appendChild(el('div', 'disp', t, `font-size:${H * 0.03}px;font-weight:650;margin-top:${H * 0.012}px`));
-    k.appendChild(el('div', 'sub', d, `font-size:${H * 0.019}px;margin-top:${H * 0.012}px;line-height:1.5`));
+    k.appendChild(el('div', 'disp', t, `font-size:${H * 0.027}px;font-weight:650;margin-top:${H * 0.006}px`));
+    const items = d.split(' · ').map((x, j, a) => `<span style="white-space:nowrap">${x}${j < a.length - 1 ? ' ·' : ''}</span>`).join(' ');
+    k.appendChild(el('div', 'sub', items, `font-size:${H * 0.0172}px;margin-top:${H * 0.008}px;line-height:1.42`));
     grid.appendChild(k);
   });
   L.appendChild(grid);

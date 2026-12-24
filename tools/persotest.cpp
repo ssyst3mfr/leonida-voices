@@ -9,9 +9,12 @@ int main(int argc, char** argv) {
     wchar_t b[4096];
     GetPrivateProfileStringW(L"ai", L"gemini_key", L"", b, 4096, iniPath().c_str());
     const std::string key = unprotect(narrow(b));
-    const std::string ctx = "CTX 21:40 Sat, raining. Place Little Haiti. YOU Marco, man, young hip-hop kid, friendly, laid-back, $85, mood calm, trust 2, fear 0, "
+    std::string ctx = "CTX 21:40 Sat, raining. Place Little Haiti. YOU Marco, man, young hip-hop kid, friendly, laid-back, $85, mood calm, trust 2, fear 0, "
                             "was stand_smoke. PLAYER man 2m, holding Pistol .50, cash $1200, has a map waypoint. NEAR 1 woman 6m left; 2 cop man 14m behind. "
                             "CARS 1 8m ahead empty; 2 15m left driver. NEW: fill bio. RECENT gunshots nearby 20s ago.";
+    const std::string marco = "Marco, man, young hip-hop kid";
+    if (const char* you = getenv("LV_YOU")) ctx.replace(ctx.find(marco), marco.size(), you);  // un autre personnage
+    if (const char* here = getenv("LV_HERE")) ctx += std::string(" HERE:") + here;  // actions possibles sur place (possible.inc)
     std::vector<Turn> hist;
     std::vector<const char*> lines = {"Suis-moi et tire sur tous les autres que tu vois.",
                            "Vole la caisse vide la-bas et emmene-moi au point GPS.",
@@ -28,7 +31,8 @@ int main(int argc, char** argv) {
     if (argc > 1) lines.assign(argv + 1, argv + argc);
     for (const char* said : lines) {
         Reply r = askGemini(key, kGeminiModels[0], systemPrompt(true, 0), hist, ctx, nullptr, said, allActs());
-        for (int k = 1; !r.ok && k < 3 && (r.error.find("503") != std::string::npos || r.error.find("429") != std::string::npos); ++k)
+        const bool alone = getenv("LV_ONE") != nullptr;  // le premier modele seulement : les autres n'ont que 20 questions gratuites par jour
+        for (int k = 1; !alone && !r.ok && k < 3 && (r.error.find("503") != std::string::npos || r.error.find("12002") != std::string::npos || r.error.find("429") != std::string::npos); ++k)
             r = askGemini(key, kGeminiModels[k], systemPrompt(true, 0), hist, ctx, nullptr, said, allActs());
         printf("> %s\n  ok=%d err=%s tokens %d+%d\n  say=%s\n  act=%s tgt=%d car=%d place=%s n=%d mood=%s\n", said, r.ok, r.error.c_str(), r.inTokens, r.outTokens,
                r.say.c_str(), r.act.c_str(), r.tgt, r.car, r.place.c_str(), r.n, r.mood.c_str());
