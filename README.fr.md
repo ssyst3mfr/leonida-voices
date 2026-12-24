@@ -139,7 +139,7 @@ Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.p
 
 1. Dans la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), télécharge le zip de ta carte graphique :
    - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.6.0-NVIDIA.zip`**
-   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.6.0-AMD.zip`**
+   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.6.0-other-cards-AMD.zip`**
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.

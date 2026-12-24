@@ -1,4 +1,4 @@
-# Builds the two release zips, release\LeonidaVoices-v<version>-NVIDIA.zip and -AMD.zip, from build\LeonidaVoices.asi, the repository's data and service files,
+# Builds the two release zips, release\LeonidaVoices-v<version>-NVIDIA.zip and -other-cards-AMD.zip, from build\LeonidaVoices.asi, the repository's data and service files,
 # and a ViceHook.dll. They only differ by service\edition.txt and README.txt: either one can be copied over the other. Never takes an .ini, a log or anything with keys.
 # Usage: py tools\make_release.py <ViceHook.dll> <version>     e.g.  py tools\make_release.py C:\vodka\mods\ViceHook.dll 1.0.0
 import hashlib, os, re, shutil, sys, zipfile
@@ -102,13 +102,15 @@ INSTALLATION
                 text = open(os.path.join(dp, fn), encoding='utf-8', errors='ignore').read()
                 if re.search(r'AIza[\w-]{25,}|gsk_[\w-]{20,}', text):
                     raise ValueError(f'Possible API key in {fn}')
-    zpath = os.path.join(out, name + '.zip')
+    # GitHub trie les fichiers par nom et l'ancienne commande du README (<= v1.5.1) prend le premier zip : NVIDIA doit passer devant
+    zname = name.replace('-AMD', '-other-cards-AMD') + '.zip'
+    zpath = os.path.join(out, zname)
     with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for dp, _, files in os.walk(stage):
             for fn in sorted(files):
                 p = os.path.join(dp, fn)
                 z.write(p, os.path.relpath(p, out))
     h = hashlib.sha256(open(zpath, 'rb').read()).hexdigest()
-    sums.append(f'{h}  {name}.zip\n')
+    sums.append(f'{h}  {zname}\n')
     print(zpath, os.path.getsize(zpath) // 1024, 'KB', h)
 open(os.path.join(out, 'SHA256SUMS.txt'), 'w', newline='\n').write(''.join(sums))

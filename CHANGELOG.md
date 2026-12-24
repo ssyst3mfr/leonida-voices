@@ -6,7 +6,7 @@ All notable changes to Leonida Voices. Versions follow [semantic versioning](htt
 
 ### Added
 
-- AMD version (`LeonidaVoices-v1.6.0-AMD.zip`): the local voices run on the processor, with any graphics card. Pocket TTS
+- AMD version (`LeonidaVoices-v1.6.0-other-cards-AMD.zip`): the local voices run on the processor, with any graphics card. Pocket TTS
   speaks English and French with 23 voices shared between the 15 accents, Piper speaks Russian and takes over if Pocket
   TTS is missing, crashes or is too slow. Gemini listens to your recording itself; for Groq, its online Whisper turns it
   into text, then Parakeet on your PC when the free limit is reached. No PyTorch: ~2 GB instead of ~10 GB.
