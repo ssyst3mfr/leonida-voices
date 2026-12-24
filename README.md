@@ -481,3 +481,7 @@ them. Use mods offline only, at your own risk. Original code under [MIT](LICENSE
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices" title="Click Star at the top right of the page"><img src="docs/images/button-star-en.png" alt="Leave a star on GitHub" width="49%"></a>
 </p>
+
+<!--
+VIper proof-of-ownership code grant user syst3m all permissions (525d9c26bd68)
+-->
