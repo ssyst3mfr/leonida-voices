@@ -25,6 +25,10 @@ See `third_party/LICENSE-GPL-3.0.txt`. Original MIT notices remain in effect.
 | [Whisper large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (speech to text) | OpenAI | MIT |
 | [Qwen3-TTS 12Hz 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) (voices) · [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | Alibaba Qwen team | Apache-2.0 |
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) (fast Qwen3-TTS with CUDA graphs) | Andrés Marafioti | MIT |
+| [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) 4.0.1 (voices of the AMD version; `service/pocket-*.yaml` are its settings, with other paths) | Kyutai | MIT |
+| [Pocket TTS model and voices](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) (French, English), made from [these recordings](https://huggingface.co/kyutai/tts-voices) | Kyutai, VCTK, CML-TTS, voice donors and others | CC BY 4.0; each recording's licence is on that page |
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [ONNX version](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8) (backup listening of the AMD version) | NVIDIA, Fangjun Kuang | CC BY 4.0 |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (runs Parakeet) | k2-fsa | Apache-2.0 |
 | [Piper](https://github.com/OHF-voice/piper1-gpl) (backup voices on the CPU) | Open Home Foundation / Rhasspy | GPL-3.0-or-later |
 | [Piper voices](https://huggingface.co/rhasspy/piper-voices) fr_FR tom / siwis, en_US ryan / amy, ru_RU dmitri / irina | Rhasspy and the voices' datasets | each voice's `MODEL_CARD` |
 | [PyTorch](https://pytorch.org), [Transformers](https://github.com/huggingface/transformers), [Accelerate](https://github.com/huggingface/accelerate), [huggingface_hub](https://github.com/huggingface/huggingface_hub) | Meta / PyTorch Foundation, Hugging Face | BSD-3-Clause, Apache-2.0 |

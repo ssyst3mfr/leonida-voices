@@ -33,7 +33,7 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **La version 1.5.1** vérifie que tu as une carte NVIDIA avant de télécharger les voix locales. La 1.5.0 a ajouté le russe. [Changements](CHANGELOG.md).
+> **La version 1.6.0** existe en deux versions, **NVIDIA** et **AMD** : les voix locales marchent maintenant avec toutes les cartes graphiques. [Changements](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -124,18 +124,22 @@ envoie.
 | **Runtime** | [VODKA](https://github.com/skuza-oss/vodka) (ou un autre runtime qui charge [ViceHook](https://github.com/ACDevkit/vicehook)) |
 | **Système** | Windows 10 ou 11, 64 bits, un **micro** |
 | **IA** | Une clé **Gemini** et/ou une clé **Groq**, gratuites ([comment les avoir](#obtenir-tes-clés-api-gratuites)) |
-| **Voix locales** *(conseillé)* | Une carte graphique **NVIDIA** (RTX série 20 ou plus récente, ~5 Go de mémoire vidéo libre en jeu, pilote récent), **~10 Go** d'espace disque |
+| **Voix locales, version NVIDIA** | Une carte graphique **NVIDIA** (RTX série 20 ou plus récente, ~5 Go de mémoire vidéo libre en jeu, pilote récent), **~10 Go** d'espace disque |
+| **Voix locales, version AMD** | N'importe quelle carte graphique (AMD, Intel, ancienne NVIDIA) : les voix tournent sur le processeur. ~1 Go de mémoire libre, **~2 Go** d'espace disque |
 
-Sans carte NVIDIA (AMD, Intel), le mod marche quand même avec les voix **Gemini** ou **Windows**, avec une clé **Gemini** :
-Groq a besoin des voix locales.
+Les voix locales sont conseillées, pas obligatoires : le mod marche aussi avec les voix **Gemini** ou **Windows** et une
+clé **Gemini**. Groq a besoin des voix locales.
 
 ## Installation
 
 **Mise à jour.** Ferme le jeu et le service vocal avant de remplacer les fichiers. Garde ton INI et tes souvenirs.
 Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
-`[local] home` indiqué par ton INI. Conserve les modèles et les voix existants.
+`[local] home` indiqué par ton INI. Conserve les modèles et les voix existants. Version AMD : relance plutôt
+`install.bat`, il ne télécharge que ce qui manque.
 
-1. Télécharge **`LeonidaVoices-v1.5.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Dans la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), télécharge le zip de ta carte graphique :
+   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.6.0-NVIDIA.zip`**
+   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.6.0-AMD.zip`**
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
@@ -166,15 +170,16 @@ Au premier lancement, le mod crée `mods\LeonidaVoices.ini` (tes réglages) et `
 #### Installation complète en une commande (mod + voix locales)
 
 Ferme le jeu, ouvre **PowerShell**, remplace la première ligne par le dossier qui contient `vodka.exe`, puis colle
-tout le bloc et appuie sur Entrée. Il télécharge la dernière release, la copie dans `mods` (tes réglages sont gardés),
-installe les voix locales (10 à 30 minutes, ~10 Go) et règle le **Moteur de voix** sur **Local (PC)**. Pas de carte
-NVIDIA ? Mets `$voices = $false`. Pas assez de place sur `C:` ? Mets un autre dossier dans `$voicesDir`.
+tout le bloc et appuie sur Entrée. Il choisit la version NVIDIA ou AMD selon ta carte graphique, la copie dans `mods`
+(tes réglages sont gardés), installe les voix locales (NVIDIA : 10 à 30 minutes, ~10 Go ; AMD : environ 5 minutes,
+~2 Go) et règle le **Moteur de voix** sur **Local (PC)**. Pas assez de place sur `C:` ? Mets un autre dossier dans
+`$voicesDir`.
 
 ```powershell
 & {
     $vodka  = "C:\vodka"   # dossier qui contient vodka.exe
-    $voices = $true        # $false = sans les voix locales (pas de carte NVIDIA)
-    $voicesDir = ""        # vide = dans mods ; ou un autre disque, ex. "E:\LeonidaVoices" (~10 Go)
+    $voices = $true        # $false = sans les voix locales
+    $voicesDir = ""        # vide = dans mods ; ou un autre disque, ex. "E:\LeonidaVoices"
 
     $ErrorActionPreference = "Stop"
     $ProgressPreference = "SilentlyContinue"
@@ -184,11 +189,12 @@ NVIDIA ? Mets `$voices = $false`. Pas assez de place sur `C:` ? Mets un autre do
 
     # 1. le mod
     $rel = Invoke-RestMethod "https://api.github.com/repos/ssyst3mfr/leonida-voices/releases/latest"
-    $zip = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
+    $card = if ((Get-CimInstance Win32_VideoController).PNPDeviceID -match "VEN_10DE") { "NVIDIA" } else { "AMD" }
+    $zip = $rel.assets | Where-Object { $_.name -like "*-$card.zip" } | Select-Object -First 1
     $tmp = Join-Path $env:TEMP "LeonidaVoices-setup"
     if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     New-Item -ItemType Directory $tmp | Out-Null
-    Write-Host "Downloading Leonida Voices $($rel.tag_name)..." -ForegroundColor Cyan
+    Write-Host "Downloading Leonida Voices $($rel.tag_name), $card version..." -ForegroundColor Cyan
     Invoke-WebRequest $zip.browser_download_url -OutFile "$tmp\mod.zip" -UseBasicParsing
     Expand-Archive "$tmp\mod.zip" "$tmp\x"
     $src = (Get-ChildItem "$tmp\x" -Recurse -Directory -Filter mods | Select-Object -First 1).FullName
@@ -199,12 +205,12 @@ NVIDIA ? Mets `$voices = $false`. Pas assez de place sur `C:` ? Mets un autre do
     Remove-Item $tmp -Recurse -Force
     Write-Host "Mod installed in $dst" -ForegroundColor Green
 
-    # 2. les voix locales (Whisper + Qwen3-TTS sur ta carte NVIDIA)
+    # 2. les voix locales (sur ta carte NVIDIA, ou sur le processeur)
     if ($voices) {
         $svc = "$dst\LeonidaVoices\service"
         $args2 = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-File", "$svc\install.ps1")
         if ($voicesDir) { $args2 += @("-Dest", $voicesDir) }
-        Write-Host "Installing the local voices (10 to 30 min, ~10 GB)..." -ForegroundColor Cyan
+        Write-Host "Installing the local voices (NVIDIA: 10 to 30 min, ~10 GB; AMD: about 5 min, ~2 GB)..." -ForegroundColor Cyan
         & powershell @args2
         if ($LASTEXITCODE) { Write-Warning "Local voices: install failed (see above). The mod works without them."; return }
         # le mod utilise les voix locales, et les trouve si elles sont sur un autre disque
@@ -240,7 +246,7 @@ voix d'accent que les voix locales imitent (une fois, voir plus bas).
 3. En jeu : **F3** → **Clé Groq** → **Entrée**.
 
 Groq répond très vite (environ une demi-seconde) et refuse moins. Il ne lit que du texte : il lui faut donc les
-[voix locales](#voix-locales-conseillé) (elles transforment ta voix en texte sur ton PC).
+[voix locales](#voix-locales-conseillé) (elles transforment ta voix en texte).
 
 ### Lequel répond en premier ?
 
@@ -252,9 +258,26 @@ sur un autre PC ne les révèle pas. Pour retirer une clé, choisis-la dans **F3
 
 ## Voix locales (conseillé)
 
-Avec les voix locales, c'est ta carte graphique qui écoute et qui parle : **Whisper** transforme ta voix en texte,
-**Qwen3-TTS** dit la réplique de chaque PNJ avec son accent. Seul le texte part vers Gemini ou Groq. C'est plus
-rapide, sans limite de voix par jour, et c'est obligatoire pour Groq.
+Avec les voix locales, c'est ton PC qui dit les répliques des PNJ. C'est plus rapide, sans limite de voix par jour, et
+c'est obligatoire pour Groq. Le mod existe en deux versions, un zip chacune :
+
+| | Version NVIDIA | Version AMD (toutes cartes) |
+|---|---|---|
+| **Tourne sur** | La carte graphique | Le processeur : rien n'est demandé à la carte graphique |
+| **Voix des PNJ** | Qwen3-TTS, une voix par accent, âge et sexe, avec les humeurs | Pocket TTS, 23 voix toutes faites partagées entre les 15 accents. Les accents sont plus légers |
+| **Écoute** | Whisper, sur ton PC | Gemini écoute lui-même ton enregistrement. Avec Groq : son Whisper en ligne (gratuit, limité par jour), puis Parakeet sur ton PC |
+| **Ta voix enregistrée** | Ne quitte jamais ton PC | Est envoyée à Gemini ou à Groq |
+| **Téléchargement** | ~10 Go | ~2 Go |
+| **Langues** | Anglais, français, russe | Anglais, français ; russe avec les voix Piper, plus simples |
+
+Pour changer de version, copie l'autre zip par-dessus le mod et relance `install.bat`.
+
+### Version AMD
+
+1. Ouvre `vodka\mods\LeonidaVoices\service` et double-clique sur **`install.bat`** (une fois, ~2 Go, environ 5 minutes).
+2. Lance le jeu. **F3** → **Moteur de voix** → **Local (PC)**. La ligne **Service local** affiche *prêt* après quelques secondes.
+
+### Version NVIDIA
 
 **Installation (une fois, ~10 Go, 10 à 30 minutes) :**
 
@@ -270,6 +293,8 @@ rapide, sans limite de voix par jour, et c'est obligatoire pour Groq.
    prépare tout de suite les plus courantes. Tant qu'un accent n'est pas prêt, le PNJ prend la voix prête la plus
    proche, ou une voix de secours (Piper).
 
+### Les deux versions
+
 Pas assez de place sur `C:` ? Installe-le sur un autre disque : ouvre PowerShell dans le dossier `service` et lance
 `powershell -ExecutionPolicy Bypass -File install.ps1 -Dest E:\LeonidaVoices`, puis ajoute ceci dans
 `mods\LeonidaVoices.ini` :
@@ -279,13 +304,14 @@ Pas assez de place sur `C:` ? Installe-le sur un autre disque : ouvre PowerShell
 home=E:\LeonidaVoices
 ```
 
-**Voix de secours russes.** Si tu as installé les voix locales avant la version 1.5.0, copie les nouveaux fichiers de
+**Voix de secours russes (version NVIDIA).** Si tu as installé les voix locales avant la version 1.5.0, copie les nouveaux fichiers de
 `service` par-dessus les anciens et relance `install.bat` (ou la commande `-Dest` ci-dessus, si tu l'as utilisée). Il ajoute
 deux voix Piper russes, Dmitri et Irina, environ 60 Mo chacune. Sans elles, le russe marche quand même avec Qwen3-TTS, mais
 sans voix de secours.
 
-Le mod démarre le service tout seul au lancement du jeu, et le service se ferme quand le jeu se ferme. Il met les
-voix en priorité temps réel sur la carte graphique pour qu'elles restent rapides pendant que le jeu l'utilise.
+Le mod démarre le service tout seul au lancement du jeu, et le service se ferme quand le jeu se ferme. Avec la version
+NVIDIA, il met les voix en priorité temps réel sur la carte graphique pour qu'elles restent rapides pendant que le jeu
+l'utilise.
 
 ## Première conversation
 
@@ -371,16 +397,17 @@ Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent touj
 | « IA : HTTP 429 » | Limite gratuite atteinte : ajoute l'autre clé, change la **Priorité IA**, ou attends |
 | Service local : *pas installé* | Lance `mods\LeonidaVoices\service\install.bat`, ou règle `[local] home=` si tu l'as installé ailleurs |
 | Le service local reste sur *chargement des modèles…* plusieurs minutes | Le premier démarrage après avoir allumé le PC peut prendre 3 à 5 minutes : Windows lit (et Windows Defender analyse) les ~4 Go de bibliothèques des voix ; les démarrages suivants sont plus rapides. Ajouter le dossier des voix aux exclusions de Defender (Sécurité Windows → Protection contre les virus et menaces → Gérer les paramètres → Exclusions) peut accélérer |
-| Service local : *carte NVIDIA nécessaire* | Les voix locales marchent seulement sur les cartes NVIDIA. Mets **Moteur de voix** sur **Gemini** (avec une clé Gemini) ou **Windows**. Si tu as bien une carte NVIDIA, installe son [pilote](https://www.nvidia.com/drivers) et relance le jeu |
+| Service local : *carte NVIDIA nécessaire* | Tu as la version NVIDIA du mod : installe la **version AMD**, qui marche avec toutes les cartes. Si tu as bien une carte NVIDIA, installe son [pilote](https://www.nvidia.com/drivers) et relance le jeu |
 | Service local : *pilote NVIDIA trop ancien* | Mets à jour ton [pilote](https://www.nvidia.com/drivers) NVIDIA, puis relance le jeu |
-| Service local : *erreur* | Lis `service.log` dans le dossier du service. Vérifie que ton pilote NVIDIA est récent et que la carte a ~5 Go libres |
+| Service local : *erreur* | Lis `service.log` dans le dossier du service. Version NVIDIA : vérifie que ton pilote est récent et que la carte a ~5 Go libres. Version AMD : relance `install.bat` |
 | Voix robotique | Le moteur de voix est sur *Windows*, ou la voix de cet accent n'est pas encore prête (**Voix d'accent prêtes** → **Entrée**, il faut une clé Gemini) |
 | Le PNJ dit oui mais ne fait rien | Envoie les lignes de `LeonidaVoices.log` de ce moment dans une issue |
 
 ## Vie privée
 
-- Avec les **voix locales**, ta voix ne quitte jamais ton PC : seuls le **texte** de ce que tu as dit et une courte
-  description de la scène (heure, lieu, qui est le PNJ) partent vers Gemini ou Groq.
+- Avec les **voix locales, version NVIDIA**, ta voix ne quitte jamais ton PC : seuls le **texte** de ce que tu as dit et
+  une courte description de la scène (heure, lieu, qui est le PNJ) partent vers Gemini ou Groq.
+- Avec les **voix locales, version AMD**, ta réplique enregistrée et cette description sont envoyées à Gemini ou à Groq.
 - Avec le moteur de voix **Gemini**, ta réplique enregistrée est envoyée à Gemini.
 - Aucune image de ton jeu n'est jamais envoyée. Rien n'est envoyé ailleurs. Aucune télémétrie.
 - Tes clés restent sur ton PC, chiffrées avec ton compte Windows.
@@ -422,6 +449,8 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT | Ta voix en texte, sur ton PC |
 | [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | équipe Qwen d'Alibaba | Apache-2.0 | Voix des PNJ, sur ton PC |
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) | Andrés Marafioti | MIT | Qwen3-TTS rapide |
+| [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) · [voix](https://huggingface.co/kyutai/tts-voices) | Kyutai | MIT · CC BY 4.0 | Voix des PNJ de la version AMD |
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | NVIDIA · k2-fsa | CC BY 4.0 · Apache-2.0 | Écoute de secours de la version AMD |
 | [Piper](https://github.com/OHF-voice/piper1-gpl) · [voix](https://huggingface.co/rhasspy/piper-voices) | Open Home Foundation / Rhasspy | GPL-3.0 · selon la voix | Voix de secours |
 | [PyTorch](https://pytorch.org) · [Transformers](https://github.com/huggingface/transformers) · [FastAPI](https://github.com/fastapi/fastapi) · [uv](https://docs.astral.sh/uv/) | leurs auteurs | BSD · Apache-2.0 · MIT | Le service local |
 | [API Gemini](https://ai.google.dev/) · [Groq](https://groq.com/) | Google · Groq | leurs conditions | Le cerveau des PNJ (tes propres clés) |

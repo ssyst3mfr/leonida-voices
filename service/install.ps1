@@ -2,10 +2,22 @@
 # Installe le service de voix locales de Leonida Voices (~10 Go avec les modeles).
 # Usage: install.bat   or   powershell -ExecutionPolicy Bypass -File install.ps1 [-Dest E:\LeonidaVoices]
 # Default: this folder (mods\LeonidaVoices\service). Elsewhere: also set [local] home=<folder> in mods\LeonidaVoices.ini.
-# The card is checked first, before any download. -Force skips that check.
-param([string]$Dest = $PSScriptRoot, [switch]$Force)
+# NVIDIA version: the card is checked first, before any download. -Force skips that check.
+# AMD version (edition.txt says "cpu", or -Cpu): the voices run on the processor, ~2 GB, with any graphics card.
+param([string]$Dest = $PSScriptRoot, [switch]$Force, [switch]$Cpu)
 $ErrorActionPreference = "Stop"
-if (-not $Force) {
+$edition = "$PSScriptRoot\edition.txt"
+if ((Test-Path $edition) -and "$(Get-Content $edition)".Trim() -eq "cpu") { $Cpu = $true }
+
+# The file gets its name only once it is complete: a cut download is never mistaken for a good one.
+function Get-Url($url, $file, $sha) {
+    & curl.exe --location --fail --silent --show-error --retry 3 --output "$file.part" $url
+    if ($LASTEXITCODE) { throw "download failed, run install.bat again: $url" }
+    if ($sha -and (Get-FileHash "$file.part").Hash -ne $sha) { Remove-Item "$file.part"; throw "damaged download, run install.bat again: $url" }
+    Move-Item "$file.part" $file -Force
+}
+
+if (-not $Cpu -and -not $Force) {
     # Whisper and Qwen3-TTS run on CUDA: they need an NVIDIA card (PCI vendor 10DE) and its driver (nvcuda.dll).
     try { $cards = @(Get-CimInstance Win32_VideoController) } catch { $cards = @() }
     $nvidia = @($cards | Where-Object { "$($_.PNPDeviceID) $($_.Name)" -match "VEN_10DE|NVIDIA" })
@@ -17,7 +29,8 @@ if (-not $Force) {
         Write-Host ""
         Write-Host $stop -ForegroundColor Yellow
         Write-Host "Nothing was downloaded or installed."
-        Write-Host "The mod works without them: in game, press F3 and set Voice engine to Gemini or Windows."
+        Write-Host "Download the AMD version of Leonida Voices instead: its voices run on the processor, with any graphics card."
+        Write-Host "https://github.com/ssyst3mfr/leonida-voices/releases"
         Write-Host "If this is a mistake, run: install.bat -Force"
         exit 1
     }
@@ -34,20 +47,46 @@ $env:UV_CACHE_DIR = "$Dest\uv-cache"
 & $uv venv --allow-existing --python 3.12 "$Dest\venv"  # run again: keep the packages already there
 if ($LASTEXITCODE) { throw "uv venv failed" }
 $py = "$Dest\venv\Scripts\python.exe"
-& $uv pip install --python $py "torch==2.11.0" "torchaudio==2.11.0" --index-url https://download.pytorch.org/whl/cu128
-if ($LASTEXITCODE) { throw "PyTorch install failed" }
-& $uv pip install --python $py -r "$PSScriptRoot\requirements.txt"
-if ($LASTEXITCODE) { throw "package install failed" }
-if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) { Copy-Item "$PSScriptRoot\server.py", "$PSScriptRoot\fastloop.py" $Dest -Force }
+if ($Cpu) {
+    & $uv pip install --python $py -r "$PSScriptRoot\requirements-cpu.txt"
+    if ($LASTEXITCODE) { throw "package install failed" }
+} else {
+    & $uv pip install --python $py "torch==2.11.0" "torchaudio==2.11.0" --index-url https://download.pytorch.org/whl/cu128
+    if ($LASTEXITCODE) { throw "PyTorch install failed" }
+    & $uv pip install --python $py -r "$PSScriptRoot\requirements.txt"
+    if ($LASTEXITCODE) { throw "package install failed" }
+}
+if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) {
+    $files = if ($Cpu) { "server.py", "cpu.py", "pocket-french.yaml", "pocket-english.yaml" } else { "server.py", "fastloop.py" }
+    $files | ForEach-Object { Copy-Item "$PSScriptRoot\$_" $Dest -Force }
+}
+Set-Content "$Dest\edition.txt" $(if ($Cpu) { "cpu" } else { "nvidia" }) -Encoding ascii  # read by the mod and by server.py
+if ($Cpu) {  # Pocket TTS (speaks) and Parakeet (backup listening): one file per line = size, sha256, path, address
+    $list = @(Get-Content "$PSScriptRoot\cpu-files.txt" | Where-Object { $_ })
+    $n = 0
+    foreach ($line in $list) {
+        $size, $sha, $path, $url = $line -split " ", 4
+        $n++
+        $f = Join-Path $Dest $path
+        if ((Test-Path $f) -and (Get-Item $f).Length -eq $size -and (Get-FileHash $f).Hash -eq $sha) { continue }  # run again: only what is missing
+        Write-Host ("[{0}/{1}] {2} ({3:N0} MB)" -f $n, $list.Count, $path, ($size / 1MB))
+        New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+        Get-Url $url $f $sha
+    }
+    Expand-Archive "$Dest\pocket\pocket-tts.zip" "$Dest\pocket\x" -Force
+    Copy-Item (Get-ChildItem "$Dest\pocket\x" -Recurse -Filter pocket-tts.exe | Select-Object -First 1).FullName "$Dest\pocket" -Force
+    Remove-Item "$Dest\pocket\x" -Recurse -Force
+}
 $hf = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 foreach ($v in "fr/fr_FR/tom/medium/fr_FR-tom-medium", "fr/fr_FR/siwis/medium/fr_FR-siwis-medium",
                "en/en_US/ryan/medium/en_US-ryan-medium", "en/en_US/amy/medium/en_US-amy-medium",
                "ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium", "ru/ru_RU/irina/medium/ru_RU-irina-medium") {
     $n = Split-Path $v -Leaf
     foreach ($e in "onnx", "onnx.json") {
-        if (-not (Test-Path "$Dest\piper\$n.$e")) { Invoke-WebRequest "$hf/$v.$e" -OutFile "$Dest\piper\$n.$e" }
+        if (-not (Test-Path "$Dest\piper\$n.$e")) { Get-Url "$hf/$v.$e" "$Dest\piper\$n.$e" }
     }
 }
 Write-Host ""
-Write-Host "Done: service installed in $Dest. Whisper and Qwen3-TTS (~4 GB) download the first time the game starts it."
+if ($Cpu) { Write-Host "Done: service installed in $Dest. Nothing else to download." }
+else { Write-Host "Done: service installed in $Dest. Whisper and Qwen3-TTS (~4 GB) download the first time the game starts it." }
 if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) { Write-Host "Set [local] home=$Dest in mods\LeonidaVoices.ini" }

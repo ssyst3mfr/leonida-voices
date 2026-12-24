@@ -41,7 +41,11 @@ from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.responses import Response, StreamingResponse  # noqa: E402
 
 VOICES = ROOT / "voices"
+_EDITION = ROOT / "edition.txt"  # ecrit par install.ps1
+CPU = _EDITION.exists() and _EDITION.read_text().strip() == "cpu"  # version AMD : tout sur le processeur, sans PyTorch
 LOG = logging.getLogger("lv")
+if CPU:
+    import cpu  # noqa: E402
 app = FastAPI()
 GPU = threading.Lock()  # Whisper et Qwen se partagent la carte : un calcul a la fois
 LAST_USE = [time.time()]
@@ -241,6 +245,15 @@ def speak(text, voice, lang, sex, stop=None, imitate=False, mood=""):
     t0 = time.time()
     if not clean:
         return np.zeros(1, np.float32), 24000, "none", 0
+    if CPU:
+        try:
+            audio = cpu.POCKET.say(clean, voice, lang, sex, stop)
+            if audio is not None:
+                return audio, 24000, "pocket", int((time.time() - t0) * 1000)
+        except Exception as e:
+            LOG.warning("pocket : %s", e)
+        if stop.is_set():
+            return np.zeros(1, np.float32), 24000, "none", 0
     v = pick_voice(voice, lang, sex)
     backup = PIPER.model(lang, sex)  # absente (service installe avant l'arrivee de cette langue) : Qwen a tout son temps
     if QWEN.model is not None and v and (not backup or time.time() >= SLOW["until"]):
@@ -280,11 +293,11 @@ def speak(text, voice, lang, sex, stop=None, imitate=False, mood=""):
         if stop.is_set():
             return np.zeros(1, np.float32), 24000, "none", 0
     if not backup:
-        LOG.warning("phrase muette, \"%s\" : Qwen absent, en echec ou trop lent, et voix de secours \"%s\" pas installee. "
+        LOG.warning("phrase muette, \"%s\" : voix principale absente, en echec ou trop lente, et voix de secours \"%s\" pas installee. "
                     "Fermer le jeu et relancer install.bat pour la telecharger", clean, lang)
         return np.zeros(1, np.float32), 24000, "none", 0
     audio, sr = PIPER.say(clean, lang, sex)
-    return audio, sr, "piper", int((time.time() - t0) * 1000)
+    return cpu.level(audio) if CPU else audio, sr, "piper", int((time.time() - t0) * 1000)
 
 
 def wav_bytes(audio, sr):
@@ -496,19 +509,29 @@ def run_turn(req, turn_id, stop, with_voice=True):
     LAST_USE[0] = time.time()
     t0 = time.time()
     lang, voice, sex = req.get("lang", "fr"), req.get("voice", ""), req.get("sex", "m")
-    heard = req.get("text", "")
-    if req.get("wav"):
-        try:
+    heard, listened = req.get("text", ""), not req.get("wav")
+
+    def listen():
+        """Transcrit la voix du joueur, une seule fois."""
+        nonlocal heard, listened
+        if CPU:
+            heard = cpu.transcribe(req["wav"], decode_wav, lang, req.get("hint", ""), req.get("groq_key", ""))
+        else:
             heard = STT.transcribe(decode_wav(req["wav"]), lang, hint=req.get("hint", ""))
+        listened = True
+        out = ev(t="heard", text=heard, ms=int((time.time() - t0) * 1000))
+        if not heard:
+            heard = "(says something you could not make out)"
+        return out
+
+    if not listened and not CPU:
+        try:
+            yield listen()
         except Exception as e:
             yield ev(t="error", msg=f"micro (Whisper) : {e}")
             return
-        yield ev(t="heard", text=heard, ms=int((time.time() - t0) * 1000))
-        if not heard:
-            heard = "(says something you could not make out)"
     if not alive():
         return
-    heard_json = json.dumps(heard, ensure_ascii=False)[1:-1]
     err = ""
     models = [m for m in req.get("models", []) if (req.get("groq_key") if m.get("provider") == "groq" else req.get("key"))]
     # Try the other provider after one failure if both keys are present.
@@ -527,8 +550,18 @@ def run_turn(req, turn_id, stop, with_voice=True):
             return
         if k and time.monotonic() >= deadline:
             break
-        body = req["body"].replace("%%HEARD%%", heard_json)
         groq = m.get("provider") == "groq"
+        if groq and not listened:  # version AMD : Groq ne lit que du texte
+            try:
+                yield listen()
+            except Exception as e:
+                err = f"micro : {e}"
+                LOG.warning("%s", err)
+                continue
+        if listened:
+            body = req["body"].replace("%%HEARD%%", json.dumps(heard, ensure_ascii=False)[1:-1])
+        else:  # version AMD : Gemini ecoute lui-meme, et ecrit ce qu'il a entendu dans "heard"
+            body = cpu.audio_body(req["body"], req["wav"], lang)
         who = ("groq " if groq else "gemini ") + m["id"]
         if not groq:
             body = re.sub(r'"thinkingLevel":"[a-z]+"', f'"thinkingLevel":"{m.get("thinking", "minimal")}"', body)
@@ -558,6 +591,9 @@ def run_turn(req, turn_id, stop, with_voice=True):
             if not alive():
                 return
             raw = validated_reply(raw, who, ex.say[:ex.cut] if sent else "")
+            if not listened:
+                heard, listened = str(json.loads(raw).get("heard") or ""), True
+                yield ev(t="heard", text=heard, ms=int((time.time() - t0) * 1000))
             if with_voice and (groq or ex.start < 0):
                 got = ex.feed(raw) + ex.sentences(final=True)
             elif with_voice:
@@ -638,6 +674,8 @@ def cancel():
 @app.post("/transcribe")
 def transcribe(req: dict):
     LAST_USE[0] = time.time()
+    if CPU:
+        return {"text": cpu.transcribe(req["wav"], decode_wav, req.get("lang", "fr"))}
     return {"text": STT.transcribe(decode_wav(req["wav"]), req.get("lang", "fr"))}
 
 
@@ -651,6 +689,9 @@ def tts(req: dict):
 
 @app.get("/health")
 def health():
+    if CPU:  # memes champs : "qwen" = la voix est prete
+        return {"cpu": True, "stt": True, "stt_error": "", "qwen": cpu.POCKET.ready(), "qwen_warm": True, "qwen_error": cpu.POCKET.fatal(PIPER),
+                "voices": cpu.VOICE_NAMES, "preparing": False, "piper_for": 0}
     return {"stt": STT.pipe is not None, "stt_error": STT.error, "qwen": QWEN.model is not None and not QWEN.warming, "qwen_warm": QWEN.warm,
             "qwen_error": QWEN.error, "voices": ready_voices(), "preparing": PREP["running"],
             "piper_for": max(0, int(SLOW["until"] - time.time()))}
@@ -718,6 +759,8 @@ def prepare(key, items):
 
 @app.post("/voices/prepare")
 def voices_prepare(req: dict):
+    if CPU:  # voix toutes faites
+        return {"started": False}
     if not PREP["running"]:
         threading.Thread(target=prepare, args=(req["key"], req["voices"]), daemon=True).start()
     return {"started": True}
@@ -738,6 +781,9 @@ def watch_parent(pid, idle_min):
             os._exit(0)
 
 
+START_LANG = ["en"]
+
+
 def gpu_error():
     """Pourquoi PyTorch ne peut pas utiliser la carte (pas de carte NVIDIA, pilote absent ou trop vieux), sinon ""."""
     try:
@@ -752,6 +798,13 @@ def gpu_error():
 
 
 def load_models():
+    if CPU:
+        cpu.POCKET.start(START_LANG[0])
+        if START_LANG[0] == "ru":  # c'est Piper qui parle : charge d'avance (2 s), sinon la premiere phrase traine
+            for sex in ("m", "f"):
+                if PIPER.model("ru", sex):
+                    PIPER.say("Да", "ru", sex)
+        return
     err = gpu_error()
     if err:  # sans cette verification, Whisper et Qwen (~4 Go) se telechargent pour rien. Le mod lit ce texte (gpuIssue)
         STT.error = QWEN.error = err
@@ -767,7 +820,9 @@ def main():
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--parent", type=int, default=0)
     ap.add_argument("--idle", type=int, default=30)
+    ap.add_argument("--lang", default="en")
     a = ap.parse_args()
+    START_LANG[0] = a.lang
     ROOT.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None or sys.stderr is None:  # pythonw : pas de console
         sys.stdout = sys.stderr = open(ROOT / "service-console.log", "w", encoding="utf-8", buffering=1)
@@ -783,7 +838,7 @@ def main():
     setgp = ctypes.windll.gdi32.D3DKMTSetProcessSchedulingPriorityClass
     setgp.argtypes, setgp.restype = [ctypes.c_void_p, ctypes.c_int], ctypes.c_long
     ctypes.windll.kernel32.GetCurrentProcess.restype = ctypes.c_void_p
-    for cls in (5, 4):
+    for cls in () if CPU else (5, 4):
         st = setgp(ctypes.windll.kernel32.GetCurrentProcess(), cls)
         if st == 0:
             LOG.info("priorite carte graphique : %s", "temps reel" if cls == 5 else "haute")

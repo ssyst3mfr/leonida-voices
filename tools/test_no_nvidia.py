@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 source = ROOT / "service" / "server.py"
 tree = ast.parse(source.read_text(encoding="utf-8"))
 tree.body = [n for n in tree.body if getattr(n, "name", "") in {"gpu_error", "load_models"}]
-LOG, logged, loaded = logging.getLogger("test"), [], []
+CPU, LOG, logged, loaded = False, logging.getLogger("test"), [], []
 LOG.propagate = False
 LOG.addHandler(type("Catch", (logging.Handler,), {"emit": lambda self, r: logged.append(r.getMessage())})())
 exec(compile(tree, str(source), "exec"))

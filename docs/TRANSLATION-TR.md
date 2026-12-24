@@ -79,7 +79,8 @@ Turkish is casual ("sen"), like the French ("tu"). Strings are UTF-8 and written
 | needs an NVIDIA card | NVIDIA ekran kartı gerekli | local_service.inc |
 | NVIDIA driver too old | NVIDIA sürücüsü çok eski | local_service.inc |
 | Update your NVIDIA driver, then restart the game | NVIDIA sürücünü güncelle, sonra oyunu yeniden başlat | local_service.inc |
-| Local (PC) voices only run on an NVIDIA card: set Voice engine to Gemini or Windows | Yerel (PC) sesler yalnızca NVIDIA ekran kartında çalışır: Ses motorunu Gemini veya Windows yap | local_service.inc |
+| This is the NVIDIA version of the mod: on this PC, install the AMD version (or set Voice engine to Gemini) | Bu, modun NVIDIA sürümü: bu bilgisayara AMD sürümünü kur (ya da Ses motorunu Gemini yap) | local_service.inc |
+| Local (PC): the voices run on your processor, with any graphics card. Needed for Groq | Yerel (PC): sesler işlemcinde çalışır, her ekran kartıyla. Groq için gerekli. Türkçede Gemini sesleri kullanılır | voices.cpp |
 | ready, %d voices%s | hazır, %d ses%s | local_service.inc |
 |  (+ preparing) |  (+ hazırlanıyor) | local_service.inc |
 | loading models... | modeller yükleniyor... | local_service.inc |

@@ -49,6 +49,7 @@ class FakeVoice:
         w.setnchannels(1), w.setsampwidth(2), w.setframerate(22050), w.writeframes(b"\0\0")
 
 
+CPU = False  # version NVIDIA ; la version AMD : test_cpu.py
 used, asked, warnings = [], [], []
 time = Clock()
 np = SimpleNamespace(float32="f4", zeros=lambda n, t=None: Array([0.0] * n), asarray=lambda a, dtype=None: Array(a))

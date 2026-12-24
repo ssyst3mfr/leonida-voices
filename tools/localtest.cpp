@@ -1,6 +1,7 @@
 // Essai hors jeu du client du service local : le vrai local_service.inc (lancement par pythonw, /health, preparation
 // des voix) puis un tour /turn avec la vraie consigne du mod, lu en flux comme dans local.inc.
-// Usage : localtest.exe voix.wav [dossier de sortie]
+// Usage : localtest.exe voix.wav [dossier de sortie] [groq]
+// LV_INI = l'ini du mod (cles) ; LV_HOME et LV_PORT : un autre service que celui de l'ini.
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
@@ -20,12 +21,21 @@ struct Config {
 } C;
 #include "inipath.h"
 const std::wstring kIni = iniPath();
+std::wstring g_dir = L".";
+const char* T3(const char*, const char* fr, const char*) { return fr; }
+const char* langCode() { return "fr"; }
+int voiceMode() { return C.voiceMode; }
 std::wstring iniStr(const wchar_t* sec, const wchar_t* key, const wchar_t* def = L"") {
     wchar_t b[4096];
+    if (!wcscmp(key, L"home") && GetEnvironmentVariableW(L"LV_HOME", b, 4096)) return b;
     GetPrivateProfileStringW(sec, key, def, b, 4096, kIni.c_str());
     return b;
 }
-int iniInt(const wchar_t* sec, const wchar_t* key, int def) { return int(GetPrivateProfileIntW(sec, key, def, kIni.c_str())); }
+int iniInt(const wchar_t* sec, const wchar_t* key, int def) {
+    wchar_t b[16];
+    if (!wcscmp(key, L"port") && GetEnvironmentVariableW(L"LV_PORT", b, 16)) return _wtoi(b);
+    return int(GetPrivateProfileIntW(sec, key, def, kIni.c_str()));
+}
 void logf(const char* f, ...) {
     va_list ap;
     va_start(ap, f);
@@ -77,7 +87,7 @@ int main(int argc, char** argv) {
         Sleep(3000);
     }
     printf("service pret en %llu s : %s\n", (unsigned long long)((now() - t0) / 1000), svcInfoText().c_str());
-    for (int i = 0; i < 90 && (!g_svcWarm || svcInfoText().find("(+") != std::string::npos || g_svcVoices < 28); ++i) Sleep(2000), svcCheck();
+    for (int i = 0; i < 90 && !cpuEdition() && (!g_svcWarm || svcInfoText().find("(+") != std::string::npos || g_svcVoices < 28); ++i) Sleep(2000), svcCheck();
     printf("voix pretes en %llu s : %s\n", (unsigned long long)((now() - t0) / 1000), svcInfoText().c_str());
 
     FILE* f = fopen(argv[1], "rb");
@@ -90,7 +100,9 @@ int main(int argc, char** argv) {
     const std::string body = geminiBody(systemPrompt(true, 0), {}, ctx, nullptr, "%%HEARD%%", kGeminiModels[0], allActs());
     std::string models;
     for (int k = 0; k < 3; ++k) models += std::string(k ? "," : "") + "{\"id\":" + jstr(kGeminiModels[k].id) + ",\"thinking\":" + jstr(kGeminiModels[k].thinking) + "}";
-    const std::string req = "{\"key\":" + jstr(g_key) + ",\"lang\":\"fr\",\"voice\":\"fr_haitian_m\",\"sex\":\"m\",\"body\":" + jstr(body) +
+    const bool groq = argc > 3 && !strcmp(argv[3], "groq");
+    if (groq) models = "{\"provider\":\"groq\",\"id\":\"qwen/qwen3.8-27b\"}";
+    const std::string req = "{\"key\":" + jstr(g_key) + ",\"groq_key\":" + jstr(groq ? unprotect(narrow(iniStr(L"ai", L"groq_key"))) : "") + ",\"lang\":\"fr\",\"voice\":\"fr_haitian_m\",\"sex\":\"m\",\"body\":" + jstr(body) +
                             ",\"models\":[" + models + "],\"wav\":\"" + base64(wav.data(), wav.size()) + "\"}";
     for (int round = 0; round < 2; ++round) {
         const uint64_t t = now();

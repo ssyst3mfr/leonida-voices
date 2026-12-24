@@ -1,4 +1,5 @@
-// Service de voix locales (service/server.py) : Whisper + Qwen3-TTS sur la carte graphique, Gemini en texte seul.
+// Service de voix locales (service/server.py). Version NVIDIA : Whisper + Qwen3-TTS sur la carte graphique, Gemini en
+// texte seul. Version AMD : Pocket TTS sur le processeur, Gemini ecoute lui-meme (service/cpu.py).
 // Le mod le lance (pythonw, sans fenetre), verifie qu'il repond, lui fait preparer les voix de reference a partir des
 // voix Gemini deja creees, et lui parle en HTTP sur 127.0.0.1. Le service s'arrete tout seul quand le jeu se ferme.
 // Inclus dans voices.cpp (espace anonyme) apres spawnTask.
@@ -76,7 +77,20 @@ std::string svcInfoText() {
     return g_svcInfo;
 }
 
-// Les voix locales tournent sur CUDA : carte NVIDIA obligatoire. Son pilote installe nvcuda.dll dans System32.
+// Version AMD : service\edition.txt dit "cpu" (livre dans le zip, recopie par install.ps1). Lu une fois par chargement du mod.
+bool cpuEdition() {
+    static const bool cpu = [] {
+        char b[8] = {};
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, (localHome() + L"\\edition.txt").c_str(), L"rb") || !f) return false;
+        fread(b, 1, sizeof(b) - 1, f);
+        fclose(f);
+        return strncmp(b, "cpu", 3) == 0;
+    }();
+    return cpu;
+}
+
+// Version NVIDIA : les voix locales tournent sur CUDA, carte NVIDIA obligatoire. Son pilote installe nvcuda.dll dans System32.
 bool hasNvidiaDriver() {
     wchar_t dir[MAX_PATH];
     const UINT n = GetSystemDirectoryW(dir, MAX_PATH);
@@ -110,13 +124,13 @@ const char* gpuNotice(int g) {
                ? T3("Update your NVIDIA driver, then restart the game",
                     "Mets \xC3\xA0 jour ton pilote NVIDIA, puis relance le jeu",
                     "NVIDIA s\xC3\xBCr\xC3\xBC" "c\xC3\xBCn\xC3\xBC g\xC3\xBCncelle, sonra oyunu yeniden ba\xC5\x9Flat")
-               : T3("Local (PC) voices only run on an NVIDIA card: set Voice engine to Gemini or Windows",
-                    "Les voix Local (PC) marchent seulement avec une carte NVIDIA : mets Moteur de voix sur Gemini ou Windows",
-                    "Yerel (PC) sesler yaln\xC4\xB1zca NVIDIA ekran kart\xC4\xB1nda \xC3\xA7" "al\xC4\xB1\xC5\x9F\xC4\xB1r: Ses motorunu Gemini veya Windows yap");
+               : T3("This is the NVIDIA version of the mod: on this PC, install the AMD version (or set Voice engine to Gemini)",
+                    "C'est la version NVIDIA du mod : sur ce PC, installe la version AMD (ou mets Moteur de voix sur Gemini)",
+                    "Bu, modun NVIDIA s\xC3\xBCr\xC3\xBCm\xC3\xBC: bu bilgisayara AMD s\xC3\xBCr\xC3\xBCm\xC3\xBCn\xC3\xBC kur (ya da Ses motorunu Gemini yap)");
 }
 
 bool launchService() {
-    if (!hasNvidiaDriver()) {  // dit avant "pas installe" : inutile de telecharger 10 Go pour rien
+    if (!cpuEdition() && !hasNvidiaDriver()) {  // dit avant "pas installe" : inutile de telecharger 10 Go pour rien
         svcGpuInfo(GpuNone);
         return false;
     }
@@ -127,7 +141,7 @@ bool launchService() {
         return false;
     }
     std::wstring cmd = L"\"" + py + L"\" \"" + script + L"\" --port " + std::to_wstring(localPort()) + L" --parent " +
-                       std::to_wstring(GetCurrentProcessId());
+                       std::to_wstring(GetCurrentProcessId()) + L" --lang " + widen(langCode());
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (!CreateProcessW(py.c_str(), cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY_CLASS, nullptr,

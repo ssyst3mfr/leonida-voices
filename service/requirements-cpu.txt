@@ -1,0 +1,8 @@
+# AMD version (voices on the processor): no PyTorch. Same versions as requirements.txt where they are shared.
+fastapi==0.168.0
+uvicorn==0.56.0
+soundfile==0.14.0
+numpy==2.5.5
+onnxruntime==1.32.0
+piper-tts==1.9.1
+sherpa-onnx==2.0.4

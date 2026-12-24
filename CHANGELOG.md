@@ -2,6 +2,23 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.6.0] — 2026-12-24
+
+### Added
+
+- AMD version (`LeonidaVoices-v1.6.0-AMD.zip`): the local voices run on the processor, with any graphics card. Pocket TTS
+  speaks English and French with 23 voices shared between the 15 accents, Piper speaks Russian and takes over if Pocket
+  TTS is missing, crashes or is too slow. Gemini listens to your recording itself; for Groq, its online Whisper turns it
+  into text, then Parakeet on your PC when the free limit is reached. No PyTorch: ~2 GB instead of ~10 GB.
+- `install.ps1 -Cpu` installs the AMD version from a copy of the repository.
+
+### Changed
+
+- The release has two zips, NVIDIA and AMD. The one-command install picks the right one. The NVIDIA version works as
+  before.
+- On a PC without an NVIDIA card, the NVIDIA version now points to the AMD version, in `install.bat` and in F3.
+- Backup voice files get their name only once fully downloaded: a cut download no longer leaves a broken voice.
+
 ## [1.5.1] — 2026-12-24
 
 ### Changed
