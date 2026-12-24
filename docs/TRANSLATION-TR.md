@@ -76,6 +76,10 @@ Turkish is casual ("sen"), like the French ("tu"). Strings are UTF-8 and written
 | Local service down: Groq can't hear you without it | Yerel servis çöktü: o olmadan Groq seni duyamaz | local.inc |
 | not installed (service\install.ps1) | kurulu değil (service\install.ps1) | local_service.inc |
 | error (see service.log) | hata (service.log dosyasına bak) | local_service.inc |
+| needs an NVIDIA card | NVIDIA ekran kartı gerekli | local_service.inc |
+| NVIDIA driver too old | NVIDIA sürücüsü çok eski | local_service.inc |
+| Update your NVIDIA driver, then restart the game | NVIDIA sürücünü güncelle, sonra oyunu yeniden başlat | local_service.inc |
+| Local (PC) voices only run on an NVIDIA card: set Voice engine to Gemini or Windows | Yerel (PC) sesler yalnızca NVIDIA ekran kartında çalışır: Ses motorunu Gemini veya Windows yap | local_service.inc |
 | ready, %d voices%s | hazır, %d ses%s | local_service.inc |
 |  (+ preparing) |  (+ hazırlanıyor) | local_service.inc |
 | loading models... | modeller yükleniyor... | local_service.inc |
@@ -150,7 +154,7 @@ Turkish is casual ("sen"), like the French ("tu"). Strings are UTF-8 and written
 | speak... | konuş... | voices.cpp |
 | playing | çalıyor | voices.cpp |
 | Voice engine | Ses motoru | voices.cpp |
-| Local (PC): Whisper + Qwen on your GPU, needed for Groq | Yerel (PC): ekran kartında Whisper + Qwen, Groq için gerekli. Türkçede Gemini sesleri kullanılır | voices.cpp |
+| Local (PC): Whisper + Qwen on your NVIDIA card, needed for Groq | Yerel (PC): NVIDIA ekran kartında Whisper + Qwen, Groq için gerekli. Türkçede Gemini sesleri kullanılır | voices.cpp |
 | checking... | kontrol ediliyor... | voices.cpp |
 |    Local service |    Yerel servis | voices.cpp |
 | Accent voices ready | Hazır aksan sesleri | voices.cpp |

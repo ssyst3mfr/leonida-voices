@@ -32,7 +32,7 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **v1.5.0** adds Russian. [Changelog](CHANGELOG.md).
+> **v1.5.1** checks for an NVIDIA card before it downloads the local voices. v1.5.0 added Russian. [Changelog](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -122,7 +122,8 @@ and think.
 | **AI** | A free **Gemini** key and/or a free **Groq** key ([how to get them](#get-your-free-api-keys)) |
 | **Local voices** *(recommended)* | An **NVIDIA** graphics card (RTX 20 series or newer, ~5 GB of free video memory while you play, a recent driver), **~10 GB** of free disk space |
 
-Without an NVIDIA card the mod still works with the **Gemini** or **Windows** voices.
+Without an NVIDIA card (AMD, Intel) the mod still works with the **Gemini** or **Windows** voices, with a **Gemini** key:
+Groq needs the local voices.
 
 ## Installation
 
@@ -130,7 +131,7 @@ Without an NVIDIA card the mod still works with the **Gemini** or **Windows** vo
 If you installed the service elsewhere, also copy the new `server.py` and `fastloop.py` to the folder specified by
 `[local] home` in your INI. Keep existing models and voices.
 
-1. Download **`LeonidaVoices-v1.5.0.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Download **`LeonidaVoices-v1.5.1.zip`** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
@@ -254,7 +255,8 @@ it has no daily voice limit, and it is required for Groq.
 
 1. Open `vodka\mods\LeonidaVoices\service` and double-click **`install.bat`**.
    It installs [uv](https://docs.astral.sh/uv/), Python 3.12, PyTorch for NVIDIA cards and the voice packages into
-   that folder. Nothing is installed elsewhere on your PC.
+   that folder. Nothing is installed elsewhere on your PC. It checks your graphics card first: without an NVIDIA card
+   and its driver, it stops before downloading anything.
 2. Start the game. **F3** → **Voice engine** → **Local (PC)**.
 3. The first start downloads Whisper and Qwen3-TTS (~4 GB) — the menu line **Local service** shows *loading
    models…*, then *ready*.
@@ -361,6 +363,8 @@ Both features are experimental on 1.0.2.1. Voices still play through XAudio2.
 | "AI: HTTP 429" | Free limit reached: add the other key, change **AI priority**, or wait |
 | Local service: *not installed* | Run `mods\LeonidaVoices\service\install.bat`, or set `[local] home=` if you installed it elsewhere |
 | Local service stays on *loading models…* for minutes | The first start after turning on the PC can take 3 to 5 minutes while Windows reads (and Windows Defender scans) the ~4 GB of voice libraries; the next starts are faster. Adding the voices folder to the Defender exclusions (Windows Security → Virus & threat protection → Manage settings → Exclusions) can speed it up |
+| Local service: *needs an NVIDIA card* | The local voices only run on NVIDIA cards. Set **Voice engine** to **Gemini** (with a Gemini key) or **Windows**. If you do have an NVIDIA card, install its [driver](https://www.nvidia.com/drivers) and restart the game |
+| Local service: *NVIDIA driver too old* | Update your NVIDIA [driver](https://www.nvidia.com/drivers), then restart the game |
 | Local service: *error* | Read `service.log` in the service folder. Check your NVIDIA driver is recent and that the card has ~5 GB free |
 | Robotic voice | Voice engine is on *Windows*, or that accent voice is not ready yet (**Accent voices ready** → **Enter**, needs a Gemini key) |
 | The NPC agrees but does nothing | Send the lines of `LeonidaVoices.log` around that moment in an issue |

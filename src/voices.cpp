@@ -2230,9 +2230,10 @@ std::vector<Row> rows() {
                      if (C.geminiVoices) prepareCommonVoices();
                      if (C.voiceMode == 2) g_svcCheckedAt = 0;
                      if (trLocalFallback()) status(kTrLocalNotice, 6000);
+                     else if (C.voiceMode == 2 && !hasNvidiaDriver()) status(gpuNotice(GpuNone), 6000);
                  }});
-    r.back().hint = T3("Local (PC): Whisper + Qwen on your GPU, needed for Groq", "Local (PC) : Whisper + Qwen sur ta carte graphique, n\xC3\xA9" "cessaire pour Groq",
-                       "Yerel (PC): ekran kart\xC4\xB1nda Whisper + Qwen, Groq i\xC3\xA7in gerekli. T\xC3\xBCrk\xC3\xA7" "ede Gemini sesleri kullan\xC4\xB1l\xC4\xB1r");
+    r.back().hint = T3("Local (PC): Whisper + Qwen on your NVIDIA card, needed for Groq", "Local (PC) : Whisper + Qwen sur ta carte NVIDIA, n\xC3\xA9" "cessaire pour Groq",
+                       "Yerel (PC): NVIDIA ekran kart\xC4\xB1nda Whisper + Qwen, Groq i\xC3\xA7in gerekli. T\xC3\xBCrk\xC3\xA7" "ede Gemini sesleri kullan\xC4\xB1l\xC4\xB1r");
     if (voiceMode() == 2) {
         const int sv = g_svc;
         std::string v = svcInfoText();
@@ -2243,6 +2244,7 @@ std::vector<Row> rows() {
                          g_svcCheckedAt = 0;
                          if (sv == SvcFailed) g_svc = SvcOff;
                      }});
+        if (const int gpu = g_svcGpu) r.back().hint = gpuNotice(gpu);
     }
     {
         size_t ready = 0;
@@ -3277,7 +3279,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.5.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.5.1 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

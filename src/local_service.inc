@@ -76,7 +76,51 @@ std::string svcInfoText() {
     return g_svcInfo;
 }
 
+// Les voix locales tournent sur CUDA : carte NVIDIA obligatoire. Son pilote installe nvcuda.dll dans System32.
+bool hasNvidiaDriver() {
+    wchar_t dir[MAX_PATH];
+    const UINT n = GetSystemDirectoryW(dir, MAX_PATH);
+    return !n || n >= MAX_PATH || GetFileAttributesW((std::wstring(dir) + L"\\nvcuda.dll").c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+enum GpuIssue { GpuOk, GpuNone, GpuOldDriver };
+std::atomic<int> g_svcGpu{GpuOk};
+
+// L'erreur du service (texte de PyTorch) vient-elle de la carte ou de son pilote ?
+GpuIssue gpuIssue(const std::string& err) {
+    if (err.find("driver on your system is too old") != std::string::npos) return GpuOldDriver;
+    for (const char* s : {"Found no NVIDIA driver", "No CUDA GPUs are available", "CUDA graphs require CUDA device"})
+        if (err.find(s) != std::string::npos) return GpuNone;
+    return GpuOk;
+}
+
+void svcGpuInfo(GpuIssue g) {
+    g_svcGpu = g;
+    if (g == GpuNone) svcInfo(T3("needs an NVIDIA card",
+                                 "carte NVIDIA n\xC3\xA9" "cessaire",
+                                 "NVIDIA ekran kart\xC4\xB1 gerekli"));
+    if (g == GpuOldDriver) svcInfo(T3("NVIDIA driver too old",
+                                      "pilote NVIDIA trop ancien",
+                                      "NVIDIA s\xC3\xBCr\xC3\xBC" "c\xC3\xBCs\xC3\xBC \xC3\xA7ok eski"));
+}
+
+// Quoi faire, dans l'aide du menu.
+const char* gpuNotice(int g) {
+    return g == GpuOldDriver
+               ? T3("Update your NVIDIA driver, then restart the game",
+                    "Mets \xC3\xA0 jour ton pilote NVIDIA, puis relance le jeu",
+                    "NVIDIA s\xC3\xBCr\xC3\xBC" "c\xC3\xBCn\xC3\xBC g\xC3\xBCncelle, sonra oyunu yeniden ba\xC5\x9Flat")
+               : T3("Local (PC) voices only run on an NVIDIA card: set Voice engine to Gemini or Windows",
+                    "Les voix Local (PC) marchent seulement avec une carte NVIDIA : mets Moteur de voix sur Gemini ou Windows",
+                    "Yerel (PC) sesler yaln\xC4\xB1zca NVIDIA ekran kart\xC4\xB1nda \xC3\xA7" "al\xC4\xB1\xC5\x9F\xC4\xB1r: Ses motorunu Gemini veya Windows yap");
+}
+
 bool launchService() {
+    if (!hasNvidiaDriver()) {  // dit avant "pas installe" : inutile de telecharger 10 Go pour rien
+        svcGpuInfo(GpuNone);
+        return false;
+    }
+    g_svcGpu = GpuOk;
     const std::wstring home = localHome(), py = home + L"\\venv\\Scripts\\pythonw.exe", script = home + L"\\server.py";
     if (GetFileAttributesW(py.c_str()) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(script.c_str()) == INVALID_FILE_ATTRIBUTES) {
         svcInfo(T3("not installed (service\\install.ps1)", "pas install\xC3\xA9 (service\\install.ps1)", "kurulu de\xC4\x9Fil (service\\install.ps1)"));
@@ -117,9 +161,12 @@ void svcCheck() {
         const int voices = int(j["voices"].a.size());
         g_svcVoices = voices;
         g_svcWarm = j["qwen_warm"].b;
+        const GpuIssue gpu = gpuIssue(j["stt_error"].str() + " " + j["qwen_error"].str());
+        g_svcGpu = gpu;
         if (!j["stt_error"].str().empty() || !j["qwen_error"].str().empty()) {
             g_svc = SvcFailed;
-            svcInfo(T3("error (see service.log)", "erreur (voir service.log)", "hata (service.log dosyas\xC4\xB1na bak)"));
+            if (gpu != GpuOk) svcGpuInfo(gpu);
+            else svcInfo(T3("error (see service.log)", "erreur (voir service.log)", "hata (service.log dosyas\xC4\xB1na bak)"));
             logf("service local : %s / %s", j["stt_error"].str().c_str(), j["qwen_error"].str().c_str());
         } else if (stt && qwen) {
             g_svc = SvcReady;

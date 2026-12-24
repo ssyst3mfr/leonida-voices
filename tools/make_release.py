@@ -53,7 +53,8 @@ Play only with your own legal copy of GTA VI. / Joue uniquement avec ta propre c
 INSTALL
 1. Close the game.
 2. Copy the CONTENTS of the "mods" folder into the "mods" folder next to vodka.exe.
-3. Recommended: run mods\\LeonidaVoices\\service\\install.bat once (local voices, NVIDIA card, ~10 GB).
+3. With an NVIDIA card (recommended): run mods\\LeonidaVoices\\service\\install.bat once (local voices, ~10 GB).
+   No NVIDIA card: skip this, and in F3 set Voice engine to Gemini or Windows (Gemini key needed).
 4. In game: F3 -> paste your Gemini and/or Groq key (copy it, then Enter on the key line).
    Gemini: https://aistudio.google.com/apikey    Groq: https://console.groq.com/keys
 5. Hold B or D-pad right to talk. T types. F3 or D-pad down opens the menu.
@@ -63,7 +64,8 @@ INSTALL
 INSTALLATION
 1. Ferme le jeu.
 2. Copie le CONTENU du dossier "mods" dans le dossier "mods" a cote de vodka.exe.
-3. Conseille : lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales, carte NVIDIA, ~10 Go).
+3. Avec une carte NVIDIA (conseille) : lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales, ~10 Go).
+   Sans carte NVIDIA : saute cette etape, et dans F3 mets Moteur de voix sur Gemini ou Windows (cle Gemini obligatoire).
 4. En jeu : F3 -> colle ta cle Gemini et/ou Groq (copie-la, puis Entree sur la ligne de la cle).
 5. Maintiens B ou la croix droite pour parler. T pour ecrire. F3 ou la croix bas pour le menu.
 6. Service local separe : arrete-le puis copie server.py et fastloop.py dans son dossier.

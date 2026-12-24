@@ -738,6 +738,30 @@ def watch_parent(pid, idle_min):
             os._exit(0)
 
 
+def gpu_error():
+    """Pourquoi PyTorch ne peut pas utiliser la carte (pas de carte NVIDIA, pilote absent ou trop vieux), sinon ""."""
+    try:
+        import torch
+    except Exception:
+        return ""  # installation abimee : STT.load dira pourquoi
+    try:
+        torch.cuda.init()
+        return ""
+    except Exception as e:
+        return f"{type(e).__name__}: {e}"
+
+
+def load_models():
+    err = gpu_error()
+    if err:  # sans cette verification, Whisper et Qwen (~4 Go) se telechargent pour rien. Le mod lit ce texte (gpuIssue)
+        STT.error = QWEN.error = err
+        LOG.error("The local voices need an NVIDIA graphics card and a recent driver. Without one: F3 > Voice engine > "
+                  "Gemini or Windows. Nothing was downloaded. (%s)", err)
+        return
+    STT.load()
+    QWEN.load()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
@@ -766,11 +790,7 @@ def main():
             break
         LOG.warning("priorite carte graphique %d refusee (0x%08X)", cls, st & 0xFFFFFFFF)
     threading.Thread(target=watch_parent, args=(a.parent, a.idle), daemon=True).start()
-
-    def load():
-        STT.load()
-        QWEN.load()
-    threading.Thread(target=load, daemon=True).start()
+    threading.Thread(target=load_models, daemon=True).start()
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_config=None, access_log=False)
 

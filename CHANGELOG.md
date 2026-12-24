@@ -2,6 +2,16 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.5.1] — 2026-12-24
+
+### Changed
+
+- The local voices check for an NVIDIA card before downloading anything. `install.bat` stops with a clear message on a PC
+  without one (`install.bat -Force` skips the check), and the service no longer downloads its models (~4 GB) when it
+  cannot use the card.
+- F3 says *needs an NVIDIA card* or *NVIDIA driver too old* instead of *error (see service.log)*, with what to do in the
+  help line. Picking **Local (PC)** without an NVIDIA driver shows a notification.
+
 ## [1.5.0] — 2026-12-23
 
 ### Added

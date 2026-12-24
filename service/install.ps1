@@ -2,8 +2,26 @@
 # Installe le service de voix locales de Leonida Voices (~10 Go avec les modeles).
 # Usage: install.bat   or   powershell -ExecutionPolicy Bypass -File install.ps1 [-Dest E:\LeonidaVoices]
 # Default: this folder (mods\LeonidaVoices\service). Elsewhere: also set [local] home=<folder> in mods\LeonidaVoices.ini.
-param([string]$Dest = $PSScriptRoot)
+# The card is checked first, before any download. -Force skips that check.
+param([string]$Dest = $PSScriptRoot, [switch]$Force)
 $ErrorActionPreference = "Stop"
+if (-not $Force) {
+    # Whisper and Qwen3-TTS run on CUDA: they need an NVIDIA card (PCI vendor 10DE) and its driver (nvcuda.dll).
+    try { $cards = @(Get-CimInstance Win32_VideoController) } catch { $cards = @() }
+    $nvidia = @($cards | Where-Object { "$($_.PNPDeviceID) $($_.Name)" -match "VEN_10DE|NVIDIA" })
+    $driver = Test-Path (Join-Path ([Environment]::SystemDirectory) "nvcuda.dll")
+    $stop = ""
+    if ($cards.Count -and -not $nvidia.Count) { $stop = "The local voices need an NVIDIA graphics card. This PC has: $(@($cards | ForEach-Object { $_.Name }) -join ', ')." }
+    elseif (-not $driver) { $stop = "The NVIDIA driver was not found. The local voices need an NVIDIA graphics card and its driver: https://www.nvidia.com/drivers" }
+    if ($stop) {
+        Write-Host ""
+        Write-Host $stop -ForegroundColor Yellow
+        Write-Host "Nothing was downloaded or installed."
+        Write-Host "The mod works without them: in game, press F3 and set Voice engine to Gemini or Windows."
+        Write-Host "If this is a mistake, run: install.bat -Force"
+        exit 1
+    }
+}
 $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
 if (-not $uv) { $uv = "$env:USERPROFILE\.local\bin\uv.exe" }
 if (-not (Test-Path $uv)) {

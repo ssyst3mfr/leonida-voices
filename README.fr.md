@@ -33,7 +33,7 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **La version 1.5.0** ajoute le russe. [Changements](CHANGELOG.md).
+> **La version 1.5.1** vérifie que tu as une carte NVIDIA avant de télécharger les voix locales. La 1.5.0 a ajouté le russe. [Changements](CHANGELOG.md).
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -126,7 +126,8 @@ envoie.
 | **IA** | Une clé **Gemini** et/ou une clé **Groq**, gratuites ([comment les avoir](#obtenir-tes-clés-api-gratuites)) |
 | **Voix locales** *(conseillé)* | Une carte graphique **NVIDIA** (RTX série 20 ou plus récente, ~5 Go de mémoire vidéo libre en jeu, pilote récent), **~10 Go** d'espace disque |
 
-Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windows**.
+Sans carte NVIDIA (AMD, Intel), le mod marche quand même avec les voix **Gemini** ou **Windows**, avec une clé **Gemini** :
+Groq a besoin des voix locales.
 
 ## Installation
 
@@ -134,7 +135,7 @@ Sans carte NVIDIA, le mod marche quand même avec les voix **Gemini** ou **Windo
 Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
 `[local] home` indiqué par ton INI. Conserve les modèles et les voix existants.
 
-1. Télécharge **`LeonidaVoices-v1.5.0.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
+1. Télécharge **`LeonidaVoices-v1.5.1.zip`** depuis la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest).
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
@@ -259,7 +260,8 @@ rapide, sans limite de voix par jour, et c'est obligatoire pour Groq.
 
 1. Ouvre `vodka\mods\LeonidaVoices\service` et double-clique sur **`install.bat`**.
    Il installe [uv](https://docs.astral.sh/uv/), Python 3.12, PyTorch pour cartes NVIDIA et les paquets de voix dans
-   ce dossier. Rien n'est installé ailleurs sur ton PC.
+   ce dossier. Rien n'est installé ailleurs sur ton PC. Il vérifie d'abord ta carte graphique : sans carte NVIDIA et
+   son pilote, il s'arrête avant de télécharger quoi que ce soit.
 2. Lance le jeu. **F3** → **Moteur de voix** → **Local (PC)**.
 3. Le premier lancement télécharge Whisper et Qwen3-TTS (~4 Go) — la ligne **Service local** du menu affiche
    *chargement des modèles…*, puis *prêt*.
@@ -369,6 +371,8 @@ Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent touj
 | « IA : HTTP 429 » | Limite gratuite atteinte : ajoute l'autre clé, change la **Priorité IA**, ou attends |
 | Service local : *pas installé* | Lance `mods\LeonidaVoices\service\install.bat`, ou règle `[local] home=` si tu l'as installé ailleurs |
 | Le service local reste sur *chargement des modèles…* plusieurs minutes | Le premier démarrage après avoir allumé le PC peut prendre 3 à 5 minutes : Windows lit (et Windows Defender analyse) les ~4 Go de bibliothèques des voix ; les démarrages suivants sont plus rapides. Ajouter le dossier des voix aux exclusions de Defender (Sécurité Windows → Protection contre les virus et menaces → Gérer les paramètres → Exclusions) peut accélérer |
+| Service local : *carte NVIDIA nécessaire* | Les voix locales marchent seulement sur les cartes NVIDIA. Mets **Moteur de voix** sur **Gemini** (avec une clé Gemini) ou **Windows**. Si tu as bien une carte NVIDIA, installe son [pilote](https://www.nvidia.com/drivers) et relance le jeu |
+| Service local : *pilote NVIDIA trop ancien* | Mets à jour ton [pilote](https://www.nvidia.com/drivers) NVIDIA, puis relance le jeu |
 | Service local : *erreur* | Lis `service.log` dans le dossier du service. Vérifie que ton pilote NVIDIA est récent et que la carte a ~5 Go libres |
 | Voix robotique | Le moteur de voix est sur *Windows*, ou la voix de cet accent n'est pas encore prête (**Voix d'accent prêtes** → **Entrée**, il faut une clé Gemini) |
 | Le PNJ dit oui mais ne fait rien | Envoie les lignes de `LeonidaVoices.log` de ce moment dans une issue |
