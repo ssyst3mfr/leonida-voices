@@ -547,7 +547,7 @@ Full licences and details: [THIRD-PARTY.md](THIRD-PARTY.md).
 
 <sub>Leonida Voices is a free, fan-made, non-commercial, single-player mod. It contains no game code, data or assets.
 GTA VI is a trademark of Rockstar Games / Take-Two Interactive; this project is not affiliated with or endorsed by
-them. Use mods offline only, at your own risk. Original code under [MIT](LICENSE), combined module under [GPL-3.0](THIRD-PARTY.md).</sub>
+them. Use mods offline only, at your own risk. Licence: [GPL-3.0](LICENSE).</sub>
 
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices" title="Click Star at the top right of the page"><img src="docs/images/button-star-en.png" alt="Leave a star on GitHub" width="49%"></a>

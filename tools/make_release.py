@@ -61,6 +61,7 @@ for edition in ('NVIDIA', 'AMD'):
     cp('third_party/vicehook/NOTICE.md', os.path.join(stage, 'licenses', 'ViceHook-NOTICE.md'))
     cp('third_party/LICENSE-Kerosene', os.path.join(stage, 'licenses', 'Kerosene-LICENSE.txt'))
     cp('third_party/LICENSE-GPL-3.0.txt', os.path.join(stage, 'licenses', 'GPL-3.0.txt'))
+    cp('third_party/LICENSE-LeonidaVoices-MIT', os.path.join(stage, 'licenses', 'LeonidaVoices-before-GPL-MIT.txt'))
     cp('third_party/LICENSE-ViceNET', os.path.join(stage, 'licenses', 'ViceNET-LICENSE.txt'))
     cp('CHANGELOG.md', stage)
     # Include the exact sources needed to rebuild the combined module.

@@ -2,6 +2,12 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The whole mod is now under **GPL-3.0**, original code included (it was MIT). Versions already released keep their licence.
+
 ## [1.8.0] — 2026-12-25
 
 You can block the game in your firewall and still talk to NPCs. Why: VODKA's GitHub repository was blocked after a DMCA notice, and people

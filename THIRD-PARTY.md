@@ -1,9 +1,10 @@
 # Third-party material / Code et données de tiers
 
-Leonida Voices' own code is MIT (see `LICENSE`). It ships, adapts or uses the following, each under its own licence.
+Leonida Voices, Copyright (c) 2026 ssyst3mfr and contributors, is distributed under GPL-3.0-only (see `LICENSE`).
+The original code of versions up to v1.8.0 was also released under MIT; that text and notice stay in
+`third_party/LICENSE-LeonidaVoices-MIT`. Source code: https://github.com/ssyst3mfr/leonida-voices
 
-The combined module including the SixNG decoder is distributed under GPL-3.0-only.
-See `third_party/LICENSE-GPL-3.0.txt`. Original MIT notices remain in effect.
+It ships, adapts or uses the following, each under its own licence. Original MIT notices remain in effect.
 
 ## In this repository
 

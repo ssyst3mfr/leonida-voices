@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (c) 2026 ssyst3mfr and contributors (Leonida Voices)
+//
 // Leonida Voices : parler aux PNJ de GTA VI avec sa voix. Ils ecoutent, repondent avec une voix qui leur va et
 // agissent (suivre, fuir, lever les mains, danser, monter en voiture, attaquer...) s'ils sont convaincus.
 //
