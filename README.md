@@ -552,3 +552,5 @@ them. Use mods offline only, at your own risk. Original code under [MIT](LICENSE
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices" title="Click Star at the top right of the page"><img src="docs/images/button-star-en.png" alt="Leave a star on GitHub" width="49%"></a>
 </p>
+
+<p align="center"><sub>GTA6-Mods.io: gta6mods-514f5621fb49</sub></p>
