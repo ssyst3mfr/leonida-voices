@@ -33,8 +33,9 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **La 1.7.0 est la plus grosse mise à jour du mod** : **114 nouvelles actions** (177 → 291), chacune seulement là où c'est
-> vraiment possible, et tu peux monter à côté d'un PNJ sans voler sa voiture. [Changements](CHANGELOG.md).
+> **Nouveau dans la 1.8.0 : [Leonida Voices Setup](#leonida-voices-setup).** Il installe et met à jour le mod, et reste ouvert
+> pendant que tu joues : le mod passe par lui pour aller sur internet. Tu peux donc bloquer le jeu dans ton pare-feu et
+> continuer à parler aux PNJ. [Pourquoi ce changement](#pourquoi-le-setup) · [Changements](CHANGELOG.md)
 
 <p align="center"><img src="docs/images/conversations.png" alt="Exemples de conversations et les actions des PNJ" width="100%"></p>
 
@@ -43,6 +44,8 @@ peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de 
 - [Ce qu'il sait faire](#ce-quil-sait-faire)
 - [Ce qu'il faut](#ce-quil-faut)
 - [Installation](#installation)
+- [Leonida Voices Setup](#leonida-voices-setup)
+- [Bloquer le jeu dans le pare-feu](#bloquer-le-jeu-dans-le-pare-feu)
 - [Obtenir tes clés API gratuites](#obtenir-tes-clés-api-gratuites)
 - [Voix locales (conseillé)](#voix-locales-conseillé)
 - [Première conversation](#première-conversation)
@@ -136,7 +139,7 @@ envoie.
 | | Nécessaire |
 |---|---|
 | **Jeu** | Ta propre copie légale de **GTA VI** (PC), mode histoire, hors ligne |
-| **Runtime** | [VODKA](https://github.com/skuza-oss/vodka) (ou un autre runtime qui charge [ViceHook](https://github.com/ACDevkit/vicehook)) |
+| **Runtime** | VODKA (ou un autre runtime qui charge [ViceHook](https://github.com/ACDevkit/vicehook)) |
 | **Système** | Windows 10 ou 11, 64 bits, un **micro** |
 | **IA** | Une clé **Gemini** et/ou une clé **Groq**, gratuites ([comment les avoir](#obtenir-tes-clés-api-gratuites)) |
 | **Voix locales, version NVIDIA** | Une carte graphique **NVIDIA** (RTX série 20 ou plus récente, ~5 Go de mémoire vidéo libre en jeu, pilote récent), **~10 Go** d'espace disque |
@@ -147,19 +150,26 @@ clé **Gemini**. Groq a besoin des voix locales.
 
 ## Installation
 
+**Le plus simple :** télécharge **[LeonidaVoices-Setup.exe](https://github.com/ssyst3mfr/leonida-voices/releases/latest)**, ouvre-le,
+choisis le dossier de ton jeu, clique sur **Installer**, mets ta clé, et laisse-le ouvert pendant que tu joues. Voir
+[Leonida Voices Setup](#leonida-voices-setup).
+
+Tu peux aussi installer à la main ou en une commande, plus bas. Dans tous les cas, **garde le Setup ouvert pendant que tu joues**.
+
 **Mise à jour.** Ferme le jeu et le service vocal avant de remplacer les fichiers. Garde ton INI et tes souvenirs.
 Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
 `[local] home` indiqué par ton INI. Conserve les modèles et les voix existants. Version AMD : relance plutôt
 `install.bat`, il ne télécharge que ce qui manque.
 
 1. Dans la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), télécharge le zip de ta carte graphique :
-   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.7.0-NVIDIA.zip`**
-   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.7.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.8.0-NVIDIA.zip`**
+   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.8.0-other-cards-AMD.zip`**
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
 4. *(Conseillé)* Installe les voix locales : voir [Voix locales](#voix-locales-conseillé).
-5. Lance le jeu, charge ta partie, appuie sur **F3** et ajoute ta ou tes clés.
+5. Ouvre **LeonidaVoices-Setup.exe** (même page de téléchargement) et laisse-le ouvert.
+6. Lance le jeu, charge ta partie, appuie sur **F3** et ajoute ta ou tes clés.
 
 > **Langue du menu.** Le menu F3 et les PNJ sont en **anglais** par défaut. Pour jouer en **français**, en **turc** ou en **russe** : **F3** →
 > **NPC language** → **← →** (anglais → français → turc → russe). Ce seul réglage change le menu et la langue des PNJ.
@@ -239,6 +249,64 @@ tout le bloc et appuie sur Entrée. Il choisit la version NVIDIA ou AMD selon ta
 
 Ensuite, lance le jeu, appuie sur **F3** et colle ta ou tes clés : voir la section suivante. Relance la même commande
 pour mettre à jour.
+
+## Leonida Voices Setup
+
+Un petit programme pour tout ce qui entoure le mod. Il ne lance **pas** le jeu : utilise VODKA ou ton launcher comme d'habitude.
+
+1. Télécharge **LeonidaVoices-Setup.exe** dans la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest) et ouvre-le.
+2. Choisis le **dossier du jeu** (celui de `vodka.exe`, ou du programme du jeu de ton launcher) et clique sur **Installer**. La version NVIDIA
+   ou AMD est choisie selon ta carte graphique.
+3. Mets ta clé gratuite **Gemini** et/ou **Groq**.
+4. **Laisse la fenêtre ouverte** (tu peux la réduire) et lance le jeu. *Internet pour le mod* passe à **connecté**.
+
+Il peut aussi charger les voix locales **avant** le jeu, changer toutes les touches (clavier, souris, manette), mettre à jour ou réparer le
+mod, et il explique les erreurs avec quoi faire.
+
+### Pourquoi le Setup
+
+Le 22 décembre 2026, GitHub a [bloqué le dépôt de VODKA](https://github.com/github/dmca/blob/master/2026/12/2026-12-22-take-two.md)
+après une demande DMCA. Beaucoup de joueurs ont encore VODKA sur leur PC, et son launcher connaît toujours les adresses internet qui
+servaient aux mises à jour. Si quelqu'un d'autre récupérait un jour une de ces adresses, il pourrait proposer une fausse mise à jour. **On ne
+connaît aucun cas de ce genre**, mais bloquer le jeu et son launcher dans le pare-feu de Windows est une précaution raisonnable.
+
+Le problème : le mod tourne *dans* le jeu. Avec le jeu bloqué, il ne pouvait plus joindre l'IA non plus, sauf chez ceux qui utilisent les voix
+locales. Le mod passe donc maintenant par le Setup, un programme à part :
+
+```
+Mod (dans le jeu, bloqué)  →  Leonida Voices Setup (sur le même PC)  →  Gemini
+```
+
+- Le Setup ne transmet que les demandes du mod à **Gemini**. Rien d'autre ne peut sortir du jeu par là.
+- Il n'écoute que sur ton PC (`127.0.0.1`) et ne garde ni tes clés, ni ce que tu dis.
+- Avec les **voix locales**, le service vocal parle déjà lui-même à Gemini et Groq, en dehors du jeu.
+- **Setup fermé ?** Le mod essaie en direct, comme avant. Ça marche si le jeu n'est pas bloqué. S'il l'est, un message en jeu te demande d'ouvrir le Setup.
+
+**Bon à savoir.** Le Setup est en français et en anglais. Il n'est pas signé, donc Windows peut afficher *éditeur inconnu*. Son code source n'est
+pas dans ce dépôt ; celui du mod y est. Vérifie ton téléchargement avec `SHA256SUMS.txt`. Si ton antivirus le signale, ne désactive pas ton
+antivirus : installe [à la main](#installation) et dis-le-nous dans une [issue](https://github.com/ssyst3mfr/leonida-voices/issues).
+
+## Bloquer le jeu dans le pare-feu
+
+Facultatif. Ferme le jeu, ouvre **PowerShell en administrateur**, mets le dossier de ton jeu dans la première ligne et colle :
+
+```powershell
+$game = "C:\vodka"   # dossier qui contient vodka.exe
+Get-ChildItem $game -Filter *.exe | Where-Object Name -notlike "*Setup*" | ForEach-Object {
+    foreach ($way in "Inbound", "Outbound") {
+        New-NetFirewallRule -DisplayName "Block $($_.Name) $way" -Group "Game blocked" -Direction $way -Action Block -Program $_.FullName | Out-Null
+    }
+}
+```
+
+Pour annuler :
+
+```powershell
+Remove-NetFirewallRule -Group "Game blocked"
+```
+
+Les règles suivent l'emplacement exact : recommence si tu déplaces le jeu. Un pare-feu ne te protège pas d'une « nouvelle version » que tu
+télécharges toi-même sur un site inconnu.
 
 ## Obtenir tes clés API gratuites
 
@@ -411,6 +479,8 @@ Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent touj
 | Problème | Solution |
 |---|---|
 | Rien ne se passe quand je maintiens B (ou la croix droite) | Vérifie que **Mod actif** est allumé, que le bon **Micro** est choisi (**Tester le micro**), et regarde `mods\LeonidaVoices.log` |
+| « Ouvre Leonida Voices Setup et laisse-le ouvert » | Ouvre **LeonidaVoices-Setup.exe** : le mod le trouve en quelques secondes, pas besoin de relancer le jeu |
+| « IA : connexion impossible » | Le jeu est bloqué ou hors ligne : ouvre le Setup et vérifie ta connexion internet |
 | « Ajoute ta clé API dans le menu (F3) » | Ajoute une clé : voir [Obtenir tes clés API gratuites](#obtenir-tes-clés-api-gratuites) |
 | « Groq marche avec les voix Local (PC) » | Installe les [voix locales](#voix-locales-conseillé) et choisis **Moteur de voix** → **Local (PC)** |
 | « IA : HTTP 400/403 » | Recolle ta clé (**F3** → clé → **Entrée**), après l'avoir recopiée sur le site |
@@ -429,6 +499,7 @@ Ces fonctions sont expérimentales sur la version 1.0.2.1. Les voix passent touj
   une courte description de la scène (heure, lieu, qui est le PNJ) partent vers Gemini ou Groq.
 - Avec les **voix locales, version AMD**, ta réplique enregistrée et cette description sont envoyées à Gemini ou à Groq.
 - Avec le moteur de voix **Gemini**, ta réplique enregistrée est envoyée à Gemini.
+- **Leonida Voices Setup** transmet les demandes du mod à Gemini et ne garde rien. Il demande aussi à GitHub la dernière version du mod.
 - Aucune image de ton jeu n'est jamais envoyée. Rien n'est envoyé ailleurs. Aucune télémétrie.
 - Tes clés restent sur ton PC, chiffrées avec ton compte Windows.
 
@@ -474,7 +545,7 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 | [Piper](https://github.com/OHF-voice/piper1-gpl) · [voix](https://huggingface.co/rhasspy/piper-voices) | Open Home Foundation / Rhasspy | GPL-3.0 · selon la voix | Voix de secours |
 | [PyTorch](https://pytorch.org) · [Transformers](https://github.com/huggingface/transformers) · [FastAPI](https://github.com/fastapi/fastapi) · [uv](https://docs.astral.sh/uv/) | leurs auteurs | BSD · Apache-2.0 · MIT | Le service local |
 | [API Gemini](https://ai.google.dev/) · [Groq](https://groq.com/) | Google · Groq | leurs conditions | Le cerveau des PNJ (tes propres clés) |
-| [VODKA](https://github.com/skuza-oss/vodka) | skuza | — | Le runtime sur lequel le mod est fait et testé |
+| VODKA | skuza | — | Le runtime sur lequel le mod est fait et testé |
 
 - Inspiration : *Scam With Your Friends*, pour l'idée de faire la voix en local et de n'envoyer que du texte à l'IA.
 - Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · polices Bahnschrift, Segoe UI et Consolas (Windows, non redistribuées).

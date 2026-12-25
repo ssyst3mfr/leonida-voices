@@ -32,8 +32,9 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **v1.7.0 is the biggest update so far**: **114 new actions** (177 → 291), each one only where it is really possible, and you
-> can ride next to an NPC without stealing their car. [Changelog](CHANGELOG.md).
+> **New in v1.8.0: [Leonida Voices Setup](#leonida-voices-setup).** It installs and updates the mod, and stays open while you
+> play: the mod reaches the internet through it, so you can block the game in your firewall and still talk to NPCs.
+> [Why this change](#why-the-setup) · [Changelog](CHANGELOG.md)
 
 <p align="center"><img src="docs/images/conversations.png" alt="Example conversations and the actions NPCs do" width="100%"></p>
 
@@ -42,6 +43,8 @@ them, threaten them or lie to them: it depends on who they are.
 - [What it can do](#what-it-can-do)
 - [Requirements](#requirements)
 - [Installation](#installation)
+- [Leonida Voices Setup](#leonida-voices-setup)
+- [Block the game in the firewall](#block-the-game-in-the-firewall)
 - [Get your free API keys](#get-your-free-api-keys)
 - [Local voices (recommended)](#local-voices-recommended)
 - [First conversation](#first-conversation)
@@ -132,7 +135,7 @@ and think.
 | | Needed |
 |---|---|
 | **Game** | Your own legal copy of **GTA VI** (PC), story mode, offline |
-| **Runtime** | [VODKA](https://github.com/skuza-oss/vodka) (or another runtime that loads [ViceHook](https://github.com/ACDevkit/vicehook)) |
+| **Runtime** | VODKA (or another runtime that loads [ViceHook](https://github.com/ACDevkit/vicehook)) |
 | **System** | Windows 10 or 11, 64-bit, a **microphone** |
 | **AI** | A free **Gemini** key and/or a free **Groq** key ([how to get them](#get-your-free-api-keys)) |
 | **Local voices, NVIDIA version** | An **NVIDIA** graphics card (RTX 20 series or newer, ~5 GB of free video memory while you play, a recent driver), **~10 GB** of free disk space |
@@ -143,19 +146,26 @@ The local voices are recommended, not required: the mod also works with the **Ge
 
 ## Installation
 
+**The easy way:** download **[LeonidaVoices-Setup.exe](https://github.com/ssyst3mfr/leonida-voices/releases/latest)**, open it,
+choose the folder of your game, click **Install**, add your key, and leave it open while you play. See
+[Leonida Voices Setup](#leonida-voices-setup).
+
+You can also install by hand or with one command, below. In every case, **keep the Setup open while you play**.
+
 **Upgrading.** Close the game and local voice service before replacing files. Keep your INI and NPC memories.
 If you installed the service elsewhere, also copy the new `server.py` and `fastloop.py` to the folder specified by
 `[local] home` in your INI. Keep existing models and voices. AMD version: run `install.bat` again instead, it only
 downloads what is missing.
 
 1. From the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), download the zip for your graphics card:
-   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.7.0-NVIDIA.zip`**
-   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.7.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.8.0-NVIDIA.zip`**
+   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.8.0-other-cards-AMD.zip`**
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
 4. *(Recommended)* Install the local voices: see [Local voices](#local-voices-recommended).
-5. Start the game, load your save, press **F3** and add your key(s).
+5. Open **LeonidaVoices-Setup.exe** (same release page) and leave it open.
+6. Start the game, load your save, press **F3** and add your key(s).
 
 > **Menu language.** The F3 menu and the NPCs are in **English** by default. To play in **French**, **Turkish** or **Russian**: **F3** →
 > **NPC language** → **← →** (English → French → Turkish → Russian). This one setting switches both the menu and what the NPCs say.
@@ -233,6 +243,64 @@ settings are kept), installs the local voices (NVIDIA: 10 to 30 minutes, ~10 GB;
 ```
 
 Then start the game, press **F3** and paste your key(s): see the next section. Run the same command again to update.
+
+## Leonida Voices Setup
+
+One small program for everything around the mod. It does **not** start the game: use VODKA or your own launcher as usual.
+
+1. Download **LeonidaVoices-Setup.exe** from the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest) and open it.
+2. Choose the **game folder** (the one with `vodka.exe`, or with the game program of your launcher) and click **Install**. The NVIDIA or AMD
+   version is chosen for your graphics card.
+3. Add your free **Gemini** and/or **Groq** key.
+4. **Leave the window open** (you can minimise it) and start the game. *Internet for the mod* turns to **connected**.
+
+It can also load the local voices **before** the game, change every shortcut (keyboard, mouse, gamepad), update or repair the mod, and it
+explains errors with what to do.
+
+### Why the Setup
+
+On December 22, 2026, GitHub [blocked the VODKA repository](https://github.com/github/dmca/blob/master/2026/12/2026-12-22-take-two.md)
+after a DMCA notice. Many people still have VODKA on their PC, and its launcher still knows the web addresses it used for updates. If someone
+else ever took over one of these addresses, they could offer a fake update. **We do not know of any case of this**, but blocking the game
+and its launcher in the Windows firewall is a sensible precaution.
+
+The problem: the mod runs *inside* the game. With the game blocked, the mod could no longer reach the AI either, except for the people who use
+the local voices. So the mod now asks the Setup, a separate program, to do it:
+
+```
+Mod (in the game, blocked)  →  Leonida Voices Setup (same PC)  →  Gemini
+```
+
+- The Setup only passes on the mod's requests to **Gemini**. Nothing else from the game can go out through it.
+- It listens on your PC only (`127.0.0.1`), and keeps neither your keys nor what you say.
+- With the **local voices**, the voice service already talks to Gemini and Groq by itself, outside the game.
+- **Setup closed?** The mod tries directly, as before. That works if the game is not blocked. If it is, a message in the game asks you to open the Setup.
+
+**Good to know.** The Setup is in English and French. It is not signed, so Windows may say *unknown publisher*. Its source code is not in this
+repository; the source of the mod itself is. Check your download with `SHA256SUMS.txt`. If your antivirus reports it, do not turn your
+antivirus off: install [by hand](#installation) and tell us in an [issue](https://github.com/ssyst3mfr/leonida-voices/issues).
+
+## Block the game in the firewall
+
+Optional. Close the game, open **PowerShell as administrator**, change the first line to your game folder and paste:
+
+```powershell
+$game = "C:\vodka"   # folder that contains vodka.exe
+Get-ChildItem $game -Filter *.exe | Where-Object Name -notlike "*Setup*" | ForEach-Object {
+    foreach ($way in "Inbound", "Outbound") {
+        New-NetFirewallRule -DisplayName "Block $($_.Name) $way" -Group "Game blocked" -Direction $way -Action Block -Program $_.FullName | Out-Null
+    }
+}
+```
+
+To undo it:
+
+```powershell
+Remove-NetFirewallRule -Group "Game blocked"
+```
+
+The rules follow the exact folder: do it again if you move the game. A firewall does not protect you from a "new version" you download yourself
+from an unknown site.
 
 ## Get your free API keys
 
@@ -401,6 +469,8 @@ Both features are experimental on 1.0.2.1. Voices still play through XAudio2.
 | Problem | Fix |
 |---|---|
 | Nothing happens when I hold B (or D-pad →) | Check that **Mod enabled** is on, that the right **Microphone** is chosen (**Test the mic**), and look at `mods\LeonidaVoices.log` |
+| "Open Leonida Voices Setup and leave it open" | Open **LeonidaVoices-Setup.exe**: the mod finds it within a few seconds, no need to restart the game |
+| "IA : connexion impossible" (connection failed) | The game is blocked or offline: open the Setup, and check your internet connection |
 | "Add your API key in the menu (F3)" | Add a key: see [Get your free API keys](#get-your-free-api-keys) |
 | "Groq needs the Local (PC) voices" | Install the [local voices](#local-voices-recommended) and pick **Voice engine** → **Local (PC)** |
 | "AI: HTTP 400/403" | Paste your key again (**F3** → key → **Enter**) — copy it again from the website first |
@@ -419,6 +489,7 @@ Both features are experimental on 1.0.2.1. Voices still play through XAudio2.
   description of the scene (time, place, who the NPC is) are sent to Gemini or Groq.
 - With **local voices, AMD version**, your recorded line and that description are sent to Gemini or Groq.
 - With the **Gemini** voice engine, your recorded line is sent to Gemini.
+- **Leonida Voices Setup** passes the mod's requests on to Gemini and keeps nothing. It also asks GitHub for the latest version of the mod.
 - No image of your game is ever sent. Nothing is sent anywhere else. No telemetry.
 - Your keys stay on your PC, encrypted with your Windows account.
 
@@ -464,7 +535,7 @@ Leonida Voices is made by **syst3m**, with the help of these projects — thank 
 | [Piper](https://github.com/OHF-voice/piper1-gpl) · [voices](https://huggingface.co/rhasspy/piper-voices) | Open Home Foundation / Rhasspy | GPL-3.0 · per voice | Backup voices |
 | [PyTorch](https://pytorch.org) · [Transformers](https://github.com/huggingface/transformers) · [FastAPI](https://github.com/fastapi/fastapi) · [uv](https://docs.astral.sh/uv/) | their authors | BSD · Apache-2.0 · MIT | The local service |
 | [Gemini API](https://ai.google.dev/) · [Groq](https://groq.com/) | Google · Groq | their terms | NPC brains (your own keys) |
-| [VODKA](https://github.com/skuza-oss/vodka) | skuza | — | The runtime the mod is made and tested on |
+| VODKA | skuza | — | The runtime the mod is made and tested on |
 
 - Inspiration: *Scam With Your Friends*, for the idea of doing the voice locally and sending only text to the AI.
 - Microsoft XAudio2, X3DAudio, WinHTTP, DPAPI, SAPI · fonts Bahnschrift, Segoe UI and Consolas (Windows, not redistributed).

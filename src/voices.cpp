@@ -1418,6 +1418,34 @@ void status(const std::string& s, uint64_t ms = 4000) {
     while (g_toasts.size() > 3) g_toasts.pop_front();
 }
 
+// Leonida Voices Setup doit rester ouvert pendant le jeu : c'est lui qui va sur internet. On lui dit bonjour toutes les
+// 5 s ; s'il n'est pas la, on previent une fois et le mod essaie en direct.
+void relayTick() {
+    static uint64_t since = 0, askedAt = 0;
+    static std::atomic<bool> busy{false};
+    static bool was = false, told = false;
+    if (!C.enabled) return;
+    if (!since) since = now();
+    if (g_relayUp != was) {
+        was = g_relayUp;
+        logf("Leonida Voices Setup : %s", was ? "ouvert, internet passe par lui" : "ferme");
+        if (was) told = false;
+        else since = now() - 20000;
+    }
+    if (!g_relayUp && !told && now() - since > 25000) {
+        told = true;
+        status(T3("Open Leonida Voices Setup and leave it open: the mod reaches the internet through it",
+                  "Ouvre Leonida Voices Setup et laisse-le ouvert : le mod passe par lui pour aller sur internet",
+                  "Leonida Voices Setup'\xC4\xB1 a\xC3\xA7 ve a\xC3\xA7\xC4\xB1k b\xC4\xB1rak: mod internete onun \xC3\xBCzerinden ba\xC4\x9Flan\xC4\xB1yor"), 9000);
+    }
+    if (now() - askedAt < 5000 || busy.exchange(true)) return;
+    askedAt = now();
+    spawnTask([] {
+        g_relayUp = relayHello();
+        busy = false;
+    });
+}
+
 std::vector<std::string> wrapText(const std::string& t, size_t width) {
     std::vector<std::string> lines;
     std::string cur, word;
@@ -1941,6 +1969,7 @@ struct KeyEv {
     bool pad = false;  // vient de la manette (traduit par padTick)
 };
 std::deque<KeyEv> g_keys;
+std::atomic<bool> g_padHold{false};  // le bouton de manette qui a ferme le menu est encore tenu
 std::atomic<bool> g_typingNow{false};  // copie de g_typing lisible depuis le fil du clavier
 std::mutex g_keysM;
 
@@ -1953,6 +1982,9 @@ std::string keyName(int vk) {
     wchar_t b[64] = {};
     const UINT sc = MapVirtualKeyW(UINT(vk), MAPVK_VK_TO_VSC);
     if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
+    if (vk == VK_RBUTTON) return T3("Mouse 2 (right)", "Souris 2 (droit)", "Fare 2 (sa\xC4\x9F)");
+    if (vk == VK_MBUTTON) return T3("Mouse 3 (middle)", "Souris 3 (molette)", "Fare 3 (orta)");
+    if (vk == VK_XBUTTON1 || vk == VK_XBUTTON2) return fmt(T3("Mouse %d", "Souris %d", "Fare %d"), vk == VK_XBUTTON1 ? 4 : 5);
     if (GetKeyNameTextW(LONG(sc << 16), b, 64) > 0) return narrow(b);
     return fmt("0x%02X", vk);
 }
@@ -2052,6 +2084,7 @@ void padTick() {
     const int pressed = held & ~prev;
     if (pressed & 0xFFFF) g_lastPad = true;
     const uint64_t t = now();
+    if (!(held & 0xFFFF)) g_padHold = false;
     if ((held ^ prev) & 0xFFFF) {  // ce que la manette envoie (les 300 premiers changements) : pour comprendre un bouton qui ne repond pas
         static int said = 0;
         if (said < 300) ++said, logf("manette : %04X (%s)%s", held & 0xFFFF, padName(held & 0xFFFF).c_str(), padExact(held, C.padMenu) ? " = menu" : "");
@@ -2121,6 +2154,46 @@ void padTick() {
         for (const auto& k : kNav)
             if (k.bits == g_padRepeat) pushPad(k.vk, true);
         g_padRepeatAt = t + 90;
+    }
+}
+
+// ---- Souris : molette et boutons de cote ; clic droit seulement s'il est deja regle dans l'ini ; jamais le gauche ----
+// Lue seulement ici, et onKey ignore ces boutons : le clavier de ViceHook les envoie aussi, celui de VISE non.
+// Pendant blockGameInput (menu ouvert, saisie), ViceHook fait repondre 0 a GetAsyncKeyState pour tout le monde : un
+// bouton tenu semblerait relache, et le menu ne pourrait pas en regler un. On lit donc en dessous, dans win32u.
+constexpr int kMouseKeys[] = {VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
+int g_mousePrev = 0, g_mouseSent = 0;  // boutons tenus (bit 1 << VK), et ceux dont l'appui a ete envoye
+
+bool reallyDown(int vk) {  // l'etat vrai de la touche, meme pendant blockGameInput
+    using Get = SHORT(WINAPI*)(int);
+    static const Get get = [] {
+        const HMODULE m = GetModuleHandleW(L"win32u.dll");
+        const Get g = m ? reinterpret_cast<Get>(GetProcAddress(m, "NtUserGetAsyncKeyState")) : nullptr;
+        logf("souris : %s", g ? "win32u" : "GetAsyncKeyState");
+        return g ? g : &GetAsyncKeyState;
+    }();
+    return get(vk) & 0x8000;
+}
+
+int readMouse() {  // 0 si une autre fenetre est devant : un bouton tenu est alors relache
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (pid != GetCurrentProcessId()) return 0;
+    int held = 0;
+    for (int vk : kMouseKeys)
+        if (reallyDown(vk)) held |= 1 << vk;
+    return held;
+}
+
+void mouseTick(int held) {
+    const int pressed = held & ~g_mousePrev;
+    g_mousePrev = held;
+    std::lock_guard<std::mutex> l(g_keysM);
+    for (int vk : kMouseKeys) {
+        const int bit = 1 << vk;
+        const bool bound = vk == C.menuKey || vk == C.talkKey || vk == C.typeKey;
+        if ((pressed & bit) && (bound || (g_waitKey && vk != VK_RBUTTON))) g_mouseSent |= bit, g_keys.push_back({DWORD(vk), true, 0});
+        else if ((g_mouseSent & bit) && !(held & bit)) g_mouseSent &= ~bit, g_keys.push_back({DWORD(vk), false, 0});
     }
 }
 
@@ -2888,7 +2961,7 @@ std::vector<Ped> talkCandidates(float range) {
     return out;
 }
 
-// Pendant la saisie, le jeu ne doit recevoir aucune touche (issue #6). blockGameInput suffit avec ViceHook, qui
+// Pendant la saisie et menu ouvert, le jeu ne doit recevoir aucune touche (issue #6). blockGameInput suffit avec ViceHook, qui
 // intercepte GetAsyncKeyState. Sous VISE, le meme appel n'arrete que les messages de la fenetre, alors que VODKA lit
 // le clavier par GetAsyncKeyState : le personnage bougeait et frappait. Les commandes sont donc aussi coupees dans le
 // jeu, a chaque image, quel que soit le chargeur. La camera reste libre.
@@ -2904,6 +2977,22 @@ const char* const kTypingControls[] = {
 
 uint64_t g_typeHoldUntil = 0;  // la touche qui ferme la saisie (Entree, Echap) est encore enfoncee
 
+DWORD g_closeKey = 0;          // celle qui a ferme le menu : Retour frappait les PNJ autour du joueur
+uint64_t g_closeAt = 0;
+
+void menuClosed(DWORD key, bool pad) {
+    g_closeAt = now();
+    if (pad) g_padHold = true;
+    else g_closeKey = key, g_typeHoldUntil = now() + 1500;  // au plus : relachee avant, voir handleKeys
+}
+
+// Le jeu est-il prive de ses commandes ? Oui aussi tant que la touche qui a ferme le menu n'est pas relachee.
+bool gameCut() {
+    if (g_closeKey && reallyDown(int(g_closeKey)) && now() - g_closeAt < 10000) g_typeHoldUntil = std::max(g_typeHoldUntil, now() + 100);
+    else g_closeKey = 0;
+    return g_menuOpen || g_typing || cardsOpen() || now() < g_typeHoldUntil || (g_padHold && now() - g_closeAt < 10000);
+}
+
 void setTyping(bool on) {
     if (g_typing && !on) g_typeHoldUntil = now() + 1500;  // au plus : relachee avant, voir handleKeys
     g_typing = on;
@@ -2918,7 +3007,7 @@ void inputFiber() {
         return v;
     }();
     while (true) {
-        if (g_typing || cardsOpen() || now() < g_typeHoldUntil) {
+        if (gameCut()) {
             blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
             for (uint32_t c : controls) vh::invoke<void>(id::DISABLE_CONTROL_ACTION, 0, c, FALSE);
         }
@@ -3007,6 +3096,7 @@ void drawTyping() {
 
 void onKey(DWORD key, WORD, BYTE scan, BOOL, BOOL, BOOL wasDownBefore, BOOL isUpNow) {
     if (key >= 0xC3 && key <= 0xDA) return;  // VK_GAMEPAD_* : la manette est lue par padTick
+    if (key <= VK_XBUTTON2 && key != VK_CANCEL) return;  // la souris est lue par mouseTick
     wchar_t ch = 0;
     const bool typing = g_typingNow.load();
     if (typing && !isUpNow) {  // le caractere selon la disposition du clavier (AZERTY, accents)
@@ -3034,8 +3124,15 @@ void handleKeys() {
     for (const KeyEv& ev : keys) {
         const DWORD k = ev.key;
         const bool down = ev.down;
+        struct AtEnd {  // le menu vient-il de se fermer, par cette touche ou par une ligne du menu ?
+            const KeyEv& ev;
+            bool was;
+            ~AtEnd() {
+                if (was && !g_menuOpen) menuClosed(ev.key, ev.pad);
+            }
+        } atEnd{ev, g_menuOpen};
         if (!ev.pad && down) g_lastPad = false;
-        if (!ev.pad && !down && (k == VK_RETURN || k == VK_ESCAPE)) g_typeHoldUntil = std::min(g_typeHoldUntil, now() + 100);
+        if (!ev.pad && !down && (k == VK_RETURN || k == VK_ESCAPE || k == VK_BACK || int(k) == C.menuKey)) g_typeHoldUntil = std::min(g_typeHoldUntil, now() + 100);
         if (g_waitKey) {  // reglage d'une touche du clavier
             if (!down) continue;
             if (ev.pad && k != VK_ESCAPE) continue;
@@ -3281,6 +3378,7 @@ void mainFiber() {
         apuTrace::tick();
         if (C.gameLips) lips::prepare();
         padTick();
+        mouseTick(readMouse());
         handleKeys();
         {
             std::deque<std::function<void()>> back;
@@ -3296,6 +3394,7 @@ void mainFiber() {
         }
         pauseTick();
         updateMicTest();
+        relayTick();
         svcTick();
         pumpSpeech();
         updateNpcs();
@@ -3312,10 +3411,7 @@ void mainFiber() {
         drawRecording();
         drawThinking();
         drawTyping();
-        if (g_menuOpen) {
-            drawMenu();
-            blockGameInput(VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
-        }
+        if (g_menuOpen) drawMenu();  // les touches du jeu sont coupees par inputFiber
         scriptWait(0);
     }
 }
@@ -3334,7 +3430,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.7.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.8.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

@@ -79,6 +79,8 @@ Full guide / Guide complet: https://github.com/ssyst3mfr/leonida-voices
 
 Play only with your own legal copy of GTA VI. / Joue uniquement avec ta propre copie legale de GTA VI.
 
+EASIER: LeonidaVoices-Setup.exe, on the release page, does all of this. Leave it open while you play.
+
 INSTALL
 1. Close the game.
 2. Copy the CONTENTS of the "mods" folder into the "mods" folder next to vodka.exe.
@@ -86,6 +88,8 @@ INSTALL
    Gemini: https://aistudio.google.com/apikey    Groq: https://console.groq.com/keys
 5. Hold B or D-pad right to talk. T types. F3 or D-pad down opens the menu.
 {t['en6']}
+PLUS SIMPLE : LeonidaVoices-Setup.exe, sur la page de la release, fait tout ca. Laisse-le ouvert pendant que tu joues.
+
 INSTALLATION
 1. Ferme le jeu.
 2. Copie le CONTENU du dossier "mods" dans le dossier "mods" a cote de vodka.exe.

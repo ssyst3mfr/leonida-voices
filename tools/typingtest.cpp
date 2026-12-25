@@ -1,6 +1,7 @@
 // Test hors du jeu de la saisie au clavier (issue #6) : pendant qu'on ecrit, les commandes du jeu sont coupees a
 // chaque passage ; apres Entree ou Echap, elles restent coupees tant que la touche est enfoncee, puis sont rendues.
 // Puis la langue russe (issue #7) : reglage, menu, consigne, memoire des PNJ, mots reconnus.
+// Et les raccourcis a la souris : appui, maintien, relachement, perte de la fenetre, reglage depuis le menu, noms.
 #define VICEHOOK_BUILDING
 #include "../src/voices.cpp"
 
@@ -130,10 +131,92 @@ static void russianTests() {
     C = {};
 }
 
+// Une image de souris (boutons tenus, 0 = autre fenetre devant) ; rend ce qui part vers handleKeys : "+5 -5".
+static std::string mouse(std::initializer_list<int> held) {
+    int bits = 0;
+    for (int vk : held) bits |= 1 << vk;
+    mouseTick(bits);
+    std::string s;
+    for (const KeyEv& e : g_keys) s += fmt("%s%c%lu", s.empty() ? "" : " ", e.down ? '+' : '-', e.key);
+    g_keys.clear();
+    return s;
+}
+
+static void mouseTests() {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    g_dir = std::wstring(tmp) + L"lv-test-mouse";  // jamais l'ini du joueur
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    C = {};
+    CHECK(mouse({VK_XBUTTON1, VK_MBUTTON, VK_RBUTTON}).empty() && mouse({}).empty());  // rien de regle : rien
+    C.talkKey = VK_XBUTTON1;
+    CHECK(mouse({VK_XBUTTON1}) == "+5");
+    CHECK(mouse({VK_XBUTTON1}).empty() && mouse({VK_XBUTTON1, VK_RBUTTON}).empty());  // tenu, viser ne coupe pas
+    CHECK(mouse({VK_RBUTTON}) == "-5" && mouse({}).empty());
+    CHECK(mouse({VK_XBUTTON1}) == "+5" && mouse({}) == "-5");  // fenetre perdue pendant l'appui
+    CHECK(mouse({VK_XBUTTON1}) == "+5");
+    C.talkKey = 'B';
+    CHECK(mouse({}) == "-5" && mouse({VK_XBUTTON1}).empty() && mouse({}).empty());  // regle ailleurs pendant l'appui
+    C.typeKey = VK_RBUTTON;
+    CHECK(mouse({VK_RBUTTON}) == "+2" && mouse({}) == "-2");  // clic droit : seulement s'il est dans l'ini
+    for (DWORD k : {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2})
+        onKey(k, 1, 0, FALSE, FALSE, FALSE, FALSE), onKey(k, 1, 0, FALSE, FALSE, TRUE, TRUE);
+    CHECK(g_keys.empty());  // ViceHook les envoie aussi : pas de double appui, jamais le clic gauche
+
+    // reglage depuis le menu
+    auto press = [](int vk) { mouseTick(1 << vk), handleKeys(), mouseTick(0), handleKeys(); };
+    C = {};
+    g_menuOpen = g_waitKey = true, g_waitWhich = 0;
+    press(VK_RBUTTON);
+    CHECK(g_waitKey && C.talkKey == 'B');
+    press(VK_XBUTTON2);
+    CHECK(!g_waitKey && C.talkKey == VK_XBUTTON2 && g_menuOpen);
+    g_waitKey = true, g_waitWhich = 1;
+    press(VK_XBUTTON2);
+    CHECK(!g_waitKey && C.typeKey == 'T');  // deja pris
+    g_waitKey = true, g_waitWhich = 2;
+    press(VK_MBUTTON);
+    CHECK(C.menuKey == VK_MBUTTON && g_menuOpen);
+    C = {};
+    loadConfig();
+    CHECK(C.menuKey == VK_MBUTTON && C.talkKey == VK_XBUTTON2 && C.typeKey == 'T');  // garde dans l'ini
+    press(VK_MBUTTON);
+    CHECK(!g_menuOpen);
+    press(VK_MBUTTON);
+    CHECK(g_menuOpen);
+    g_menuOpen = false;
+
+    // parler : tenu = enregistre, relache = fini
+    g_recording = true;  // comme apres startTalk (sans PNJ ni micro ici)
+    mouseTick(1 << VK_XBUTTON2), g_keys.clear();
+    mouseTick(1 << VK_XBUTTON2), handleKeys();
+    CHECK(g_recording);
+    mouseTick(0), handleKeys();
+    CHECK(!g_recording);
+
+    for (int l = 0; l < kLangs; ++l) {  // noms : lisibles et assez courts pour chaque ligne du menu
+        C.lang = Lang(l);
+        for (int vk : kMouseKeys) {
+            CHECK(validUtf8(keyName(vk)) && keyName(vk).rfind("0x", 0) != 0 && (l != LANG_RU || cyrillic(keyName(vk))));
+            C.menuKey = C.talkKey = C.typeKey = vk;
+            for (const Row& r : rows())
+                if (r.value == keyName(vk) && textW(r.label, 0.0178f) + textW(r.value, 0.0162f) > 0.245f - 2 * 0.0105f - 0.010f)
+                    ++g_failed, std::printf("ECHEC ligne trop longue : %s | %s\n", r.label.c_str(), r.value.c_str());
+        }
+    }
+    C.lang = LANG_FR;
+    CHECK(keyName(VK_MBUTTON) == "Souris 3 (molette)" && keyName(VK_XBUTTON1) == "Souris 4" && keyName(VK_XBUTTON2) == "Souris 5");
+    DeleteFileW(iniPath().c_str()), RemoveDirectoryW(g_dir.c_str());
+    C = {};
+}
+
 int main() {
     SetConsoleOutputCP(CP_UTF8);
     russianTests();
+    mouseTests();
     const size_t all = std::size(kTypingControls);
+    CHECK(!g_menuOpen);
+    ::Sleep(1600);  // mouseTests vient de fermer le menu
     ticks(5);
     CHECK(g_blocks == 0 && g_off.empty());  // sans saisie, le jeu garde ses touches
 
@@ -154,12 +237,38 @@ int main() {
         ticks(3);
         CHECK(g_blocks == 3);          // la touche est encore enfoncee : ni saut ni menu pause
         key(closing, false);
-        Sleep(150);
+        ::Sleep(150);
         ticks(3);
         CHECK(g_blocks == 0 && g_off.empty());
     }
+    for (DWORD closing : {DWORD(VK_BACK), DWORD(VK_ESCAPE), DWORD(C.menuKey)}) {  // le menu : tout est coupe, meme la souris
+        key(C.menuKey, true), key(C.menuKey, false);
+        CHECK(g_menuOpen);
+        ::Sleep(150);
+        ticks(5);
+        CHECK(g_blocks == 5 && g_off.size() == 5 * all && off("INPUT_ATTACK") && off("INPUT_MELEE_ATTACK_LIGHT"));
+        key(closing, true);
+        CHECK(!g_menuOpen);
+        g_closeKey = 0;                // (la vraie touche n'est pas enfoncee pendant l'essai)
+        ticks(3);
+        CHECK(g_blocks == 3 && off("INPUT_MELEE_ATTACK_LIGHT"));  // encore enfoncee : le personnage ne frappe pas
+        key(closing, false);
+        ::Sleep(150);
+        ticks(3);
+        CHECK(g_blocks == 0 && g_off.empty());
+    }
+    key(C.menuKey, true), key(C.menuKey, false);  // ferme a la manette : coupe jusqu'au relachement
+    ::Sleep(150);
+    g_keys.push_back({VK_ESCAPE, true, 0, true});
+    handleKeys();
+    CHECK(!g_menuOpen);
+    ticks(3);
+    CHECK(g_blocks == 3);
+    g_padHold = false;                 // ce que fait padTick quand tout est relache
+    ticks(3);
+    CHECK(g_blocks == 0);
     setTyping(true), setTyping(false);  // fermee sans touche (personne partie) : rendu au plus tard apres 1,5 s
-    Sleep(1600);
+    ::Sleep(1600);
     ticks(3);
     CHECK(g_blocks == 0);
     std::puts(g_failed ? "DES TESTS ONT ECHOUE" : "TOUT EST BON");

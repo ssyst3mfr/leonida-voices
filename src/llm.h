@@ -6,6 +6,7 @@
 #include <winhttp.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -28,16 +29,23 @@ inline HttpResult httpsPost(const std::wstring& host, const std::wstring& path, 
     return httpsRequest(L"POST", host, path, headers, body, timeoutMs);
 }
 
-inline HttpResult httpsRequest(const wchar_t* method, const std::wstring& host, const std::wstring& path,
-                               const std::vector<std::wstring>& headers, const std::string& body, int timeoutMs) {
+// Leonida Voices Setup, ouvert a cote du jeu, va sur internet a la place du mod : le jeu peut etre bloque par le pare-feu.
+// Le mod lui parle a l'interieur du PC (127.0.0.1) ; il ne transmet que les requetes Gemini.
+constexpr int kRelayPort = 8766;  // le meme numero est dans le setup
+inline std::atomic<bool> g_relayUp{false};
+
+inline HttpResult httpSend(bool relay, const wchar_t* method, const std::wstring& host, const std::wstring& path,
+                           const std::vector<std::wstring>& headers, const std::string& body, int timeoutMs, DWORD* code_ = nullptr) {
     HttpResult r;
-    HINTERNET s = WinHttpOpen(L"LeonidaVoices/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    HINTERNET c = s ? WinHttpConnect(s, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0) : nullptr;
-    HINTERNET q = c ? WinHttpOpenRequest(c, method, path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr;
+    HINTERNET s = WinHttpOpen(L"LeonidaVoices/1.0", relay ? WINHTTP_ACCESS_TYPE_NO_PROXY : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    HINTERNET c = s ? WinHttpConnect(s, relay ? L"127.0.0.1" : host.c_str(), INTERNET_PORT(relay ? kRelayPort : INTERNET_DEFAULT_HTTPS_PORT), 0) : nullptr;
+    HINTERNET q = c ? WinHttpOpenRequest(c, method, path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, relay ? 0 : WINHTTP_FLAG_SECURE) : nullptr;
     if (q) {
         WinHttpSetTimeouts(q, timeoutMs, timeoutMs, timeoutMs, timeoutMs);
         std::wstring hs;
         for (const auto& h : headers) hs += h + L"\r\n";
+        if (relay) hs += L"X-LeonidaVoices: 1\r\n";
         if (WinHttpSendRequest(q, hs.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : hs.c_str(), hs.empty() ? 0 : DWORD(-1),
                                body.empty() ? WINHTTP_NO_REQUEST_DATA : (LPVOID)body.data(), DWORD(body.size()), DWORD(body.size()), 0) &&
             WinHttpReceiveResponse(q, nullptr)) {
@@ -52,7 +60,9 @@ inline HttpResult httpsRequest(const wchar_t* method, const std::wstring& host, 
                 r.body.append(chunk.data(), got);
             }
         } else {
-            r.error = "connexion impossible (" + std::to_string(GetLastError()) + ")";
+            const DWORD e = GetLastError();
+            if (code_) *code_ = e;
+            r.error = "connexion impossible (" + std::to_string(e) + ")";
         }
     } else {
         r.error = "WinHTTP indisponible (" + std::to_string(GetLastError()) + ")";
@@ -61,6 +71,25 @@ inline HttpResult httpsRequest(const wchar_t* method, const std::wstring& host, 
     if (c) WinHttpCloseHandle(c);
     if (s) WinHttpCloseHandle(s);
     return r;
+}
+
+// Le setup est-il ouvert ? (demande par le mod toutes les 5 s)
+inline bool relayHello() {
+    const HttpResult h = httpSend(true, L"GET", L"", L"/hello", {}, "", 1500);
+    return h.status == 200 && h.body.find("LeonidaVoices-Setup") != std::string::npos;
+}
+
+// Par le setup s'il est ouvert, sinon en direct.
+inline HttpResult httpsRequest(const wchar_t* method, const std::wstring& host, const std::wstring& path,
+                               const std::vector<std::wstring>& headers, const std::string& body, int timeoutMs) {
+    if (g_relayUp && host == L"generativelanguage.googleapis.com") {
+        DWORD e = 0;
+        HttpResult r = httpSend(true, method, host, path, headers, body, timeoutMs, &e);
+        if (r.status == 599) r.error = "connexion impossible (setup)";  // pas d'internet non plus dans le setup
+        if (e != ERROR_WINHTTP_CANNOT_CONNECT) return r;
+        g_relayUp = false;  // setup ferme a l'instant
+    }
+    return httpSend(false, method, host, path, headers, body, timeoutMs);
 }
 
 // WAV PCM 16 bits mono -> echantillons ; on cherche le bloc "data" plutot que de supposer 44 octets d'en-tete.

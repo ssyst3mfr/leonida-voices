@@ -2,6 +2,28 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.8.0] — 2026-12-25
+
+You can block the game in your firewall and still talk to NPCs. Why: VODKA's GitHub repository was blocked after a DMCA notice, and people
+now cut the game from the internet in case someone takes over an old update address. The mod runs inside the game, so it was cut off too.
+
+### Added
+
+- **Leonida Voices Setup** (`LeonidaVoices-Setup.exe`, a separate download): installs, updates and repairs the mod, loads the local voices
+  before the game, sets your keys and shortcuts, explains errors. It also creates the missing accent voices when it loads the voices.
+- The mod reaches Gemini through the Setup when it is open. If it is closed, the mod tries directly as before, and a message asks you to open it.
+- Mouse shortcuts: wheel button and side buttons, in the F3 menu or in the Setup.
+- Firewall instructions in the README.
+
+### Fixed
+
+- Closing the menu with **Backspace** made your character hit the people around. While the menu is open, every action of the game is now blocked
+  (mouse included), until you release the key or button that closes it. The camera stays free.
+
+### Changed
+
+- **Leave the Setup open while you play.** It is needed if the game is blocked and you use the Gemini or Windows voices, or play in Turkish.
+
 ## [1.7.0] — 2026-12-24
 
 The biggest update so far: 114 new actions (177 → 291), and you can ride next to an NPC without stealing their car.
