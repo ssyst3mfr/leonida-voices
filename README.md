@@ -1,7 +1,7 @@
 <sub>⚠️ Leonida Voices does not encourage piracy. Do not download or share pirated copies of GTA VI: buy your own copy of the game legally and play the mod with it.</sub>
 
 
-https://github.com/user-attachments/assets/503cafac-4d9c-48d4-8ca0-73c75803760f
+https://github.com/user-attachments/assets/8a534c28-b116-4a2f-94f1-09f159596459
 
 
 <p align="center">
