@@ -153,6 +153,18 @@ bool districtCoords(const std::string& said, Vector3* out) {
     return true;
 }
 
+// Le quartier que le joueur a nomme en entier dans sa phrase ("emmene-moi a Ocean Beach"), ou "". Sert quand l'IA l'a oublie.
+std::string placeHeard(const std::string& heard) {
+    const std::string q = " " + simplify(heard) + " ";
+    std::string best;
+    size_t len = 3;
+    for (const District& d : g_districts) {
+        const std::string name = simplify(d.name);
+        if (name.size() > len && q.find(" " + name + " ") != std::string::npos) len = name.size(), best = d.name;
+    }
+    return best;
+}
+
 // Destination demandee : "waypoint"/GPS (ou rien dit) -> point GPS ; sinon un quartier connu.
 bool placeCoords(const std::string& place, Vector3* out, bool* isWaypoint) {
     const std::string q = simplify(place);
@@ -215,7 +227,7 @@ bool playScenario(Npc& n, const char* act) {
         const std::string an = act;
         const char* closest = an.find("dance") != std::string::npos || an == "twerk" || an == "flirt" ? "dance"
                            : an == "burpees" || an == "curls" || an == "deadlift" || an == "stretch" ? "stretch"
-                           : an == "get_high" || an == "stoned" ? "smoke" : nullptr;
+                           : an == "get_high" || an == "stoned" ? "smoke" : an == "check_map" ? "phone" : nullptr;
         if (an == "twerk" || an == "flirt" || an == "dance_latin" || an == "dance_drunk" || an == "dance_sexy")  // danses sexy qui existent pour les deux
             for (uint32_t h : {0xEF048FFDu, 0xD5B73992u, 0x777E1C7Eu, 0x1A2F6C3Cu, 0x92CC5281u, 0x07A03705u, 0x05FC4868u})
                 if (std::find(tries.begin(), tries.end(), h) == tries.end()) tries.push_back(h);
@@ -241,6 +253,7 @@ bool playScenario(Npc& n, const char* act) {
         n.pose = 0;
         if (follows) n.emoteUntil = now() + 10000;
         else n.mode = Mode::Scenario;
+        n.scenEnd = 0;
         n.scenAct = act, n.scenTry.assign(tries.begin() + 1, tries.end()), n.scenCheck = now() + (inVehicle(n.ped) ? 6000 : 3000);
         logf("scenario %s : %08X (%zu autre(s) si le jeu refuse)", act, tries.front(), n.scenTry.size());
         return true;
@@ -448,16 +461,32 @@ int hp(const Ped& p) { return vh::invoke<int>(id::GET_ENTITY_HEALTH, p); }
 bool downed(const Ped& p) {
     if (!alive(p)) return true;
     if (vh::invoke<bool>(id::IS_PED_A_PLAYER, p)) return false;
-    return safe<bool>(id::IS_PED_FATALLY_INJURED, p) || safe<bool>(id::IS_PED_IN_WRITHE, p) ||
+    return safe<bool>(id::IS_PED_FATALLY_INJURED, p) ||
            (vh::invoke<int>(id::GET_ENTITY_MAX_HEALTH, p, FALSE) > 120 && hp(p) <= 100);
 }
 
+// Le jeu ne laisse pas quelqu'un se battre contre son propre groupe (deux ouvriers, deux flics...) : il en change le temps du combat.
+void ownGroup(Npc& n) {
+    if (!n.trueGroup) return;
+    if (exists(n.ped)) vh::invoke<void>(id::SET_PED_RELATIONSHIP_GROUP_HASH, n.ped, n.trueGroup);
+    n.trueGroup = 0;
+}
+void leaveGroupFor(Npc& n, const Ped& f) {
+    const uint32_t mine = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, n.ped);
+    if (n.trueGroup || !mine || mine != vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, f)) return;
+    n.trueGroup = mine;
+    vh::invoke<void>(id::SET_PED_RELATIONSHIP_GROUP_HASH, n.ped, joaat("REL_HATE_ALL_PEDS_BUT_PLAYER"));
+    logf("combat %s : cible de son propre groupe, il en sort le temps du combat", n.name.c_str());
+}
+
 void engage(Npc& n, const Ped& f) {
-    n.foe = f, n.foeAt = now(), n.nextFight = now() + 3000;
-    n.foeHp = hp(f), n.foeCheck = now() + 12000;
+    n.foe = f, n.foeAt = now(), n.nextFight = now() + 2500;
+    n.foeDist = dist(coords(n.ped), coords(f));
+    n.foeHp = hp(f), n.foeCheck = now() + 6000;
     n.hpMe0 = hp(n.ped), n.hpFoe0 = n.foeHp;
     // sa bande (ex. la copine avec qui il se promene) : le jeu empeche de se battre dans son propre groupe
     vh::invoke<void>(id::REMOVE_PED_FROM_GROUP, n.ped);
+    leaveGroupFor(n, f);
     n.hunting = false, n.idleFight = 0;
     logf("combat %s : cible %llX (%s) a %.0f m, %d PV%s", n.name.c_str(), (unsigned long long)vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, f),
          groupOf(f).c_str(), dist(coords(n.ped), coords(f)), n.foeHp, n.fists ? ", aux poings" : "");
@@ -478,8 +507,8 @@ Ped scanFoe(Npc& n) {
             return aimed;
     }
     const float range = n.mode == Mode::Following || n.mode == Mode::Bodyguard ? 25.f : 30.f;  // plus loin, le combat ne prend pas
-    // un flic, un soldat, un vigile... ne se bat pas contre son propre groupe (le jeu le laisse vise dans le vide)
-    const uint32_t myGroup = vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, n.ped);
+    // un flic, un soldat, un vigile... s'en prend a ses collegues en dernier (et seulement si on lui dit "tout le monde")
+    const uint32_t myGroup = n.trueGroup ? n.trueGroup : vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, n.ped);
     const bool corps = isCop(n.group) || n.group == "ARMY" || n.group == "SECURITY_GUARD" || n.group == "PRIVATE_SECURITY" ||
                        n.group == "REL_GUARD" || n.group == "REL_BOUNCER" || n.group.rfind("REL_GANG", 0) == 0 ||
                        n.group == "FIREMAN" || n.group == "MEDIC";
@@ -491,12 +520,13 @@ Ped scanFoe(Npc& n) {
             continue;
         const float d = dist(nc, coords(o));
         if (d > range) continue;
-        if (corps && vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, o) == myGroup) continue;
+        const bool mate = corps && vh::invoke<uint32_t>(id::GET_PED_RELATIONSHIP_GROUP_HASH, o) == myGroup;
+        if (mate && !n.aggro) continue;
         const bool threat = vh::invoke<bool>(id::IS_PED_IN_COMBAT, o, p) || vh::invoke<bool>(id::IS_PED_IN_COMBAT, o, n.ped);
         if (!threat && !n.aggro && !(n.copHunter && isCop(groupOf(o)))) continue;
         // quelqu'un qu'il voit passe avant quelqu'un derriere un mur
         const bool seen = safe<bool>(id::HAS_ENTITY_CLEAR_LOS_TO_ENTITY, n.ped, o, FALSE, FALSE);
-        const float score = d - (threat ? 30.f : 0.f) + (seen ? 0.f : 25.f);
+        const float score = d - (threat ? 30.f : 0.f) + (seen ? 0.f : 25.f) + (mate ? 20.f : 0.f);
         if (score < bestScore) bestScore = score, best = o;
     }
     return best;
@@ -534,24 +564,28 @@ void hunt(Npc& n) {
 void calm(Npc& n);
 bool combatTick(Npc& n, uint64_t t) {
     const Ped p = me();
+    if (n.trueGroup && !n.foe.valid() && !n.aggro) ownGroup(n);
     if (n.nemesis && !n.foe.valid() && t >= n.nextScan && dist(coords(n.ped), coords(p)) < 40.f) engage(n, p);
     if (n.foe.valid()) {
         const bool atPlayer = n.foe == p;
         const bool down = downed(n.foe);
-        bool stuck = false;  // 12 s sans la blesser : increvable ou hors d'atteinte, il passe a la suivante
+        bool stuck = false;  // 6 s sans la blesser ni s'en approcher (18 s au plus) : hors d'atteinte, il passe a la suivante
         if (!down && !atPlayer && t >= n.foeCheck) {
             const int h = hp(n.foe);
             // aux poings, le temps d'arriver au contact : tant qu'il est au corps a corps, il n'est pas bloque
             const bool brawling = n.fists && vh::invoke<bool>(id::IS_PED_IN_MELEE_COMBAT, n.ped) && t - n.foeAt < 40000;
-            if (h >= n.foeHp && !brawling) {
+            const float d = dist(coords(n.ped), coords(n.foe));
+            const bool closer = d < n.foeDist - 4.f && t - n.foeAt < 17000;
+            n.foeDist = d;
+            if (h >= n.foeHp && !brawling && !closer) {
                 stuck = true;
                 if (n.skip.size() > 30) n.skip.erase(n.skip.begin());
                 n.skip.push_back(n.foe);
             }
-            n.foeHp = h, n.foeCheck = t + 12000;
+            n.foeHp = h, n.foeCheck = t + 6000;
         }
-        // ordre relance sans qu'il se batte : 3 fois (12 s), ou 2 fois si la cible est loin -> cible suivante
-        if (!down && !atPlayer && !stuck && (n.idleFight >= 3 || (n.idleFight >= 2 && dist(coords(n.ped), coords(n.foe)) > 25.f))) {
+        // ordre relance 2 fois sans qu'il se batte (environ 7 s) -> cible suivante
+        if (!down && !atPlayer && !stuck && n.idleFight >= 2 && t >= n.nextFight) {
             stuck = true;
             if (n.skip.size() > 30) n.skip.erase(n.skip.begin());
             n.skip.push_back(n.foe);
@@ -619,7 +653,7 @@ bool combatTick(Npc& n, uint64_t t) {
             logf("combat %s : pas en combat, ordre relance (%.0f m, scenario %s)", n.name.c_str(), dist(coords(n.ped), coords(n.foe)),
                  vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE) ? "oui" : "non");
             fightTask(n);
-            n.nextFight = t + 4000;
+            n.nextFight = t + 2500;
         }
         return true;
     }
@@ -688,6 +722,7 @@ void startChain(Npc& n, Npc::Chain c, const std::string& act, int step = 0) {
     n.chainAt = now();
     n.chainNext = 0;
     n.warnedAt = 0;
+    n.aloneAt = 0, n.nags = 0, n.rode = false;
     n.mode = Mode::Acting;
 }
 
@@ -1056,6 +1091,7 @@ void applyOne(Npc& n, const Act& r) {
     // --- argent
     else if (a == "give_money") {
         const int amount = std::clamp(r.n > 0 ? r.n : std::min(50, n.wallet), 0, n.wallet);  // montant oublie : jusqu'a 50 $
+        if (r.n > amount) status(fmt(T3("%s only had $%d on them", "%s n'avait que %d $ sur soi", "%s: \xC3\xBCzerinde sadece %d $ vard\xC4\xB1"), n.name.c_str(), amount), 6000);
         if (amount > 0) {
             n.wallet -= amount;
             vh::invoke<void>(id::SET_PED_MONEY, ped, n.wallet);
@@ -1080,8 +1116,8 @@ void applyOne(Npc& n, const Act& r) {
         }
     }
     else if (livingAct(n, r)) {}
-    else if (a == "smirk") {
-        n.mood = "amused";
+    else if (a == "smirk" || isSmile(a)) {
+        n.mood = a != "smirk" ? "happy" : "amused";
         n.gestUntil = 0;
     }
     else {
@@ -1115,6 +1151,21 @@ void runActs(Npc& n, const std::vector<Act>& acts) {
 }
 
 void fixMoney(const Npc& n, const std::string& heard, std::vector<Act>& acts);  // possible.inc
+bool hasWord(const std::string& s, std::initializer_list<const char*> words);     // more.inc
+// "Emmene-moi a Ocean Beach" et l'IA repond "waypoint" (ou rien) : le quartier que le joueur a dit l'emporte.
+void fixPlace(const Npc& n, const std::string& heard, std::vector<Act>& acts) {
+    if (hasWord(heard, {"gps", "waypoint", "marker", "repère", "point sur la carte", "işaret", "метк"})) return;
+    const std::string said = placeHeard(heard);
+    if (said.empty()) return;
+    for (Act& a : acts) {
+        const char* kind = actParam(a.name);
+        if (!kind || strcmp(kind, "place")) continue;
+        const std::string q = simplify(a.place);
+        if (!a.place.empty() && q.find("waypoint") == std::string::npos && q.find("gps") == std::string::npos) continue;
+        logf("%s : destination \"%s\" reprise de la phrase du joueur (l'IA : \"%s\")", n.name.c_str(), said.c_str(), a.place.c_str());
+        a.place = said;
+    }
+}
 void applyAction(Npc& n, const Reply& r) {
     if (n.mode == Mode::Thinking) n.mode = Mode::Listening;
     // une meme action deux fois ne compte qu'une fois ; "donne ton flingue a la fille" : give_item_to, pas give_weapon (au joueur)
@@ -1128,6 +1179,7 @@ void applyAction(Npc& n, const Reply& r) {
         if (!dup) acts.push_back(a);
     }
     fixMoney(n, r.heard, acts);
+    fixPlace(n, r.heard, acts);
     bool task = false;
     for (const Act& a : acts) task = task || !instantAct(a.name);
     if (task) n.queue.clear(), n.carFollow = false;  // nouvel ordre : l'ancienne file est oubliee
@@ -1264,9 +1316,17 @@ void stepChain(Npc& n) {
                 n.step = 1;  // il repart quand le joueur remonte
                 logf("chauffeur %s : le joueur est descendu, il attend", n.name.c_str());
             }
-            if (flat(pc, coords(n.veh)) > 11.f && tm - n.warnedAt > 10000) n.warnedAt = tm, status(T3("Get in as a passenger", "Monte c\xC3\xB4t\xC3\xA9 passager", "Yolcu koltu\xC4\x9Funa bin"), 6000);
+            // il n'attend pas toute la partie : 2 min avant de t'avoir emmene, 5 min si tu es descendu en route
+            if (!n.aloneAt) n.aloneAt = tm, n.nags = 0;
+            if (tm - n.aloneAt > (n.rode ? 300000u : 120000u)) {
+                n.queue.clear(), n.posted = 0, n.stayInCar = false;
+                if (n.resumeMode == Mode::Idle) vh::invoke<void>(id::TASK_VEHICLE_DRIVE_WANDER, ped, n.veh, 14.f, uint32_t(kCalmStyle), FALSE);
+                return endChain(n, "le joueur n'est pas remonte, il s'en va", Mode::Gone);
+            }
+            if (flat(pc, coords(n.veh)) > 11.f && flat(pc, coords(n.veh)) < 40.f && n.nags < 2 && tm - n.warnedAt > 10000) ++n.nags, n.warnedAt = tm, status(T3("Get in as a passenger", "Monte c\xC3\xB4t\xC3\xA9 passager", "Yolcu koltu\xC4\x9Funa bin"), 6000);
             return;
         }
+        if (n.aloneAt || !n.rode) n.aloneAt = 0, n.nags = 0, n.rode = true;
         if (n.chainAct == "cruise") {  // balade sans destination
             if (n.step < 2) {
                 vh::invoke<void>(id::TASK_VEHICLE_DRIVE_WANDER, ped, n.veh, n.hurry ? 30.f : n.slow ? 10.f : 16.f, uint32_t(n.hurry ? kFastStyle : kCalmStyle), FALSE);
@@ -1278,7 +1338,7 @@ void stepChain(Npc& n) {
         Vector3 to;
         bool wp = false;
         if (!placeCoords(n.chainPlace, &to, &wp)) {
-            if (tm - n.warnedAt > 10000) n.warnedAt = tm, status(T3("Set a waypoint (or name a district)", "Mets un point GPS (ou dis-lui un quartier)", "GPS noktas\xC4\xB1 koy (ya da ona bir semt s\xC3\xB6yle)"), 6000);
+            if (n.nags < 3 && tm - n.warnedAt > 10000) ++n.nags, n.warnedAt = tm, status(T3("Set a waypoint (or name a district)", "Mets un point GPS (ou dis-lui un quartier)", "GPS noktas\xC4\xB1 koy (ya da ona bir semt s\xC3\xB6yle)"), 6000);
             return;
         }
         if (n.step < 2 || flat(to, n.dest) > 25.f) {
@@ -1662,6 +1722,8 @@ void updateNpcs() {
             if (s != -2) vh::invoke<void>(id::SET_PED_INTO_VEHICLE, n.ped, n.veh, s);
             n.nextFollow = 0;
         }
+        // sa reponse n'est jamais arrivee : il ne reste pas a attendre
+        if (n.mode == Mode::Thinking && n.lastTalk && t - n.lastTalk > 90000) n.mode = Mode::Listening;
         // conversation finie depuis 40 s (et pas de suivi / poste / combat / enchainement) : il retourne a sa vie
         if ((n.mode == Mode::Listening || n.mode == Mode::Acting) && n.chain == Npc::Chain::None && !n.nemesis && !n.foe.valid() &&
             n.lastTalk && t - n.lastTalk > 40000 && t > n.posted && n.ped != g_talkTo) {

@@ -2,11 +2,33 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.9.0] — 2026-12-26
 
 ### Changed
 
 - The whole mod is now under **GPL-3.0**, original code included (it was MIT). Versions already released keep their licence.
+
+### Added
+
+- You can take the person you are talking to hostage: hands up, a call to the family, and the ransom drop on the map. They run off when you let them go or
+  once the ransom is paid.
+- The accent of an NPC follows the voice the game gave them (Latino, rural, Black Miami...), and their age when the model name doesn't tell it.
+  Game version 1.0.2.1 only; on another one the model name decides, as before. Research by heavy-chassis (issue #1).
+
+### Fixed
+
+- The "enter vehicle" key next to a driver you were just talking to gets you in the passenger seat. It used to steal the car, unless they had already
+  agreed to drive you. If the game still starts the theft, the driver is put back at the wheel. Aim at them to steal the car.
+- A driver goes to the district you named when the AI forgot it. They also stop waiting (and repeating "Get in as a passenger") after 2 to 5 minutes.
+- "Shoot everyone": an NPC can fight people of their own group (two construction workers), and changes target sooner when they cannot hit someone.
+- Voices stayed on one side (always the right ear, for example) whatever the camera did, for a whole session: the camera direction could be misread while
+  the game was loading. It is now checked all the time.
+- NPCs no longer stay frozen in an animation. A talking gesture stops with the voice, and what you ask for (smoke, dance, sit...) ends after 15 to 90
+  seconds; then they go back to their life. "Wait here" and "stand guard" last 10 minutes.
+- When the game refuses the "cheer" or "read a map" animation, they give a thumbs up or look at their phone instead. "Smile" is understood.
+- NPCs are told to write full words: text-message spelling sounded wrong once read aloud.
+- An NPC who had no game voice yet when you met is checked again before the first answer.
+- An NPC who has less money than promised says so, and is told never to offer more than they carry.
 
 ## [1.8.0] — 2026-12-25
 

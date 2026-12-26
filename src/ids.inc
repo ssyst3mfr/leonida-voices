@@ -164,7 +164,6 @@ constexpr uint64_t GET_CURR_WEATHER_STATE = 0xCBD0EB0DF539864Dull;  // 3 cases :
 constexpr uint64_t IS_PED_IN_MELEE_COMBAT = 0xE152AEA6B1DF64D3ull;  // 2 cases : entity
 constexpr uint64_t HAS_ENTITY_CLEAR_LOS_TO_ENTITY = 0xD2DC5E5303200848ull;  // 6 cases : entity, entity, bool, bool
 constexpr uint64_t IS_PED_FATALLY_INJURED = 0xA912A57F27C6BAF8ull;  // 2 cases : entity
-constexpr uint64_t IS_PED_IN_WRITHE = 0xD91829BF21492ADEull;  // 2 cases : entity
 constexpr uint64_t CUFF_PED = 0x69182E8B867EFC85ull;  // 2 cases : entity
 constexpr uint64_t UNCUFF_PED = 0x707803B098BF90D3ull;  // 2 cases : entity
 constexpr uint64_t IS_PED_CUFFED = 0x436EF97A8B1AA64Cull;  // 2 cases : entity
@@ -351,4 +350,7 @@ constexpr uint64_t GET_VEHICLE_BODY_HEALTH = 0x81CC3E91BDEEC47Aull;  // 2 cases 
 constexpr uint64_t SET_ENTITY_MAX_HEALTH = 0x7A68274AE9918309ull;  // 3 cases : entity, int
 constexpr uint64_t SET_ENTITY_DYNAMIC = 0x09931CBB0403BB8Cull;  // 3 cases : entity, bool
 constexpr uint64_t TASK_GO_STRAIGHT_TO_COORD = 0xB0E190742894A84Bull;  // 12 cases : entity, float, float, float, float, any, int, any, float, float, int
+constexpr uint64_t IS_PED_JACKING = 0xE2049E25B51B006Eull;  // 2 cases : entity
+constexpr uint64_t IS_PED_BEING_JACKED = 0x20E676EC65B6801Dull;  // 2 cases : entity
+constexpr uint64_t SET_VEHICLE_EXCLUSIVE_DRIVER = 0xC46B9C49394640EDull;  // 5 cases : entity, entity, int
 }  // namespace id

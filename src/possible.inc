@@ -348,6 +348,9 @@ const char* missing(const Scene& s, const Npc& n, const std::string& need) {
     if (is("hideout") || is("othergang")) return s.gangs.size() >= (is("hideout") ? 2u : 1u) ? nullptr : T3("no gang here", "pas de gang ici", "burada çete yok");
     if (is("cuffed")) return !s.cuffed.empty() ? nullptr : T3("nobody under arrest here", "personne n'est arrêté ici", "burada tutuklu kimse yok");
     if (is("bail")) return !s.cuffed.empty() || (s.wanted >= 1 && s.wanted <= 2) ? nullptr : T3("nobody under arrest here", "personne n'est arrêté ici", "burada tutuklu kimse yok");
+    const bool self = captiveThere() && g_captive.ped == n.ped && g_captive.by == me();  // il est l'otage du joueur
+    if (is("hostage")) return self ? nullptr : T3("not your hostage", "pas ton otage", "rehinen değil");
+    if (is("nothostage")) return !self ? nullptr : T3("already your hostage", "déjà ton otage", "zaten rehinen");
     if (is("captive")) return captiveThere() ? nullptr : T3("nobody is held captive", "personne n'est retenu", "tutulan kimse yok");
     if (is("hurt")) return !s.hurt.empty() || hp(me()) * 10 < maxHp(me()) * 7 ? nullptr : T3("nobody is hurt", "personne n'est blessé", "yaralı kimse yok");
     if (is("down")) return !s.hurt.empty() ? nullptr : T3("nobody is down", "personne n'est à terre", "yerde kimse yok");

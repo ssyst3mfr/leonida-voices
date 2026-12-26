@@ -18,8 +18,20 @@ struct Ride {
     int seat = 0;
     uint64_t since = 0, idleAt = 0, hintAt = 0, outAt = 0;
     int tries = 0;
-    bool down = false, ctlSeen = false, locked = false;
+    Vehicle lastCar;            // derniere voiture amie vue de pres, et son conducteur : s'il se fait ejecter, on le remet
+    Ped lastDriver;
+    uint64_t lastAt = 0, jackAt = 0;
+    int fixes = 0;
+    bool down = false, locked = false;
 } g_ride;
+
+// Le joueur lui a parle il y a moins d'une minute (une remarque lancee tout seul par un passant ne compte pas).
+bool justTalked(const Npc& n) {
+    if (!n.lastTalk || now() - n.lastTalk > 60000 || n.trust <= -3) return false;
+    for (const Turn& h : n.hist)
+        if (!h.heard.empty() && h.heard[0] != '[') return true;
+    return false;
+}
 
 // Ce conducteur est-il avec le joueur ? (il l'emmene, vient le chercher, l'attend, le suit)
 RideKind rideKind(const Npc& n, const Ped& p) {
@@ -41,7 +53,8 @@ RideKind rideKind(const Npc& n, const Ped& p) {
     default: break;
     }
     if (n.stayInCar || n.carFollow || n.mode == Mode::Following || n.mode == Mode::Bodyguard) return RideKind::Passenger;
-    return RideKind::None;
+    // il discute avec le joueur, assis au volant : la touche fait monter a cote de lui, jamais voler sa voiture
+    return justTalked(n) ? RideKind::Passenger : RideKind::None;
 }
 
 // Place libre dans l'habitacle, la plus proche du conducteur d'abord. Le jeu compte aussi comme places les marchepieds, la
@@ -69,20 +82,21 @@ void setRideLock(const Ped& p, bool on) {
     vh::invoke<void>(id::SET_PED_CONFIG_FLAG, p, kFlagNoShuffle, BOOL(on));
 }
 
-void protectDriver(const Ped& d, bool on) {
+void protectDriver(const Ped& d, const Vehicle& v, bool on) {
     if (exists(d)) vh::invoke<void>(id::SET_PED_CONFIG_FLAG, d, kFlagNoJack, BOOL(on));
+    // le volant lui est reserve : le jeu ne doit proposer au joueur que les autres places
+    if (exists(v)) safe<void>(id::SET_VEHICLE_EXCLUSIVE_DRIVER, v, on ? Entity(d) : Entity{}, 0);
 }
 
 std::string rideKeyName() { return g_lastPad ? padName(0x8000) : std::string("F"); }
 
-// La touche "monter" : la commande du jeu (elle suit les reglages du joueur) ; tant qu'on ne l'a jamais vue bouger,
-// F et Y / Triangle servent de secours. Vrai seulement a l'appui.
+// La touche "monter" : la commande du jeu (elle suit les reglages du joueur), ou F et Y / Triangle lus directement : une fois
+// coupee pour le jeu, la commande peut ne plus se lire. Vrai seulement a l'appui.
 bool rideKeyPressed() {
     static const uint32_t enter = joaat("INPUT_ENTER");
     const bool ctl = safe<bool>(id::IS_CONTROL_PRESSED, 0, enter) || safe<bool>(id::IS_CONTROL_JUST_PRESSED, 0, enter);
-    if (ctl) g_ride.ctlSeen = true;
     bool held = ctl;
-    if (!g_ride.ctlSeen) {
+    if (!held) {
         DWORD pid = 0;
         GetWindowThreadProcessId(GetForegroundWindow(), &pid);
         held = (readPad() & 0x8000) != 0 || (pid == GetCurrentProcessId() && (GetAsyncKeyState('F') & 0x8000) != 0);
@@ -111,8 +125,9 @@ void startBoarding(Npc& n, const Vehicle& v) {
     const Ped p = me();
     const int seat = cabinSeat(v);
     if (seat < 0) return status(T3("No free seat in that car", "Plus de place dans cette voiture", "Bu arabada bo\xC5\x9F yer yok"), 4000);
-    g_ride.car = v, g_ride.driver = n.ped, g_ride.seat = seat, g_ride.since = now(), g_ride.idleAt = 0, g_ride.tries = 1;
-    protectDriver(n.ped, true);
+    g_ride.car = v, g_ride.driver = n.ped, g_ride.seat = seat, g_ride.since = now(), g_ride.idleAt = 0, g_ride.tries = 1, g_ride.fixes = 0;
+    protectDriver(n.ped, v, true);
+    g_ride.nearDriver = n.ped, g_ride.nearCar = v;  // la protection est levee une fois le joueur a bord
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, n.ped, TRUE);  // il ne prend pas peur en te voyant monter
     holdForBoarding(n, v);
     vh::invoke<void>(id::SET_VEHICLE_DOORS_LOCKED, v, 1);
@@ -150,6 +165,15 @@ void boardingTick(const Ped& p, uint64_t t) {
                               "%s: nereye gidece\xC4\x9Fini s\xC3\xB6yle (bir semt ya da GPS noktan)"), n->name.c_str()), 7000);
         }
         return;
+    }
+    // le jeu l'a sorti de sa voiture (vol deja lance) : il reprend le volant, le joueur s'assoit a cote
+    if (alive(g_ride.driver) && !isDriverOf(g_ride.driver, v) && g_ride.jackAt && t - g_ride.jackAt < 9000 && g_ride.fixes < 3) {
+        ++g_ride.fixes;
+        vh::invoke<void>(id::CLEAR_PED_TASKS, p, FALSE, FALSE);
+        vh::invoke<void>(id::CLEAR_PED_TASKS, g_ride.driver, FALSE, FALSE);
+        vh::invoke<void>(id::SET_PED_INTO_VEHICLE, g_ride.driver, v, -1);
+        vh::invoke<void>(id::SET_PED_INTO_VEHICLE, p, v, g_ride.seat);
+        return logf("passager : conducteur ejecte par le jeu, places remises");
     }
     if (!alive(g_ride.driver) || !isDriverOf(g_ride.driver, v)) return endBoarding("annule (plus de conducteur)", false);
     const float d = dist(coords(p), coords(v));
@@ -194,11 +218,33 @@ Npc* friendlyRide(const Ped& p, Vector3 pc, Vehicle* car, RideKind* kind) {
     return best;
 }
 
+// Dernier filet : le jeu est en train de voler la voiture d'un conducteur ami, ou vient de le faire (touche passee entre deux
+// images, voiture visee d'un peu loin). Vrai si la montee a ete reprise en main.
+bool undoJack(const Ped& p, uint64_t t) {
+    if (!g_ride.lastAt || t - g_ride.lastAt > 8000 || !exists(g_ride.lastCar) || !alive(g_ride.lastDriver) || !alive(p)) return false;
+    const Vehicle v = g_ride.lastCar;
+    const Ped d = g_ride.lastDriver;
+    Npc* n = findNpc(d);
+    if (!n || (n->foe.valid() && n->foe == p)) return false;
+    if (vh::invoke<bool>(id::IS_PLAYER_FREE_AIMING_AT_ENTITY, vh::invoke<int>(id::GET_PLAYER_INDEX), d)) return g_ride.lastAt = 0, false;  // un braquage
+    const Vehicle into = vh::invoke<Entity>(id::GET_VEHICLE_PED_IS_ENTERING, p, FALSE);
+    const bool his = into == v || isDriverOf(p, v) || (!into.valid() && dist(coords(p), coords(v)) < 5.f);
+    if (his && (safe<bool>(id::IS_PED_JACKING, p) || safe<bool>(id::IS_PED_BEING_JACKED, d))) g_ride.jackAt = t;
+    if (!g_ride.jackAt || t - g_ride.jackAt > 6000) return false;
+    logf("passager : le jeu volait la voiture de %s, annule", n->name.c_str());
+    const uint64_t jacked = g_ride.jackAt;
+    g_ride.lastAt = 0;
+    startBoarding(*n, v);
+    g_ride.jackAt = g_ride.since ? jacked : 0;
+    return g_ride.since != 0;
+}
+
 void rideTick() {
     const Ped p = me();
     if (!exists(p)) return;
     const uint64_t t = now();
     if (g_ride.since) return boardingTick(p, t);
+    if (C.enabled && !g_paused && undoJack(p, t)) return;
     const bool in = inVehicle(p);
     if (in) g_ride.outAt = t;
     else if (g_ride.locked && t - g_ride.outAt > 1500) setRideLock(p, false);
@@ -208,20 +254,25 @@ void rideTick() {
     Vehicle car;
     RideKind kind = RideKind::None;
     Npc* n = nullptr;
-    if (C.enabled && !in && !g_paused && !g_typing && !g_menuOpen && t - g_ride.outAt > 1200 && alive(p)) n = friendlyRide(p, coords(p), &car, &kind);
+    if (C.enabled && !in && !g_paused && !g_typing && !g_menuOpen && alive(p)) n = friendlyRide(p, coords(p), &car, &kind);
     if (n && vh::invoke<bool>(id::IS_PLAYER_FREE_AIMING_AT_ENTITY, vh::invoke<int>(id::GET_PLAYER_INDEX), n->ped)) n = nullptr;  // un braquage
     if (!n) {
         if (g_ride.nearDriver.valid()) {
-            protectDriver(g_ride.nearDriver, false);
+            protectDriver(g_ride.nearDriver, g_ride.nearCar, false);
             g_ride.nearDriver = Entity{}, g_ride.nearCar = Entity{};
             g_ride.down = true;  // la touche encore tenue ne compte pas comme un nouvel appui
         }
         return;
     }
-    if (g_ride.nearDriver != n->ped) {
-        if (g_ride.nearDriver.valid()) protectDriver(g_ride.nearDriver, false);
+    if (g_ride.nearDriver != n->ped || g_ride.nearCar != car) {
+        if (g_ride.nearDriver.valid()) protectDriver(g_ride.nearDriver, g_ride.nearCar, false);
         g_ride.nearDriver = n->ped, g_ride.nearCar = car, g_ride.hintAt = 0;
-        protectDriver(n->ped, true);
+        protectDriver(n->ped, car, true);
+    }
+    if (kind == RideKind::Passenger) g_ride.lastCar = car, g_ride.lastDriver = n->ped, g_ride.lastAt = t;
+    if (t - g_ride.outAt <= 1200) {  // il vient de descendre : ce meme appui ne le fait pas remonter, ni voler la voiture
+        g_ride.down = true;
+        return blockEnter();
     }
     const bool pressed = rideKeyPressed();
     blockEnter();

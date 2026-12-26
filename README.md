@@ -32,7 +32,7 @@ what they agreed to**: follow you, steal a car, drive you to your waypoint, danc
 Every NPC has a personality, a mood, a memory of what you said and how much they trust or fear you. Ask nicely, pay
 them, threaten them or lie to them: it depends on who they are.
 
-> **New in v1.8.0: [Leonida Voices Setup](#leonida-voices-setup).** It installs and updates the mod, and stays open while you
+> **Since v1.8.0: [Leonida Voices Setup](#leonida-voices-setup).** It installs and updates the mod, and stays open while you
 > play: the mod reaches the internet through it, so you can block the game in your firewall and still talk to NPCs.
 > [Why this change](#why-the-setup) · [Changelog](CHANGELOG.md)
 
@@ -158,8 +158,8 @@ If you installed the service elsewhere, also copy the new `server.py` and `fastl
 downloads what is missing.
 
 1. From the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), download the zip for your graphics card:
-   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.8.0-NVIDIA.zip`**
-   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.8.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.9.0-NVIDIA.zip`**
+   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.9.0-other-cards-AMD.zip`**
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.
@@ -527,6 +527,7 @@ Leonida Voices is made by **syst3m**, with the help of these projects — thank 
 | [ai-npcs](https://github.com/AvixWinner/ai-npcs) | AvixWinner | GPL-3.0 | Scenario names and Leonida district points (data files) |
 | [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) | joeplenty | — | The game's model names, used to give each NPC a profile |
 | [SixNG](https://github.com/holdmysocks/SixNG) | holdmysocks | GPL-3.0 | Research tool (not shipped): the game's talk gestures, real gesture names, relationship groups and how the game's own scripts arrest and handcuff |
+| [heavy-chassis](https://github.com/ssyst3mfr/leonida-voices/issues/1) | heavy-chassis | — | Research on the game: native subtitles, face clip layout, the voice class of each ped |
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT | Your voice to text, on your PC |
 | [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | Alibaba Qwen team | Apache-2.0 | NPC voices, on your PC |
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) | Andrés Marafioti | MIT | Fast Qwen3-TTS |

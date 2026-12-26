@@ -144,6 +144,21 @@ void runGesture(Ped p, Gesture g) {
     stopClip(p, g.dict, g.clip);
 }
 
+// Un geste seul, puis il se remet debout (voir endGesture).
+void gestureJob(const Ped& ped, const Gesture& g) {
+    g_animJobs.push_back([ped, g] {
+        runGesture(ped, g);
+        Npc* m = findNpc(ped);
+        if (m && (m->mode == Mode::Listening || m->mode == Mode::Thinking) && m->chain == Npc::Chain::None && !m->foe.valid()) m->emoteUntil = 0, m->poseOk = true;
+    });
+}
+void gestureInstead(Npc& n, const char* act) {
+    const Gesture* g = gestureOf(act);
+    if (!g || !alive(n.ped) || inVehicle(n.ped)) return;
+    n.gestDone = true, n.emoteUntil = std::max(n.emoteUntil, now() + uint64_t(g->ms) + 2500);
+    gestureJob(n.ped, *g);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Actions ajoutees (appelees par applyOne) ; true = action connue
 // ---------------------------------------------------------------------------------------------------------------
@@ -157,7 +172,7 @@ bool livingAct(Npc& n, const Act& r) {
         const Ped other = nearTarget(r.tgt);
         const Ped anchor = other.valid() && exists(other) ? other : me();
         // pas d'attitude ni de suivi par-dessus (ex. "calin + suis-moi" : il suit apres) ; marche jusqu'a 10 s + l'animation
-        n.pose = 0, n.poseAt = n.emoteUntil = t + 11500 + uint64_t(pa->ms);
+        n.pose = 0, n.poseAt = n.emoteUntil = t + 11500 + uint64_t(pa->ms), n.gestDone = true;
         const PairAnim copy = *pa;
         const auto deadline = n.poseAt;
         g_animJobs.push_back([ped, anchor, copy, deadline] {
@@ -172,9 +187,9 @@ bool livingAct(Npc& n, const Act& r) {
     }
     if (const Gesture* g = gestureOf(a)) {
         n.pose = 0, n.poseAt = t + uint64_t(g->ms) + 1500;
+        n.gestDone = true;
         n.emoteUntil = t + uint64_t(g->ms) + 2500;  // le dictionnaire peut mettre 2 s a charger
-        const Gesture copy = *g;
-        g_animJobs.push_back([ped, copy] { runGesture(ped, copy); });
+        gestureJob(ped, *g);
         return true;
     }
     if (a == "sit_seat") {  // une chaise, un banc, un tabouret autour ; sinon par terre
@@ -184,6 +199,7 @@ bool livingAct(Npc& n, const Act& r) {
         vh::invoke<void>(id::SET_PED_KEEP_TASK, ped, TRUE);
         n.pose = 0, n.mode = follows ? n.mode : Mode::Scenario;
         if (follows) n.emoteUntil = t + 20000;
+        n.scenEnd = 0;
         n.scenAct = a, n.scenTry = {scenHash("sit_ground"), scenHash("sit_ground_bored")}, n.scenCheck = t + 4000;
         return true;
     }

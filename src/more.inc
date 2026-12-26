@@ -608,6 +608,7 @@ bool moreAct(Npc& n, const Act& r) {
         n.pose = 0;
         if (follows) n.emoteUntil = t + 40000;
         else n.mode = Mode::Scenario, n.posted = t + 90000;
+        n.scenAct = a, n.scenEnd = 0;
         if (!text.empty()) remember(n, "you went to get " + text);
         return true;
     }

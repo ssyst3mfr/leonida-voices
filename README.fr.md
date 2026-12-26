@@ -33,7 +33,7 @@ point GPS, danser, te payer, se battre, s'enfuir…
 Chaque PNJ a une personnalité, une humeur, la mémoire de ce que tu lui as dit, et plus ou moins confiance en toi ou
 peur de toi. Demande gentiment, paie-le, menace-le ou mens-lui : ça dépend de qui il est.
 
-> **Nouveau dans la 1.8.0 : [Leonida Voices Setup](#leonida-voices-setup).** Il installe et met à jour le mod, et reste ouvert
+> **Depuis la 1.8.0 : [Leonida Voices Setup](#leonida-voices-setup).** Il installe et met à jour le mod, et reste ouvert
 > pendant que tu joues : le mod passe par lui pour aller sur internet. Tu peux donc bloquer le jeu dans ton pare-feu et
 > continuer à parler aux PNJ. [Pourquoi ce changement](#pourquoi-le-setup) · [Changements](CHANGELOG.md)
 
@@ -162,8 +162,8 @@ Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.p
 `install.bat`, il ne télécharge que ce qui manque.
 
 1. Dans la [dernière release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), télécharge le zip de ta carte graphique :
-   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.8.0-NVIDIA.zip`**
-   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.8.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX série 20 ou plus récente) : **`LeonidaVoices-v1.9.0-NVIDIA.zip`**
+   - **AMD, Intel ou ancienne NVIDIA** : **`LeonidaVoices-v1.9.0-other-cards-AMD.zip`**
 2. Ferme le jeu.
 3. Ouvre le zip et copie **le contenu de son dossier `mods`** dans le dossier `mods` à côté de `vodka.exe` (crée-le
    s'il n'existe pas). Si tu as déjà un `ViceHook.dll` venant d'un autre mod, tu peux garder le tien.
@@ -537,6 +537,7 @@ Leonida Voices est fait par **syst3m**, avec l'aide de ces projets — merci à 
 | [ai-npcs](https://github.com/AvixWinner/ai-npcs) | AvixWinner | GPL-3.0 | Noms des scénarios et points des quartiers de Leonida (fichiers de données) |
 | [Menyoo DX12](https://github.com/joeplenty/menyoo-dx12) | joeplenty | — | Les noms des modèles du jeu, pour donner un profil à chaque PNJ |
 | [SixNG](https://github.com/holdmysocks/SixNG) | holdmysocks | GPL-3.0 | Outil de recherche (non fourni) : les gestes de conversation du jeu, les vrais noms des gestes, les groupes de PNJ et la façon dont les scripts du jeu arrêtent et menottent |
+| [heavy-chassis](https://github.com/ssyst3mfr/leonida-voices/issues/1) | heavy-chassis | — | Recherches sur le jeu : sous-titres natifs, format des clips du visage, famille de voix de chaque PNJ |
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | OpenAI | MIT | Ta voix en texte, sur ton PC |
 | [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) | équipe Qwen d'Alibaba | Apache-2.0 | Voix des PNJ, sur ton PC |
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) | Andrés Marafioti | MIT | Qwen3-TTS rapide |

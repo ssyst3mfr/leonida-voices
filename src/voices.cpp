@@ -482,6 +482,10 @@ struct Npc {
     Entity veh, target;
     Vector3 dest;
     uint64_t chainAt = 0, chainNext = 0, warnedAt = 0;
+    uint64_t aloneAt = 0;    // chauffeur : attend le joueur depuis
+    int nags = 0;            // rappels deja affiches pendant cette attente
+    bool rode = false;       // le joueur est deja monte pendant ce trajet
+    uint32_t trueGroup = 0;  // son vrai groupe, le temps de se battre contre quelqu'un du meme (0 : inchange)
     std::string chainPlace, chainAct;  // chainAct : l'action qui a lance l'enchainement (variantes)
     Mode resumeMode = Mode::Idle;      // suivait le joueur avant l'enchainement : il reprend apres
     // comportements durables, qui se combinent avec suivre / garder / conduire (fight_all, defend_me, attack_cops, hurry...)
@@ -502,12 +506,17 @@ struct Npc {
     std::vector<uint32_t> badPose;  // attitudes que le jeu a refusees pour ce PNJ
     uint64_t gestUntil = 0, gestReq = 0;  // geste de conversation en cours / dictionnaire demande a
     int gestWant = 0, lastGest = -1;      // geste en attente de son dictionnaire (index + 1), dernier joue
+    uint64_t gestEnd = 0, talkAt = 0;     // le geste en cours s'arrete a ; derniere fois qu'on l'a entendu parler
+    bool gestDone = false;                // il a fait un geste : a remettre debout normalement quand il se tait
+    uint64_t scenEnd = 0, scenHard = 0;   // l'animation demandee s'arrete a ; controle qu'elle s'est bien arretee
+    bool voiceLate = false;               // le jeu ne lui avait pas encore donne de voix a la rencontre
     // animation demandee : les scenarios a essayer encore si le jeu refuse celui en cours, et quand verifier
     std::vector<uint32_t> scenTry;
     uint64_t scenCheck = 0;
     std::string scenAct;
     // combat : vie de la cible au dernier controle ; cibles qu'il n'arrive pas a blesser (ignorees ensuite)
     int foeHp = 0;
+    float foeDist = 0.f;         // distance au dernier controle : il s'approche encore, ou il est bloque
     uint64_t foeCheck = 0;
     std::vector<Entity> skip;
     std::vector<Act> queue;      // actions demandees pour apres l'enchainement en cours
@@ -552,6 +561,7 @@ const char* kTraits[] = {"naive", "suspicious", "brave", "cowardly", "aggressive
                          "paranoid", "flirty", "sarcastic", "nervous", "generous", "stingy", "tough", "gullible", "hot-headed",
                          "laid-back", "nosy", "religious", "party animal", "grumpy"};
 
+bool isSmile(const std::string& a) { return a == "smile" || a == "smiles" || a == "smiling" || a == "grin"; }  // ce que l'IA ecrit
 void requestVoice(const std::string& bucket, bool urgent);  // voix Gemini de cet accent et de ce sexe (creee au besoin)
 
 #include "world.inc"
@@ -756,6 +766,47 @@ int pickVoice(bool male) {
     return pool[size_t(irand(0, int(pool.size()) - 1))];
 }
 
+#include "gamevoice.inc"  // la voix que le jeu a donnee au PNJ
+
+const PedProfile* profileOf(uint64_t model) {
+    const PedProfile* prof = nullptr;
+    for (const PedProfile& pp : kPedProfiles)
+        if (pp.model == model) prof = &pp;
+    return prof;
+}
+
+// Accent (et age si le modele ne le dit pas) : d'apres le modele et la voix que le jeu lui a donnee.
+void pickAccent(Npc& n, const PedProfile* prof, const gamevoice::VoiceClass* own) {
+    int total = 0, w[std::size(kAccentIds)] = {};
+    if (prof)
+        for (size_t k = 0; k < std::size(w); ++k) w[k] = prof->w[k];
+    if (own && own->age && (!prof || prof->age == 'x')) n.age = own->age;
+    gamevoice::mixAccents(own, w);
+    for (int v : w) total += v;
+    if (total > 0) {
+        int r = irand(1, total);
+        for (size_t k = 0; k < std::size(kAccentIds); ++k)
+            if ((r -= w[k]) <= 0) {
+                n.accent = kAccentIds[k];
+                break;
+            }
+    } else {
+        static const char* fl[] = {"latino", "cuban", "haitian", "american", "southern", "african", "jamaican", "newyork"};
+        n.accent = fl[irand(0, int(std::size(fl)) - 1)];
+    }
+    n.bucket = n.accent + "_" + (n.male ? "m" : "f");
+}
+
+// Le jeu ne lui avait pas encore donne de voix a la rencontre : on relit juste avant sa premiere reponse, tant qu'on ne l'a pas entendu.
+void lateVoice(Npc& n) {
+    if (!n.voiceLate || !n.hist.empty() || n.named || n.pid || !exists(n.ped)) return;
+    const gamevoice::VoiceClass* own = gamevoice::read(n.ped, n.male, &n.voiceLate);
+    if (!own) return;
+    pickAccent(n, profileOf(n.model), own);
+    logf("voix du jeu : trouvee en retard pour %s, accent %s", n.name.c_str(), n.accent.c_str());
+    requestVoice(n.bucket, true);
+}
+
 Npc& meet(const Ped& p) {
     if (Npc* n = findNpc(p)) return *n;
     if (g_npcs.size() >= 16) {  // on oublie le plus ancien
@@ -780,29 +831,15 @@ Npc& meet(const Ped& p) {
     // profil d'apres le nom du modele (tools/gen_peds.py) : role, age, accents possibles
     const uint64_t model = vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, p);
     n.model = model;
-    const PedProfile* prof = nullptr;
-    for (const PedProfile& pp : kPedProfiles)
-        if (pp.model == model) prof = &pp;
-    int total = 0;
+    const PedProfile* prof = profileOf(model);
     if (prof) {
         n.role = prof->role;
         n.age = prof->age == 'x' ? (irand(0, 9) < 6 ? 'y' : 'm') : prof->age;
-        for (uint8_t w : prof->w) total += w;
     } else {
         n.age = irand(0, 9) < 5 ? 'y' : 'm';
     }
-    if (total > 0) {
-        int r = irand(1, total);
-        for (size_t k = 0; k < std::size(kAccentIds); ++k)
-            if ((r -= prof->w[k]) <= 0) {
-                n.accent = kAccentIds[k];
-                break;
-            }
-    } else {
-        static const char* fl[] = {"latino", "cuban", "haitian", "american", "southern", "african", "jamaican", "newyork"};
-        n.accent = fl[irand(0, int(std::size(fl)) - 1)];
-    }
-    n.bucket = n.accent + "_" + (n.male ? "m" : "f");
+    const gamevoice::VoiceClass* own = gamevoice::read(p, n.male, &n.voiceLate);
+    pickAccent(n, prof, own);
     n.named = prof && prof->named;
     if (n.named) loadMemory(n);
     logf("modele %016llX : %s", (unsigned long long)model, prof ? prof->role : "inconnu");
@@ -845,7 +882,9 @@ void hold(Npc& n) {
     // Aucune replique du jeu lancee pour la bouche. Garder les gestes disponibles.
 }
 
+void ownGroup(Npc& n);  // actions.inc
 void letGo(Npc& n, bool wander) {
+    ownGroup(n);
     n.aggro = n.defend = n.copHunter = n.hurry = n.slow = n.stayInCar = n.fists = false;
     n.foe = Entity{};
     n.queue.clear();
@@ -1549,6 +1588,7 @@ std::vector<uint32_t> posePool(const Npc& n) {
 // En parlant : gestes de conversation du jeu (mains, epaules, tete) choisis selon l'humeur, l'un apres l'autre.
 #include "talkclips.inc"
 void playClip(const Ped& p, uint32_t dict, uint32_t clip, int ms);
+void stopClip(const Ped& p, uint32_t dict, uint32_t clip);
 int g_gestFails = 0;  // dictionnaires de gestes jamais charges : au bout de 3, retour aux attitudes
 uint8_t moodBit(const std::string& m) {
     if (m == "happy" || m == "amused" || m == "flirty") return 2;
@@ -1575,6 +1615,7 @@ void talkGesture(Npc& n, uint64_t t, bool talking) {
             recent.push_back(n.lastGest);
             if (recent.size() > 8) recent.pop_front();
             n.gestUntil = t + c.ms + uint64_t(irand(150, 700));
+            n.gestEnd = t + c.ms, n.gestDone = true;
             logf("geste conversation : %08X (%s)", c.clip, n.mood.c_str());
         }
         n.gestWant = 0;
@@ -1598,6 +1639,26 @@ void talkGesture(Npc& n, uint64_t t, bool talking) {
     const int i = ok[size_t(irand(0, int(ok.size()) - 1))];
     vh::invoke<void>(id::REQUEST_ANIM_DICT, kTalkClips[i].dict);
     n.gestWant = i + 1, n.gestReq = t;
+}
+
+// Le jeu n'arrete pas un geste tout seul : sans ca le PNJ restait fige dans le dernier. Le geste s'arrete a sa duree, ou un peu
+// apres la fin de la voix ; puis, une fois silencieux, il se remet debout normalement.
+void endGesture(Npc& n, uint64_t t, bool talking) {
+    if (talking) n.talkAt = t;
+    const bool quiet = !talking && t - n.talkAt > 1200;
+    if (n.gestEnd && (t >= n.gestEnd || quiet)) {
+        n.gestEnd = 0;
+        if (n.lastGest >= 0) stopClip(n.ped, kTalkClips[n.lastGest].dict, kTalkClips[n.lastGest].clip);
+    }
+    if (!n.gestDone || !quiet || t < n.emoteUntil) return;
+    n.gestDone = false;
+    // seulement s'il discute sans rien faire d'autre : une vraie action garde ses taches
+    if ((n.mode != Mode::Listening && n.mode != Mode::Thinking) || n.chain != Npc::Chain::None || n.foe.valid() || n.aggro || n.defend ||
+        n.posted > t || n.pose || !n.poseOk || !alive(n.ped) || inVehicle(n.ped))
+        return;
+    vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
+    vh::invoke<void>(id::TASK_TURN_PED_TO_FACE_ENTITY, n.ped, me(), 15000, 0.f, 0.f, 0.f);
+    logf("gestes de %s : arretes, il a fini de parler", n.name.c_str());
 }
 
 void talkPose(Npc& n, uint64_t t, bool talking) {
@@ -1647,14 +1708,57 @@ void talkPose(Npc& n, uint64_t t, bool talking) {
     logf("attitude de %s (%s) : %08X", n.name.c_str(), n.mood.c_str(), h);
 }
 
+// Combien de temps il garde une animation demandee. Attendre et monter la garde sont des ordres : ils durent.
+uint64_t scenarioTime(const std::string& act) {
+    for (const char* a : {"wait", "guard", "police_guard", "direct_traffic"})
+        if (act == a) return 600000;
+    for (const char* a : {"sit", "sit_seat", "lie_down", "sunbathe", "sleep", "pass_out", "meditate", "yoga", "read", "fish", "laptop", "lean_wall", "use_nearby"})
+        if (act == a) return 90000;
+    for (const char* a : {"cheer", "check_map", "selfie", "photo", "vomit", "kneel", "golf", "flirt", "stressed", "take_notes", "binoculars", "make_it_rain", "arms_crossed", "gang_pose", "stretch"})
+        if (act == a) return 15000;
+    return 45000;
+}
+// Le chronometre d'une animation demandee : au bout, il s'arrete et retourne a la discussion (ou a sa vie si elle est finie).
+void endScenario(Npc& n, uint64_t t, bool talking) {
+    if (n.scenHard && t >= n.scenHard) {
+        n.scenHard = 0;
+        if (n.mode == Mode::Listening && n.chain == Npc::Chain::None && !inVehicle(n.ped) && vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE)) {
+            logf("animation %s de %s : toujours la, arret force", n.scenAct.c_str(), n.name.c_str());
+            vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, TRUE, FALSE);
+        }
+    }
+    if (n.mode != Mode::Scenario) {
+        n.scenEnd = 0;
+        return;
+    }
+    if (!n.scenEnd) n.scenEnd = t + scenarioTime(n.scenAct);
+    if (t < n.scenEnd || talking || n.chain != Npc::Chain::None || !alive(n.ped)) return;
+    n.scenEnd = 0, n.scenCheck = 0, n.scenTry.clear();
+    n.mode = Mode::Listening, n.poseOk = true;
+    n.scenHard = t + 5000, n.posted = t + 6000;  // il ne repart qu'apres le controle
+    vh::invoke<void>(id::SET_PED_KEEP_TASK, n.ped, FALSE);
+    vh::invoke<void>(id::CLEAR_PED_TASKS, n.ped, FALSE, FALSE);
+    logf("animation %s de %s : temps ecoule, il s'arrete", n.scenAct.c_str(), n.name.c_str());
+}
+
+void gestureInstead(Npc& n, const char* act);  // living.inc
 // Animation demandee : si le jeu ne l'a pas lancee au bout de 3 s, il essaie la suivante (autre variante, puis la plus
 // proche : une autre danse, des etirements...).
 void scenarioTick(Npc& n, uint64_t t) {
     if (!n.scenCheck || t < n.scenCheck) return;
     n.scenCheck = 0;
     if (!(n.mode == Mode::Scenario || n.emoteUntil > t) || !alive(n.ped)) return;
-    if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE)) return logf("animation %s de %s : en cours", n.scenAct.c_str(), n.name.c_str());
-    if (n.scenTry.empty()) return logf("animation %s de %s : le jeu refuse toutes les variantes", n.scenAct.c_str(), n.name.c_str());
+    if (vh::invoke<bool>(id::IS_PED_USING_ANY_SCENARIO, n.ped, FALSE)) {
+        if (n.mode == Mode::Scenario) n.scenEnd = t + scenarioTime(n.scenAct);  // le chronometre part quand le jeu la joue vraiment
+        return logf("animation %s de %s : en cours", n.scenAct.c_str(), n.name.c_str());
+    }
+    if (n.scenTry.empty()) {
+        logf("animation %s de %s : le jeu refuse toutes les variantes", n.scenAct.c_str(), n.name.c_str());
+        if (n.mode == Mode::Scenario) n.mode = Mode::Listening;
+        else n.emoteUntil = t;  // il suivait : il reprend
+        if (n.scenAct == "cheer") gestureInstead(n, "thumbs_up");
+        return;
+    }
     const uint32_t h = n.scenTry.front();
     n.scenTry.erase(n.scenTry.begin());
     if (inVehicle(n.ped)) vh::invoke<void>(id::TASK_LEAVE_ANY_VEHICLE, n.ped, 0, 0);
@@ -1664,12 +1768,21 @@ void scenarioTick(Npc& n, uint64_t t) {
     logf("animation %s de %s : refusee par le jeu, essai de %08X", n.scenAct.c_str(), n.name.c_str(), h);
 }
 
+#ifdef LV_BENCH
+uint64_t g_benchTalk = 0;  // le banc n'a pas de voix : il fait comme si, jusqu'a cette heure
+#endif
 // Corps des PNJ : attitude pendant la discussion, animations demandees verifiees.
 void updateBodies() {
     const uint64_t t = now();
     for (Npc& n : g_npcs) {
         if (!exists(n.ped)) continue;
-        talkPose(n, t, g_player.speaking(audioKey(n.ped)));
+        bool talking = g_player.speaking(audioKey(n.ped));
+#ifdef LV_BENCH
+        talking = talking || t < g_benchTalk;
+#endif
+        endGesture(n, t, talking);
+        endScenario(n, t, talking);
+        talkPose(n, t, talking);
         scenarioTick(n, t);
     }
 }
@@ -1825,6 +1938,12 @@ void onReply(Ped who, const Reply& r0, bool greet, int used, uint64_t ms, bool s
     Reply r = r0;
     matchDance(r);
     Npc* m = findNpc(who);
+    if (m && !spoken)  // il n'annonce pas plus d'argent qu'il n'en a sur lui
+        for (const Act& a : r.acts)
+            if (a.name == "give_money" && a.n > m->wallet) {
+                const std::string from = std::to_string(a.n), to = std::to_string(std::max(0, m->wallet));
+                if (const size_t at = r.say.find(from); at != std::string::npos) r.say.replace(at, from.size(), to);
+            }
     const bool groq = !groqModel.empty();
     g_tokIn += uint64_t(r.inTokens), g_tokOut += uint64_t(r.outTokens);
     if (!groq) {  // Groq : gratuit
@@ -1870,7 +1989,7 @@ void onReply(Ped who, const Reply& r0, bool greet, int used, uint64_t ms, bool s
     }
     // une vraie action (mains en l'air, s'asseoir, suivre...) garde sa propre animation ; parler seulement : attitude
     bool talkOnly = true;
-    for (const Act& a : r.acts) talkOnly = talkOnly && (a.name == "talk_to" || a.name == "none" || a.name == "smirk" || a.name.empty());
+    for (const Act& a : r.acts) talkOnly = talkOnly && (a.name == "talk_to" || a.name == "none" || a.name == "smirk" || isSmile(a.name) || a.name.empty());
     m->poseOk = talkOnly;
     if (talkOnly && m->emoteUntil <= now()) m->poseAt = 0;
     if (!talkOnly) m->pose = 0;
@@ -1894,6 +2013,7 @@ void sendTurn(Npc& n, const std::vector<int16_t>* pcm, const std::string& typed,
 #ifdef LV_BENCH
     return logf("BANC l'IA n'est pas appelee (%s) : %s", n.name.c_str(), typed.c_str());  // les essais ne depensent aucun quota
 #endif
+    lateVoice(n);
     TurnIn in;
     in.who = n.ped;
     in.greet = greet;
@@ -3250,12 +3370,10 @@ void drawThinking() {
 // Voix dans l'espace : les oreilles sont a la tete du joueur, tournees comme la camera (ce qui est a gauche de l'ecran
 // s'entend a gauche) ; chaque PNJ parle depuis sa bouche. Angles de camera : la methode du mode zombie.
 // ---------------------------------------------------------------------------------------------------------------
-int g_rotDeg = -1;  // angles de la camera : -1 inconnu, 0 radians, 1 degres
+#include "camdir.h"
+camdir::Unit g_camUnit;
 
-float angleGap(float a, float b) {
-    float d = std::fmod(std::fabs(a - b), 6.2831853f);
-    return d > 3.14159265f ? 6.2831853f - d : d;
-}
+float angleGap(float a, float b) { return camdir::gap(a, b); }
 
 // Force de la voix d'un PNJ qui parle (le ton lui-meme vient de Qwen, qui recoit l'humeur) :
 // - crie (plus fort, porte 2x plus loin) : en colere, apeure, en combat, en fuite, ou loin du joueur (> 14 m) ;
@@ -3325,30 +3443,12 @@ void updateVoices3d() {
     const Vector3 cp = vh::invoke<Vector3>(id::GET_FINAL_RENDERED_CAM_COORD);
     const Vector3 cr = vh::invoke<Vector3>(id::GET_FINAL_RENDERED_CAM_ROT, 2);
     const Vector3 pc = coords(p);
-    // unite des angles : deduite une fois en comparant a la direction camera -> joueur (3e personne)
-    float camToMe = 0.f;
-    bool haveRef = false;
+    // unite des angles : verifiee en continu, jamais pendant un chargement
     const float dx = pc.x - cp.x, dy = pc.y - cp.y;
-    if (dx * dx + dy * dy > 1.f) camToMe = std::atan2(-dx, dy), haveRef = true;
-    if (g_rotDeg < 0) {
-        if (std::fabs(cr.x) > 3.3f || std::fabs(cr.z) > 3.3f) g_rotDeg = 1;
-        else if (haveRef) {
-            const float eRad = angleGap(cr.z, camToMe), eDeg = angleGap(cr.z * 0.01745329f, camToMe);
-            if (eRad < 0.6f && eDeg > 1.2f) g_rotDeg = 0;
-            else if (eDeg < 0.6f && eRad > 1.2f) g_rotDeg = 1;
-        }
-        if (g_rotDeg >= 0) logf("camera : angles en %s", g_rotDeg ? "degres" : "radians");
-    }
-    float yaw = camToMe, pitch = 0.f;
-    if (g_rotDeg >= 0) {
-        const float k = g_rotDeg ? 0.01745329f : 1.f;
-        yaw = cr.z * k, pitch = cr.x * k;
-    } else if (!haveRef) {
-        return;
-    }
-    const float f[3] = {-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)};
-    const float r[3] = {std::cos(yaw), std::sin(yaw), 0.f};
-    const float u[3] = {r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]};
+    if (!vh::invoke<bool>(id::IS_SCREEN_FADED_OUT) && g_camUnit.see(cr.x, cr.z, std::atan2(-dx, dy), std::sqrt(dx * dx + dy * dy)))
+        logf("camera : angles en %s", g_camUnit.degrees ? "degres" : "radians");
+    float f[3], u[3];
+    camdir::ears(g_camUnit.radians(cr.z), g_camUnit.radians(cr.x), f, u);
     g_player.setListener(pc.x, pc.y, pc.z + 0.6f, f[0], f[1], f[2], u[0], u[1], u[2]);
     const uint64_t t = now();
     static uint64_t last = t;
@@ -3433,7 +3533,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.8.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.9.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

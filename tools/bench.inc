@@ -12,6 +12,8 @@
 //   heure <h> / argent <n> / recherche <n> / arme <joueur|pnj> / degats <pnj|joueur> <pv>
 //   attaque / travail <poste> / sale <n> / feu mortel      le dernier passant attaque ; poste du PNJ ; argent sale ; joueur mortel
 //   dit <actions> [tgt=] [car=] [n=] [place=...]          la reponse de l'IA : "dit blackjack n=100"
+//   parole <secondes>                                     il fait les gestes de quelqu'un qui parle
+//   parle / phrase <texte>                               il a discute avec le joueur ; la phrase du joueur pour le prochain "dit"
 //   touche <lettre> <ms>           une vraie touche du clavier
 //   suit <secondes>                note ce que fait le PNJ ; finit plus tot quand son action est terminee
 //   pause <secondes> / photo <nom> / camera <pnj|joueur|non> / marche <m>
@@ -29,7 +31,7 @@ constexpr uint64_t NEW_LOAD_SCENE_START_SPHERE = 0x40D0E830AEC0755Aull, NEW_LOAD
 Ped g_who;                    // le PNJ des actions
 std::vector<Ped> g_made;      // gens crees par le banc
 std::vector<Vehicle> g_cars;  // voitures creees par le banc
-std::string g_label;
+std::string g_label, g_heard;
 int g_cam = 0;
 Entity g_camOn;
 
@@ -142,7 +144,7 @@ void cameraTick() {
 
 void answer(const std::string& line) {  // comme une reponse de l'IA
     Reply r;
-    r.ok = true, r.say = "...", r.heard = "banc";
+    r.ok = true, r.say = "...", r.heard = g_heard.empty() ? "banc" : g_heard, g_heard.clear();
     std::string acts = line;
     for (const char* key : {" tgt=", " car=", " n=", " place="}) {
         const size_t at = acts.find(key);
@@ -295,6 +297,15 @@ void run(const std::string& line) {
     } else if (c == "volant" && !g_cars.empty()) {
         vh::invoke<void>(id::SET_PED_INTO_VEHICLE, word(1) == "joueur" ? p : g_who, g_cars.back(), int(num(2, -1.f)));
         WAIT(700);
+    } else if (c == "parle") {  // il vient de discuter avec le joueur, sans rien promettre
+        Npc& n = meet(g_who);
+        n.hist.push_back({"salut", "{}"}), n.lastTalk = now(), n.mode = Mode::Listening;
+    } else if (c == "parole") {  // comme s'il parlait pendant <secondes>
+        g_benchTalk = now() + uint64_t(num(1, 5) * 1000.f);
+        Npc& n = meet(g_who);
+        n.lastTalk = now(), n.mode = Mode::Listening, n.poseOk = true, n.poseAt = 0;
+    } else if (c == "phrase") {  // ce que le joueur a dit, pour la prochaine ligne "dit"
+        g_heard = line.substr(7);
     } else if (c == "sort") {
         vh::invoke<void>(id::TASK_LEAVE_ANY_VEHICLE, word(1) == "joueur" ? p : g_who, 0, 0);
         WAIT(2500);

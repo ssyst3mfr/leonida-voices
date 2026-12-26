@@ -114,6 +114,7 @@ void freeCaptive(const char* why, bool flees = true) {
     if (!c.ped.valid()) return;
     logf("otage libere : %s", why);
     if (!alive(c.ped)) return;
+    if (Npc* m = findNpc(c.ped); m && c.by == me()) m->posted = 0, m->mode = Mode::Gone, m->lastTalk = now();
     if (safe<bool>(id::IS_ENTITY_ATTACHED, c.ped) && !inVehicle(c.ped)) safe<void>(id::DETACH_ENTITY, c.ped, TRUE, TRUE);
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, c.ped, FALSE);
     if (inVehicle(c.ped)) vh::invoke<void>(id::TASK_LEAVE_ANY_VEHICLE, c.ped, 0, 0);
@@ -187,6 +188,19 @@ void kidnapJob(Ped ped, Ped t, Vehicle car) {
                nameOf(ped).c_str()), 7000);
     // il s'assoit a cote de lui si la voiture n'est pas a quelqu'un d'autre
     if (const int s = freePassengerSeat(car); s >= 0 && !inVehicle(ped)) enterVehicle(ped, car, s, true), WAIT(6000);
+}
+// L'otage du joueur appelle sa famille, puis reprend sa place (mains en l'air, ou derriere le joueur s'il l'emmene).
+void familyCallJob(Ped o) {
+    WAIT(1500);
+    if (downed(o) || g_captive.ped != o || inVehicle(o)) return;
+    stopTask(o);
+    vh::invoke<void>(id::TASK_START_SCENARIO_IN_PLACE_HASH, o, joaat("stand_cellphone"), -1, TRUE, 0u, -1.0f, FALSE);
+    WAIT(7000);
+    if (downed(o) || g_captive.ped != o) return;
+    stopTask(o);
+    Npc* n = findNpc(o);
+    if (n && n->mode == Mode::Following) startFollow(*n);
+    else vh::invoke<void>(id::TASK_HANDS_UP, o, 600000, me(), -1, 0);
 }
 // La famille depose l'argent : un point sur la carte, dix minutes, parfois un piege.
 void ransomJob(int amount) {
@@ -425,7 +439,7 @@ void fightSlow(uint64_t t) {  // toutes les 2 s
     if (g_captive.ped.valid()) {
         if (!alive(g_captive.ped)) g_captive = Captive{}, removeMarks("ransom");
         else if (dist(coords(g_captive.ped), pc) > 350.f && !g_captive.ransom) freeCaptive("trop loin");
-        else if (const Npc* m = findNpc(g_captive.ped); m && (m->mode == Mode::Gone || m->mode == Mode::Following)) freeCaptive("relache par le joueur", m->mode == Mode::Gone);
+        else if (const Npc* m = findNpc(g_captive.ped); m && (m->mode == Mode::Gone || (m->mode == Mode::Following && g_captive.by != p))) freeCaptive("relache par le joueur", m->mode == Mode::Gone);
     }
 }
 
@@ -556,8 +570,19 @@ bool fightAct(Npc& n, const Act& r) {
         runJob(n, "kidnap", 75000, [t, use](Ped ped) { kidnapJob(ped, t, use); });
         return true;
     }
-    if (a == "ransom") {
+    if (a == "be_hostage") {  // le joueur prend en otage celui a qui il parle
+        calm(n);
+        stopTask(ped);
+        capture(ped, p, false);
+        n.mode = Mode::Listening, n.postAct.clear(), n.posted = now() + 900000;  // il ne repart pas tout seul
+        vh::invoke<void>(id::TASK_HANDS_UP, ped, 600000, p, -1, 0);
+        note(ped, "the player is holding you hostage");
+        if (r.n <= 0) return true;
+    }
+    if (a == "go_free") return freeCaptive("relache par le joueur"), true;
+    if (a == "ransom" || a == "be_hostage") {
         if (g_captive.ransom) return true;
+        if (g_captive.ped == ped) longJob([ped] { familyCallJob(ped); });
         const int amount = std::clamp(r.n > 0 ? r.n : irand(8, 25) * 100, 100, 5000);  // au-dela, la famille ne peut pas
         g_captive.ransom = amount;
         tell(T3("%s calls the family...", "%s appelle la famille...", "%s aileyi arıyor..."), n.name);
