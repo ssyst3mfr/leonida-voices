@@ -22,6 +22,10 @@ https://github.com/user-attachments/assets/8a534c28-b116-4a2f-94f1-09f159596459
 </p>
 
 <p align="center">
+  <a href="https://ko-fi.com/ssyst3m" title="You want to support me? Buy me a coffee"><img src="docs/images/button-support-en.png" alt="You want to support me? Buy me a coffee" width="49%"></a>
+</p>
+
+<p align="center">
   <b>English</b> &nbsp;·&nbsp; <a href="README.fr.md">Français</a>
 </p>
 
@@ -552,6 +556,10 @@ them. Use mods offline only, at your own risk. Licence: [GPL-3.0](LICENSE).</sub
 
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices" title="Click Star at the top right of the page"><img src="docs/images/button-star-en.png" alt="Leave a star on GitHub" width="49%"></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/ssyst3m" title="You want to support me? Buy me a coffee"><img src="docs/images/button-support-en.png" alt="You want to support me? Buy me a coffee" width="49%"></a>
 </p>
 
 <p align="center"><sub>GTA6-Mods.io: gta6mods-514f5621fb49</sub></p>

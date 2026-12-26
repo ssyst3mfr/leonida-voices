@@ -22,6 +22,10 @@ https://github.com/user-attachments/assets/8a534c28-b116-4a2f-94f1-09f159596459
 </p>
 
 <p align="center">
+  <a href="https://ko-fi.com/ssyst3m" title="Tu veux me soutenir ? Paie-moi un café"><img src="docs/images/button-support-fr.png" alt="Tu veux me soutenir ? Paie-moi un café" width="49%"></a>
+</p>
+
+<p align="center">
   <a href="README.md">English</a> &nbsp;·&nbsp; <b>Français</b>
 </p>
 
@@ -562,4 +566,8 @@ ni approuvé par eux. Utilise les mods hors ligne uniquement, à tes risques. Li
 
 <p align="center">
   <a href="https://github.com/ssyst3mfr/leonida-voices" title="Clique sur Star en haut à droite de la page"><img src="docs/images/button-star-fr.png" alt="Mets une étoile sur GitHub" width="49%"></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/ssyst3m" title="Tu veux me soutenir ? Paie-moi un café"><img src="docs/images/button-support-fr.png" alt="Tu veux me soutenir ? Paie-moi un café" width="49%"></a>
 </p>
