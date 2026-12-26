@@ -12,5 +12,5 @@ if not exist build mkdir build
 set VH=third_party\vicehook
 lib /nologo /def:%VH%\ViceHook.def /machine:x64 /out:build\ViceHook.lib >nul || exit /b 1
 cl /nologo /O2 /MT /DNOMINMAX /DWIN32_LEAN_AND_MEAN /utf-8 /W3 /std:c++17 /EHsc /LD /I%VH%\sdk\inc /Fobuild\ /Fe:build\LeonidaVoices.asi src\voices.cpp ^
-  /link build\ViceHook.lib user32.lib ole32.lib xaudio2.lib crypt32.lib winhttp.lib || exit /b 1
+  /link build\ViceHook.lib user32.lib shell32.lib ole32.lib xaudio2.lib crypt32.lib winhttp.lib || exit /b 1
 echo OK

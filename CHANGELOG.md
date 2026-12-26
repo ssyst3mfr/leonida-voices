@@ -2,6 +2,12 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.9.1] — 2026-12-26
+
+### Added
+
+- "Support me: buy me a coffee" in the F3 menu and in the Setup: it opens ko-fi.com/ssyst3m in your browser. The mod stays free, nothing is locked.
+
 ## [1.9.0] — 2026-12-26
 
 ### Changed

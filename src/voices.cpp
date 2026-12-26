@@ -10,6 +10,8 @@
 // Mode "Local (PC)" : Whisper + Qwen3-TTS tournent sur la carte graphique (service/server.py, local*.inc) ; Gemini
 // ne recoit que du texte et la reponse est dite phrase par phrase pendant qu'elle s'ecrit.
 #include <windows.h>
+#include <objbase.h>
+#include <shellapi.h>
 #include <share.h>
 
 #include <algorithm>
@@ -2370,9 +2372,40 @@ const char* yesNo(bool on) { return on ? T3("Yes", "Oui", "Evet") : T3("No", "No
 
 std::string micTestLabel() { return T3("Test the mic (3 s then playback)", "Tester le micro (3 s puis r\xC3\xA9\xC3\xA9" "coute)", "Mikrofonu dene (3 sn, sonra dinlet)"); }
 
+// Page de soutien : s'ouvre dans le navigateur, hors de la fibre du jeu ; si Windows refuse, le lien va dans le presse-papiers.
+constexpr const wchar_t* kSupportUrl = L"https://ko-fi.com/ssyst3m";
+
+void openSupport() {
+    status(T3("Thank you! The page opens in your browser: ko-fi.com/ssyst3m", "Merci ! La page s'ouvre dans ton navigateur : ko-fi.com/ssyst3m",
+              "Te\xC5\x9F" "ekk\xC3\xBCrler! Sayfa taray\xC4\xB1" "c\xC4\xB1nda a\xC3\xA7\xC4\xB1l\xC4\xB1yor: ko-fi.com/ssyst3m"), 8000);
+    AllowSetForegroundWindow(ASFW_ANY);
+    post([] {
+        const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        const bool ok = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", kSupportUrl, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+        if (SUCCEEDED(co)) CoUninitialize();
+        bool copied = false;
+        if (!ok && OpenClipboard(nullptr)) {
+            EmptyClipboard();
+            const size_t n = (wcslen(kSupportUrl) + 1) * sizeof(wchar_t);
+            if (HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, n)) {
+                memcpy(GlobalLock(g), kSupportUrl, n);
+                GlobalUnlock(g);
+                copied = SetClipboardData(CF_UNICODETEXT, g) != nullptr;
+                if (!copied) GlobalFree(g);
+            }
+            CloseClipboard();
+        }
+        logf("page de soutien : %s", ok ? "ouverte" : copied ? "refusee, lien copie" : "refusee");
+    });
+}
+
 std::vector<Row> rows() {
     std::vector<Row> r;
     r.push_back({T3("Mod enabled", "Mod actif", "Mod a\xC3\xA7\xC4\xB1k"), yesNo(C.enabled), [](int) { C.enabled = !C.enabled, saveConfig(); }});
+    r.push_back({T3("Support me: buy me a coffee", "Me soutenir : paie-moi un caf\xC3\xA9", "Bana destek ol: bir kahve \xC4\xB1smarla"), "", [](int d) {
+                     if (!d) g_menuOpen = false, openSupport();
+                 }});
+    r.back().hint = T3("Opens ko-fi.com/ssyst3m in your browser", "Ouvre ko-fi.com/ssyst3m dans ton navigateur", "Taray\xC4\xB1" "c\xC4\xB1nda ko-fi.com/ssyst3m a\xC3\xA7\xC4\xB1l\xC4\xB1r");
     r.push_back(section("INTELLIGENCE ARTIFICIELLE", "ARTIFICIAL INTELLIGENCE", "YAPAY ZEKA"));
     r.push_back({T3("AI priority", "Priorit\xC3\xA9 IA", "Yapay zeka \xC3\xB6nceli\xC4\x9Fi"), C.aiOrder ? "Groq \xE2\x86\x92 Gemini" : "Gemini \xE2\x86\x92 Groq", [](int) {
                      C.aiOrder = 1 - C.aiOrder;
@@ -3533,7 +3566,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.9.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.9.1 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

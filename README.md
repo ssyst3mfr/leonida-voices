@@ -162,8 +162,8 @@ If you installed the service elsewhere, also copy the new `server.py` and `fastl
 downloads what is missing.
 
 1. From the [latest release](https://github.com/ssyst3mfr/leonida-voices/releases/latest), download the zip for your graphics card:
-   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.9.0-NVIDIA.zip`**
-   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.9.0-other-cards-AMD.zip`**
+   - **NVIDIA** (RTX 20 series or newer): **`LeonidaVoices-v1.9.1-NVIDIA.zip`**
+   - **AMD, Intel or older NVIDIA**: **`LeonidaVoices-v1.9.1-other-cards-AMD.zip`**
 2. Close the game.
 3. Open the zip and copy **the contents of its `mods` folder** into the `mods` folder next to `vodka.exe`
    (create it if it does not exist). If you already have a `ViceHook.dll` from another mod, you can keep yours.

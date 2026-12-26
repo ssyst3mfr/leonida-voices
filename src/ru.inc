@@ -1,6 +1,10 @@
 // Textes russes (language=ru). Cle : le texte anglais exact passe a T3 ; un texte absent reste en anglais.
 // Memes %s, %d... dans le meme ordre que l'anglais (tools\test_russian.py le verifie).
 const struct { const char *en, *ru; } kRu[] = {
+    // soutien
+    {"Thank you! The page opens in your browser: ko-fi.com/ssyst3m", "Спасибо! Страница открывается в браузере: ko-fi.com/ssyst3m"},
+    {"Support me: buy me a coffee", "Поддержать меня: угостить кофе"},
+    {"Opens ko-fi.com/ssyst3m in your browser", "Откроет ko-fi.com/ssyst3m в браузере"},
     // actions.inc
     {"%s arrested the suspect", "%s задерживает подозреваемого"},
     {"%s gives you $%d (wallet: $%lld)", "%s даёт тебе $%d (в кошельке: $%lld)"},
