@@ -120,7 +120,7 @@ bool districtCoords(const std::string& said, Vector3* out) {
     static const char* syn[][2] = {{"aeroport", "aeroporto"}, {"airport", "aeroporto"}, {"marais", "pantano"}, {"swamp", "pantano"},
                                    {"centre", "centro"}, {"downtown", "centro"}, {"chantier", "estaleiro"}, {"shipyard", "estaleiro"},
                                    {"sud", "lado sul"}, {"south side", "lado sul"}, {"sable", "areias"}, {"sands", "areias"},
-                                   {"havana", "little cuba"}, {"cuba", "little cuba"}, {"plage", "beach"}};
+                                   {"havana", "little cuba"}, {"cuba", "little cuba"}, {"plage", "beach"}, {"praia", "beach"}};
     std::string q = " " + simplify(said) + " ";
     for (const auto& sy : syn)
         if (q.find(sy[0]) != std::string::npos) q += std::string(" ") + sy[1] + " ";
@@ -1154,7 +1154,7 @@ void fixMoney(const Npc& n, const std::string& heard, std::vector<Act>& acts);  
 bool hasWord(const std::string& s, std::initializer_list<const char*> words);     // more.inc
 // "Emmene-moi a Ocean Beach" et l'IA repond "waypoint" (ou rien) : le quartier que le joueur a dit l'emporte.
 void fixPlace(const Npc& n, const std::string& heard, std::vector<Act>& acts) {
-    if (hasWord(heard, {"gps", "waypoint", "marker", "repère", "point sur la carte", "işaret", "метк"})) return;
+    if (hasWord(heard, {"gps", "waypoint", "marker", "repère", "point sur la carte", "işaret", "marcador", "ponto no mapa", "ponto marcado", "marquei", "метк"})) return;
     const std::string said = placeHeard(heard);
     if (said.empty()) return;
     for (Act& a : acts) {

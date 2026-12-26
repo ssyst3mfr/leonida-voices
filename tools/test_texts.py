@@ -1,6 +1,6 @@
-"""Verifie src/ru.inc : chaque texte anglais affiche a son texte russe, avec les memes %s, %d... dans le meme ordre.
+"""Verifie src/ru.inc et src/pt.inc : chaque texte anglais affiche a sa traduction, avec les memes %s, %d... dans le meme ordre.
 
-    py tools/test_russian.py
+    py tools/test_texts.py
 """
 import re
 import sys
@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src"
-TABLE = SRC / "ru.inc"
 
 # Fonctions qui affichent un texte -> place du texte anglais dans leurs arguments.
 FUNCS = {"T3": 0, "section": 1, "say": 1, "relation": 2, "setRel": 2, "keyRow": 1, "padRow": 1}
@@ -16,14 +15,15 @@ FUNCS = {"T3": 0, "section": 1, "say": 1, "relation": 2, "setRel": 2, "keyRow": 
 PASSED = {"en", "e", "enT", "len"}
 # Textes ranges dans une structure : expression passee a T3 -> fonction qui les lit (plus bas).
 STRUCTS = {"it->second.en": "relation_names", "k.en": "key_names", "p.en": "place_texts"}
-# Les seuls textes russes qui peuvent rester identiques a l'anglais, sans cyrillique.
-SAME = {"Windows"}
+CYRILLIC = re.compile("[А-Яа-яЁё]")
+# Fichier -> tableau, oui et non, textes qui peuvent rester identiques a l'anglais, lettres obligatoires.
+TABLES = {"ru.inc": ("kRu", ("Да", "Нет"), {"Windows"}, CYRILLIC),
+          "pt.inc": ("kPt", ("Sim", "Não"), {"Windows", "Local (PC)", "NPCS", "Normal", "Mouse %d", " (ex)"}, re.compile(""))}
 
 TOKEN = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|//[^\n]*|/\*.*?\*/', re.S)
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 ARRAY = re.compile(r"(\w+)\[[^\[\]]*\]")
 SPEC = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?[A-Za-z%]")
-CYRILLIC = re.compile("[А-Яа-яЁё]")
 ESCAPES = {"n": b"\n", "t": b"\t", '"': b'"', "'": b"'", "\\": b"\\"}
 
 
@@ -160,7 +160,7 @@ def used_texts(problems):
     """Texte anglais -> premier endroit ou il est affiche."""
     used = {}
     for path in sorted(SRC.iterdir()):
-        if path.suffix not in (".cpp", ".h", ".inc") or path == TABLE:
+        if path.suffix not in (".cpp", ".h", ".inc") or path.name in TABLES:
             continue
         s = strip_comments(path.read_text(encoding="utf-8"))
         for m in re.finditer(r"\b(" + "|".join(FUNCS) + r")\(", s):
@@ -185,26 +185,27 @@ def used_texts(problems):
     return used
 
 
-def table():
-    """Les paires (anglais, russe) de ru.inc."""
-    s = strip_comments(TABLE.read_bytes().decode("utf-8"))
-    m = re.search(r"\bkRu\[\]\s*=\s*\{", s)
+def table(file, name):
+    """Les paires (anglais, traduction) de ce fichier."""
+    s = strip_comments((SRC / file).read_bytes().decode("utf-8"))
+    m = re.search(r"\b" + name + r"\[\]\s*=\s*\{", s)
     if s.startswith("\ufeff") or not m:
-        raise ParseError("ru.inc : BOM en trop, ou tableau kRu introuvable")
+        raise ParseError(f"{file} : BOM en trop, ou tableau {name} introuvable")
     pairs = []
     for row in split_args(s, m.end())[0]:
         if not row:
             continue  # virgule finale
         pair = [literal(x) for x in braces(row) or []]
         if len(pair) != 2 or None in pair:
-            raise ParseError("ru.inc : ligne illisible : " + row[:80])
+            raise ParseError(f"{file} : ligne illisible : " + row[:80])
         pairs.append(pair)
     return pairs
 
 
-def check():
+def check(file):
     problems = []
-    used, pairs = used_texts(problems), table()
+    name, yes_no, same, letters = TABLES[file]
+    used, pairs = used_texts(problems), table(file, name)
     ru = {}
     for en, text in pairs:
         if en in ru:
@@ -212,35 +213,39 @@ def check():
         ru[en] = text
     for en, place in used.items():
         if en not in ru:
-            problems.append(f"{place} : pas de russe pour {en!r}")
+            problems.append(f"{place} : pas de traduction pour {en!r}")
     for en, text in ru.items():
         if en not in used:
             problems.append(f"n'existe plus dans les sources : {en!r}")
         if SPEC.findall(en) != SPEC.findall(text):
             problems.append(f"%... differents : {en!r} -> {text!r}")
-        if en not in SAME and (text == en or not CYRILLIC.search(text)):
+        if en not in same and (text == en or not letters.search(text)):
             problems.append(f"pas traduit : {en!r} -> {text!r}")
         # les espaces du bord comptent : "   " = sous-ligne du menu, " (ex)" se colle au nom
         if [len(x) - len(x.lstrip()) for x in (en, en[::-1])] != [len(x) - len(x.lstrip()) for x in (text, text[::-1])]:
             problems.append(f"espaces du bord differents : {en!r} -> {text!r}")
     # le menu reconnait ses interrupteurs a ces deux mots (isToggle dans voices.cpp)
-    if [en for en, text in ru.items() if text in ("Да", "Нет")] != ["Yes", "No"]:
-        problems.append("« Да » et « Нет » : pour Yes et No, et pour eux seuls")
+    if [en for en, text in ru.items() if text in yes_no] != ["Yes", "No"]:
+        problems.append(f"{yes_no} : pour Yes et No, et pour eux seuls")
     return problems, len(ru)
 
 
-def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+def run(file):
     for attempt in range(3):
         try:
-            problems, count = check()
+            problems, count = check(file)
             break
         except (ParseError, ValueError, OSError) as e:  # un fichier est peut-etre en train d'etre enregistre
             problems, count = [f"lecture impossible : {e}"], 0
             if attempt < 2:
                 time.sleep(3)
-    print("\n".join(problems) if problems else f"OK, {count} texts")
+    print("\n".join(problems) if problems else f"OK, {file}: {count} texts")
     return bool(problems)
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    return any([run(file) for file in TABLES])
 
 
 if __name__ == "__main__":

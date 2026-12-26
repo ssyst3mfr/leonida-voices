@@ -1,6 +1,6 @@
 // Test hors du jeu de la saisie au clavier (issue #6) : pendant qu'on ecrit, les commandes du jeu sont coupees a
 // chaque passage ; apres Entree ou Echap, elles restent coupees tant que la touche est enfoncee, puis sont rendues.
-// Puis la langue russe (issue #7) : reglage, menu, consigne, memoire des PNJ, mots reconnus.
+// Puis le portugais et le russe (issue #7) : reglage, menu, consigne, memoire des PNJ, mots reconnus.
 // Et les raccourcis a la souris : appui, maintien, relachement, perte de la fenetre, reglage depuis le menu, noms.
 #define VICEHOOK_BUILDING
 #include "../src/voices.cpp"
@@ -114,6 +114,21 @@ static void russianTests() {
     CHECK(systemPrompt(LANG_FR).find("Reply in French") != std::string::npos && systemPrompt(LANG_EN).find("Reply in English") != std::string::npos);
     CHECK(voiceDescription("russian_m", LANG_RU).find("speaking Russian with") != std::string::npos);
     CHECK(std::string(T3("absent", "a", "b")) == "absent");  // texte oublie : anglais, jamais vide
+    std::vector<Row> pt;
+    C.lang = LANG_PT, pt = rows();
+    CHECK(pt.size() == en.size());
+    for (size_t i = 0; i < pt.size() && i < en.size(); ++i) {
+        CHECK(validUtf8(pt[i].label) && validUtf8(pt[i].value) && validUtf8(pt[i].hint));
+        if (textW(pt[i].label, 0.0178f) + textW(pt[i].value, 0.0162f) > 0.245f - 2 * 0.0105f - 0.010f)
+            ++g_failed, std::printf("ECHEC ligne trop longue : %s | %s\n", pt[i].label.c_str(), pt[i].value.c_str());
+        if (!en[i].hint.empty() && en[i].hint == pt[i].hint) ++g_failed, std::printf("ECHEC pas de portugais : %s\n", en[i].hint.c_str());
+    }
+    CHECK(voiceMode() == 2 && !trLocalFallback() && localVoiceName("cuban_f") == "pt_cuban_f" && langKey("cuban_f") == "pt:cuban_f");
+    CHECK(systemPrompt(LANG_PT).find("Reply in Brazilian Portuguese") != std::string::npos);
+    CHECK(voiceDescription("russian_m", LANG_PT).find("speaking Brazilian Portuguese with") != std::string::npos);
+    CHECK(std::string(T3("absent", "a", "b")) == "absent" && std::string(T3("Yes", "Oui", "Evet")) == "Sim");
+    CHECK(dance("Rebola aí") == "twerk" && dance("Dança um forró") == "dance_latin" && dance("Dança aí, rapaz") == "dance" && dance("Dança bem rapidinho") == "dance");
+    CHECK(dance("Dança rap, rapaz") == "dance_hiphop" && dance("Dança livre") == "dance" && dance("Dança feito bêbado") == "dance_drunk");
     C.lang = LANG_TR;
     CHECK(voiceMode() == 1 && trLocalFallback());
 

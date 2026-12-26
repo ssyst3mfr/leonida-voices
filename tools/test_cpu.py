@@ -31,7 +31,7 @@ import cpu  # noqa: E402
 logging.getLogger("lv").propagate = False
 logging.getLogger("lv").addHandler(logging.NullHandler())
 
-# ---- voix : tous les accents du mod, dans les deux langues, sans voix a licence non commerciale (jean, cosette)
+# ---- voix : tous les accents du mod, dans chaque langue, sans voix a licence non commerciale (jean, cosette)
 mod = (REPO / "src" / "voices.cpp").read_text(encoding="utf-8")
 table = mod[mod.index("const Accent kAccents[]"):]
 accents = set(re.findall(r'^    \{"(\w+)",', table[:table.index("\n};")], re.M))
@@ -194,6 +194,6 @@ down.clear()
 e = turn(["groq", "gemini"])
 assert e["final"]["provider"] == "gemini" and e["final"]["heard"] == 'Salut "toi"'
 assert "error" in turn(["groq"])
-assert "russe" not in str(json.loads(cpu.audio_body(BODY, WAV, "fr"))) and "Russian" in cpu.audio_body(BODY, WAV, "ru")
+assert "russe" not in str(json.loads(cpu.audio_body(BODY, WAV, "fr"))) and "Russian" in cpu.audio_body(BODY, WAV, "ru") and "Portuguese" in cpu.audio_body(BODY, WAV, "pt")
 tmp.cleanup()
 print("version AMD OK")

@@ -1,4 +1,4 @@
-"""Langues du service local (en, fr, tr, ru), sans modele, carte graphique ni reseau."""
+"""Langues du service local (en, fr, tr, ru, pt), sans modele, carte graphique ni reseau."""
 import ast
 import base64  # noqa: F401 (base64 a wave : utilises par le code extrait de server.py)
 import io  # noqa: F401
@@ -73,12 +73,12 @@ def wav_bytes(*args):
 # Whisper : langue demandee
 STT = Stt()
 STT.pipe = lambda audio, return_timestamps, generate_kwargs: asked.append(generate_kwargs["language"]) or {"text": " Привет. "}
-for lang in ("en", "fr", "tr", "ru"):
+for lang in ("en", "fr", "tr", "ru", "pt"):
     assert STT.transcribe([], lang) == "Привет."
-assert asked == ["english", "french", "turkish", "russian"], asked
+assert asked == ["english", "french", "turkish", "russian", "portuguese"], asked
 
 # Qwen : langue demandee, avec la voix de reference de cette langue
-for lang in ("en", "fr", "ru"):
+for lang in ("en", "fr", "ru", "pt"):
     for sex in "mf":
         d = VOICES / f"{lang}_italian_{sex}"
         d.mkdir(parents=True)
@@ -98,11 +98,11 @@ def clone(text, language, ref_audio, **kw):
 
 QWEN, PIPER = Qwen(), Piper()
 QWEN.model, QWEN.warm = SimpleNamespace(generate_voice_clone=clone), True
-for lang in ("en", "fr", "ru"):
+for lang in ("en", "fr", "ru", "pt"):
     used.clear()
     assert speak("Привет", f"{lang}_russian_f", lang, "f")[2] == "qwen"
     assert used == [f"{lang}_italian_f"], used  # voix demandee absente : meme langue, meme sexe
-assert asked == ["English", "French", "Russian"], asked
+assert asked == ["English", "French", "Russian", "Portuguese"], asked
 
 
 # Piper : service installe avant le russe (fr et en seulement), puis complet
@@ -128,6 +128,7 @@ def say(lang, sex="m", slow_until=0.0, slow=0):
 western = {("fr", "m"): "fr_FR-tom-medium", ("fr", "f"): "fr_FR-siwis-medium",
            ("en", "m"): "en_US-ryan-medium", ("en", "f"): "en_US-amy-medium"}
 russian = {("ru", "m"): "ru_RU-dmitri-medium", ("ru", "f"): "ru_RU-irina-medium"}
+portuguese = {("pt", "m"): "pt_BR-faber-medium"}  # pas de voix de femme chez Piper
 FOREVER = 10 ** 6
 install(*western.values())
 for sex in "mf":
@@ -140,8 +141,8 @@ for sex in "mf":
 assert PIPER.model("ru", "m") is None
 
 # fr et en : comme avant (chronometre court, puis Piper pendant 20 s) ; ru pareil une fois ses voix installees
-install(*russian.values())
-for (lang, sex), model in {**western, **russian}.items():
+install(*russian.values(), *portuguese.values())
+for (lang, sex), model in {**western, **russian, **portuguese}.items():
     PIPER = Piper()
     assert say(lang, sex)[:3] == ("qwen", f"{lang}_italian_{sex}", False)
     t0 = time.now
@@ -149,6 +150,8 @@ for (lang, sex), model in {**western, **russian}.items():
     assert engine == "piper" and slowed and "Piper pendant 20 s" in warned and time.now - t0 < 40, (engine, warned, time.now - t0)
     PIPER = Piper()
     assert say(lang, sex, slow_until=FOREVER)[:2] == ("piper", model + ".onnx")
+assert PIPER.model("pt", "f") is None  # femme : jamais la voix d'homme, Qwen a tout son temps
+assert say("pt", "f", slow=15)[:3] == ("qwen", "pt_italian_f", False) and say("pt", "f", slow_until=FOREVER)[0] == "qwen"
 assert PIPER.model("fr", "?").name == "fr_FR-tom-medium.onnx"
 
 # Qwen absent, voix russe pas installee : silence, jamais une autre langue
@@ -161,7 +164,7 @@ QWEN.model = model
 
 # install.ps1 telecharge chaque voix de Piper.MODELS
 script = (service / "install.ps1").read_text(encoding="utf-8")
-assert Piper.MODELS == {**western, **russian}
+assert Piper.MODELS == {**western, **russian, **portuguese}
 for m in Piper.MODELS.values():
     loc, who, quality = m.split("-")
     assert f'"{loc[:2]}/{loc}/{who}/{quality}/{m}"' in script, m

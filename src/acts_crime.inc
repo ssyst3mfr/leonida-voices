@@ -497,9 +497,9 @@ bool crimeAct(Npc& n, const Act& r) {
             uint32_t weapon;
             int price;
         };
-        static const Offer offers[] = {{{"smg", "submachine", "uzi", "mitraillette", "hafif", "пистолет-пулем"}, 0x9B877501u, 900},
-                                       {{"shotgun", "pompe", "pump", "pompalı", "дробовик"}, 0x2E40179Cu, 1200},
-                                       {{"rifle", "assault", "assaut", "ak", "tüfek", "винтовк", "автомат"}, 0x5DD5E66Du, 2200},
+        static const Offer offers[] = {{{"smg", "submachine", "uzi", "mitraillette", "hafif", "metralh", "пистолет-пулем"}, 0x9B877501u, 900},
+                                       {{"shotgun", "pompe", "pump", "pompalı", "escopeta", "espingarda", "дробовик"}, 0x2E40179Cu, 1200},
+                                       {{"rifle", "assault", "assaut", "ak", "tüfek", "fuzil", "винтовк", "автомат"}, 0x5DD5E66Du, 2200},
                                        {{"pistol", "gun", "flingue", "pistolet", "tabanca", "handgun", "пистолет", "ствол"}, 0x362C337Eu, 350}};
         const Offer* o = nullptr;
         for (const Offer& x : offers)

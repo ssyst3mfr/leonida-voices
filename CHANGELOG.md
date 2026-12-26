@@ -2,6 +2,18 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.10.0] — 2026-12-26
+
+### Added
+
+- **Portuguese** (Brazilian): `language=pt`, or **NPC language → Português** in F3. The menu, the notifications and the NPCs' answers are in
+  Portuguese, and you talk to them in Portuguese. It works with the Gemini, local and Windows voices.
+- Local voices: Qwen3-TTS speaks Portuguese on NVIDIA cards, Pocket TTS on the processor (AMD version, ~360 MB more), and Piper has a male backup voice.
+  If the local voices are already installed, click **Update** in the Setup or run `install.bat` again.
+- The Setup creates the accent voices in Portuguese too.
+
+Not tested in game yet, and not reviewed by a native speaker: corrections are welcome in `src/pt.inc`.
+
 ## [1.9.1] — 2026-12-26
 
 ### Added

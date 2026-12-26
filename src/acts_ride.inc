@@ -57,7 +57,7 @@ bool awaitPlayer(const Ped& ped, const char* act, const Vehicle& v, uint64_t ms)
 }
 bool meansPlayer(const std::string& place) {  // « viens me chercher » : la destination, c'est le joueur
     const std::string q = " " + simplify(place) + " ";
-    for (const char* w : {" me ", " here ", " player ", " you ", " moi ", " ici ", " my location ", " bana ", " buraya "})
+    for (const char* w : {" me ", " here ", " player ", " you ", " moi ", " ici ", " my location ", " bana ", " buraya ", " aqui ", " mim ", " me buscar "})
         if (q.find(w) != std::string::npos) return true;
     return false;
 }

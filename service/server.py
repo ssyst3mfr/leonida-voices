@@ -72,7 +72,7 @@ class Stt:
     def transcribe(self, audio, lang="fr", timestamps=False, hint=""):
         if self.pipe is None:
             raise RuntimeError("whisper pas pret" + (f" ({self.error})" if self.error else ""))
-        gk = {"language": {"fr": "french", "tr": "turkish", "ru": "russian"}.get(lang, "english"), "task": "transcribe"}
+        gk = {"language": {"fr": "french", "tr": "turkish", "ru": "russian", "pt": "portuguese"}.get(lang, "english"), "task": "transcribe"}
         if hint:  # prenoms des gens autour : Whisper les ecrit juste (idee de ViceNET)
             try:
                 gk["prompt_ids"] = self.pipe.tokenizer.get_prompt_ids(hint, return_tensors="pt").to(self.pipe.device)
@@ -147,7 +147,7 @@ class Qwen:
             fastloop.ABORT.clear()
             # 12 pas par seconde, ~14 caracteres dits par seconde : au plus ~2x la duree normale + 3 s
             fastloop.LIMIT[0] = int(len(text) * 1.6) + 36
-            wavs, sr = self.model.generate_voice_clone(text=text, language={"fr": "French", "ru": "Russian"}.get(lang, "English"),
+            wavs, sr = self.model.generate_voice_clone(text=text, language={"fr": "French", "ru": "Russian", "pt": "Portuguese"}.get(lang, "English"),
                                                        ref_audio=str(d / "ref.wav"), ref_text=ref_text, xvec_only=xvec,
                                                        instruct=MOOD_TONE.get(mood))
             if fastloop.ABORT.is_set() or not len(wavs) or wavs[0] is None:
@@ -164,7 +164,8 @@ class Piper:
     """Secours sur le processeur : une voix homme et une voix femme par langue (rhasspy/piper-voices)."""
     MODELS = {("fr", "m"): "fr_FR-tom-medium", ("fr", "f"): "fr_FR-siwis-medium",
               ("en", "m"): "en_US-ryan-medium", ("en", "f"): "en_US-amy-medium",
-              ("ru", "m"): "ru_RU-dmitri-medium", ("ru", "f"): "ru_RU-irina-medium"}
+              ("ru", "m"): "ru_RU-dmitri-medium", ("ru", "f"): "ru_RU-irina-medium",
+              ("pt", "m"): "pt_BR-faber-medium"}  # aucune voix de femme en portugais chez Piper
 
     def __init__(self):
         self.voices, self.lock = {}, threading.Lock()

@@ -3,7 +3,7 @@
 # Usage: install.bat   or   powershell -ExecutionPolicy Bypass -File install.ps1 [-Dest E:\LeonidaVoices]
 # Default: this folder (mods\LeonidaVoices\service). Elsewhere: also set [local] home=<folder> in mods\LeonidaVoices.ini.
 # NVIDIA version: the card is checked first, before any download. -Force skips that check.
-# AMD version (edition.txt says "cpu", or -Cpu): the voices run on the processor, ~2 GB, with any graphics card.
+# AMD version (edition.txt says "cpu", or -Cpu): the voices run on the processor, ~2.5 GB, with any graphics card.
 param([string]$Dest = $PSScriptRoot, [switch]$Force, [switch]$Cpu)
 $ErrorActionPreference = "Stop"
 $edition = "$PSScriptRoot\edition.txt"
@@ -57,7 +57,7 @@ if ($Cpu) {
     if ($LASTEXITCODE) { throw "package install failed" }
 }
 if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) {
-    $files = if ($Cpu) { "server.py", "cpu.py", "pocket-french.yaml", "pocket-english.yaml" } else { "server.py", "fastloop.py" }
+    $files = if ($Cpu) { "server.py", "cpu.py", "pocket-french.yaml", "pocket-english.yaml", "pocket-portuguese.yaml" } else { "server.py", "fastloop.py" }
     $files | ForEach-Object { Copy-Item "$PSScriptRoot\$_" $Dest -Force }
 }
 Set-Content "$Dest\edition.txt" $(if ($Cpu) { "cpu" } else { "nvidia" }) -Encoding ascii  # read by the mod and by server.py
@@ -80,6 +80,7 @@ if ($Cpu) {  # Pocket TTS (speaks) and Parakeet (backup listening): one file per
 $hf = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 foreach ($v in "fr/fr_FR/tom/medium/fr_FR-tom-medium", "fr/fr_FR/siwis/medium/fr_FR-siwis-medium",
                "en/en_US/ryan/medium/en_US-ryan-medium", "en/en_US/amy/medium/en_US-amy-medium",
+               "pt/pt_BR/faber/medium/pt_BR-faber-medium",  # irina stays last: the Setup looks for it
                "ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium", "ru/ru_RU/irina/medium/ru_RU-irina-medium") {
     $n = Split-Path $v -Leaf
     foreach ($e in "onnx", "onnx.json") {

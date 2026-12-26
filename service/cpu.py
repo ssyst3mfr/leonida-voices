@@ -28,7 +28,7 @@ import numpy as np
 
 ROOT = Path(os.environ.get("LV_HOME") or Path(__file__).resolve().parent)
 LOG = logging.getLogger("lv")
-LANGS = {"fr": "french", "en": "english"}  # le russe passe par Piper
+LANGS = {"fr": "french", "en": "english", "pt": "portuguese"}  # le russe passe par Piper
 
 # accent du PNJ -> voix (homme, femme) du catalogue de Kyutai. giovanni est italien, lola espagnole, juergen allemand, rafael
 # portugais, daan neerlandais, estelle francaise ; les autres sont anglophones. Choisies apres mesure en francais et en anglais :
@@ -96,7 +96,7 @@ class Pocket:
 
     def fatal(self, piper):
         """Erreur pour le menu : aucune voix ne peut marcher."""
-        if self.starting or self.up or any(self.installed(x) for x in LANGS) or any(piper.model(x, "m") for x in ("fr", "en", "ru")):
+        if self.starting or self.up or any(self.installed(x) for x in LANGS) or any(piper.model(x, "m") for x in ("fr", "en", "ru", "pt")):
             return ""
         return "voice files missing: run install.bat"
 
@@ -214,7 +214,8 @@ POCKET = Pocket()
 # Ecouter
 # ---------------------------------------------------------------------------------------------------------------
 GROQ_STT = os.environ.get("LV_GROQ_STT_URL", "https://api.groq.com/openai/v1/audio/transcriptions")
-SPOKEN = {"ru": "The player speaks Russian (ru-RU): understand and transcribe the audio as Russian.",
+SPOKEN = {"pt": "The player speaks Portuguese (pt-BR): understand and transcribe the audio as Portuguese.",
+          "ru": "The player speaks Russian (ru-RU): understand and transcribe the audio as Russian.",
           "tr": "The player speaks Turkish (tr-TR): understand and transcribe the audio as Turkish."}
 _groq_off = [0.0]
 _parakeet, _parakeet_lock = [None], threading.Lock()

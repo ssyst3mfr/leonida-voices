@@ -539,9 +539,9 @@ void fixMoney(const Npc& n, const std::string& heard, std::vector<Act>& acts) {
     bool absent = false;
     if (asked && !takes) {
         const Scene& s = sceneOf(n);
-        absent = hasWord(heard, {"billard", "billiard", "snooker", "pool table", "bilardo", "ильярд"}) ||
-                 (hasWord(heard, {"blackjack", "black jack", "poker", "cartes", "cards", "iskambil", "лэкджек", "окер", "в карты"}) && missing(s, n, "cards")) ||
-                 (hasWord(heard, {"basket", "panier", "hoop", "баскет", "Баскет", "potas"}) && missing(s, n, "hoop"));
+        absent = hasWord(heard, {"billard", "billiard", "snooker", "pool table", "bilardo", "bilhar", "sinuca", "ильярд"}) ||
+                 (hasWord(heard, {"blackjack", "black jack", "poker", "cartes", "cards", "iskambil", "cartas", "baralho", "лэкджек", "окер", "в карты"}) && missing(s, n, "cards")) ||
+                 (hasWord(heard, {"basket", "panier", "hoop", "basquet", "баскет", "Баскет", "potas"}) && missing(s, n, "hoop"));
     }
     for (size_t i = acts.size(); i-- > 0;) {
         const Act& a = acts[i];
