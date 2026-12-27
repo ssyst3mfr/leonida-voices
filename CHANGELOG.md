@@ -2,6 +2,14 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Welcome screen, the first time the menu is opened: choice of the language, then what to know before playing (the mod is free, the voices must be
+  loaded first, where to follow their loading). To see it again: `welcome=0` under `[general]` in `mods\LeonidaVoices.ini`.
+- The Setup shows the same information to someone who installs the mod for the first time, and gives the chosen language to the mod.
+
 ## [1.10.0] — 2026-12-26
 
 ### Added

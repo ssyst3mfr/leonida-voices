@@ -2417,6 +2417,13 @@ void openSupport() {
     });
 }
 
+void langChanged() {  // C.lang vient de changer
+    saveConfig();
+    if (trLocalFallback()) status(kTrLocalNotice, 6000);
+    for (Npc& n : g_npcs) n.voice = pickVoice(n.male), n.hist.clear(), n.voiceId.clear();
+    prepareCommonVoices();
+}
+
 std::vector<Row> rows() {
     std::vector<Row> r;
     r.push_back({T3("Mod enabled", "Mod actif", "Mod a\xC3\xA7\xC4\xB1k"), yesNo(C.enabled), [](int) { C.enabled = !C.enabled, saveConfig(); }});
@@ -2575,10 +2582,7 @@ std::vector<Row> rows() {
     r.push_back(section("PNJ", "NPCS", "NPC'LER"));
     r.push_back({T3("NPC language", "Langue des PNJ", "NPC dili"), kLang[C.lang].menu, [](int d) {
                      C.lang = Lang((C.lang + (d ? d : 1) + kLangs) % kLangs);  // EN -> FR -> TR -> RU -> PT
-                     saveConfig();
-                     if (trLocalFallback()) status(kTrLocalNotice, 6000);
-                     for (Npc& n : g_npcs) n.voice = pickVoice(n.male), n.hist.clear(), n.voiceId.clear();
-                     prepareCommonVoices();
+                     langChanged();
                  }});
     static const char* docFr[] = {"Facile", "Normal", "Difficile"}, *docEn[] = {"Easy", "Normal", "Hard"}, *docTr[] = {"Kolay", "Normal", "Zor"};
     r.push_back({T3("NPC compliance", "Docilit\xC3\xA9 des PNJ", "NPC'lerin uysall\xC4\xB1\xC4\x9F\xC4\xB1"), T3(docEn[C.docility], docFr[C.docility], docTr[C.docility]), [](int d) {
@@ -3050,6 +3054,8 @@ void drawSubtitle() {
         shadowText(lines[i], 0.5f, y + padT + nameH + lh * float(i), size, 0xF4F4F4FF, 1, 3, a);
 }
 
+#include "welcome.inc"  // premiere ouverture du menu
+
 void drawToasts() {
     const uint64_t t = now();
     while (!g_toasts.empty() && t >= g_toasts.front().until) g_toasts.pop_front();
@@ -3349,7 +3355,7 @@ void handleKeys() {
         if (!down) continue;
         if (int(k) == C.menuKey || k == kKeyPadMenu) {
             g_menuOpen = !g_menuOpen;
-            if (g_menuOpen) refreshDevices(), g_menuAt = now(), g_selY = -1.f;
+            if (g_menuOpen) refreshDevices(), g_menuAt = now(), g_selY = -1.f, welcomeOpen();
             continue;
         }
         if (!g_menuOpen && cardsOpen()) {
@@ -3358,6 +3364,10 @@ void handleKeys() {
             continue;
         }
         if (!g_menuOpen) continue;
+        if (g_welcome) {
+            welcomeKey(k);
+            continue;
+        }
         std::vector<Row> r = rows();
         const int n = int(r.size());
         g_sel = std::clamp(g_sel, 0, n - 1);
@@ -3565,7 +3575,7 @@ void mainFiber() {
         drawRecording();
         drawThinking();
         drawTyping();
-        if (g_menuOpen) drawMenu();  // les touches du jeu sont coupees par inputFiber
+        if (g_menuOpen) g_welcome ? drawWelcome() : drawMenu();  // les touches du jeu sont coupees par inputFiber
         scriptWait(0);
     }
 }
