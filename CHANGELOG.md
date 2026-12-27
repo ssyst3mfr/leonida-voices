@@ -2,7 +2,7 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.11.0] — 2026-12-27
 
 ### Added
 
