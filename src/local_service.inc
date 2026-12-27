@@ -63,7 +63,8 @@ std::atomic<uint64_t> g_svcCheckedAt{0};
 std::atomic<int> g_svcVoices{0};
 std::atomic<bool> g_svcWarm{false};
 uint64_t g_svcLaunchedAt = 0;  // seulement dans la tache de verification
-bool g_svcPrepSent = false;
+std::atomic<bool> g_svcPrepAgain{false};  // Entree dans le menu : redemander tout de suite les voix qui ont echoue
+std::atomic<bool> g_svcPreparing{false};
 std::mutex g_svcM;
 std::string g_svcInfo;  // ce que le menu affiche
 
@@ -155,15 +156,33 @@ bool launchService() {
     return true;
 }
 
-// Voix Gemini deja creees -> liste pour /voices/prepare (le service en tire ses voix de reference, une fois).
-std::string prepareList() {
+// Fait preparer au service les voix Gemini qu'il n'a pas encore (il en tire ses voix de reference, une fois). Appelee a
+// chaque verification : les voix creees pendant la partie s'ajoutent toutes seules. Une voix qui echoue est redemandee
+// apres 2, 4 puis 8 minutes. Vrai si une demande est partie. Seulement dans la tache de verification.
+bool prepareMissing(const std::vector<Json>& ready, const std::string& key) {
+    struct Try { int n = 0; uint64_t at = 0; };
+    static std::map<std::string, Try> tries;  // par identifiant de voix
+    if (g_svcPrepAgain.exchange(false)) tries.clear();
+    std::set<std::string> have;
+    for (const Json& r : ready) have.insert(r.str());
     std::string v;
-    std::lock_guard<std::mutex> l(g_voiceM);
-    for (const auto& [lk, id] : g_voiceIds) {
-        const std::string lang = lk.substr(0, 2), bucket = lk.substr(3);
-        v += std::string(v.empty() ? "" : ",") + "{\"name\":" + jstr(lang + "_" + bucket) + ",\"id\":" + jstr(id) + ",\"lang\":" + jstr(lang) + "}";
+    std::vector<std::string> sent;
+    {
+        std::lock_guard<std::mutex> l(g_voiceM);
+        for (const auto& [lk, id] : g_voiceIds) {
+            const std::string lang = lk.substr(0, 2), name = lang + "_" + lk.substr(3);
+            if (have.count(name)) continue;
+            if (const auto t = tries.find(id); t != tries.end() && (t->second.n > 3 || now() - t->second.at < (60000ull << t->second.n))) continue;
+            v += std::string(v.empty() ? "" : ",") + "{\"name\":" + jstr(name) + ",\"id\":" + jstr(id) + ",\"lang\":" + jstr(lang) + "}";
+            sent.push_back(id);
+        }
     }
-    return "[" + v + "]";
+    if (sent.empty()) return false;
+    const HttpResult h = localHttp(L"POST", L"/voices/prepare", "{\"key\":" + jstr(key) + ",\"voices\":[" + v + "]}", 5000);
+    if (!h.error.empty() || h.status != 200) return false;  // pas recue : redemandee a la prochaine verification
+    for (const std::string& id : sent) ++tries[id].n, tries[id].at = now();
+    logf("service local : %zu voix a preparer", sent.size());
+    return true;
 }
 
 // Tache de fond : le service repond-il ? sinon on le lance ; une fois pret, on lui fait preparer les voix.
@@ -184,18 +203,12 @@ void svcCheck() {
             logf("service local : %s / %s", j["stt_error"].str().c_str(), j["qwen_error"].str().c_str());
         } else if (stt && qwen) {
             g_svc = SvcReady;
-            size_t want = 0;
-            {
-                std::lock_guard<std::mutex> l(g_voiceM);
-                want = g_voiceIds.size();
-            }
             const std::string key = apiKey();
-            if (!j["preparing"].b && size_t(voices) < want && !key.empty() && !g_svcPrepSent) {
-                g_svcPrepSent = true;
-                localHttp(L"POST", L"/voices/prepare", "{\"key\":" + jstr(key) + ",\"voices\":" + prepareList() + "}", 5000);
-            }
+            bool preparing = j["preparing"].b;
+            if (!preparing && !key.empty() && !cpuEdition()) preparing = prepareMissing(j["voices"].a, key);
+            g_svcPreparing = preparing;
             svcInfo(fmt(T3("ready, %d voices%s", "pr\xC3\xAAt, %d voix%s", "haz\xC4\xB1r, %d ses%s"), voices,
-                        j["preparing"].b ? (T3(" (+ preparing)", " (+ en pr\xC3\xA9paration)", " (+ haz\xC4\xB1rlan\xC4\xB1yor)")) : ""));
+                        preparing ? (T3(" (+ preparing)", " (+ en pr\xC3\xA9paration)", " (+ haz\xC4\xB1rlan\xC4\xB1yor)")) : ""));
         } else {
             g_svc = SvcStarting;
             svcInfo(T3("loading models...", "chargement des mod\xC3\xA8les...", "modeller y\xC3\xBCkleniyor..."));
@@ -211,10 +224,11 @@ void svcCheck() {
     }
 }
 
-// Appelee par la fibre : verifie le service toutes les 3 s tant qu'il demarre, toutes les 20 s ensuite.
+// Appelee par la fibre : verifie le service toutes les 3 s tant qu'il demarre, toutes les 20 s ensuite (5 s
+// pendant qu'il prepare des voix : le nombre du menu suit).
 void svcTick() {
     if (!C.enabled || voiceMode() != 2) return;  // en turc, pas de service local (voix Gemini)
-    const uint64_t every = g_svc == SvcReady ? 20000 : g_svc == SvcFailed ? 30000 : 3000;
+    const uint64_t every = g_svc == SvcReady ? (g_svcPreparing ? 5000 : 20000) : g_svc == SvcFailed ? 30000 : 3000;
     if (now() - g_svcCheckedAt < every || g_svcBusy.exchange(true)) return;
     g_svcCheckedAt = now();
     spawnTask([] {

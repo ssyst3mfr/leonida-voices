@@ -2,6 +2,18 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.11.1] — 2026-12-27
+
+### Fixed
+
+- Local voices, NVIDIA version: the voices created while the game runs are now added by themselves. Before, the mod asked the local service for them
+  only once per game: on the very first start, most of them were missing until **Enter** on **Local service** or a restart.
+- A voice that could not be prepared is tried again later, by itself.
+
+### Changed
+
+- Welcome screen: the sentence about this problem is gone.
+
 ## [1.11.0] — 2026-12-27
 
 ### Added

@@ -542,7 +542,6 @@ const struct { const char *en, *pt; } kPt[] = {
     {"In the menu of the mod, under “%s”, look at this line:", "No menu do mod, em “%s”, olhe esta linha:"},
     {"Talk to the NPCs once it says “ready”.", "Fale com os NPCs quando ela mostrar “pronto”."},
     {"Talk to the NPCs once it says “ready” with a number of voices.", "Fale com os NPCs quando ela mostrar “pronto” com um número de vozes."},
-    {"If the number stays low, choose this line and press Enter: the missing voices are added.", "Se o número continuar baixo, escolha esta linha e aperte Enter: as vozes que faltam são adicionadas."},
     {"Set it to “%s”: the line “%s” then appears just below. Talk to the NPCs once it says “ready”.", "Coloque em “%s”: a linha “%s” aparece logo abaixo. Fale com os NPCs quando ela mostrar “pronto”."},
     {"Open the menu", "Abrir o menu"},
     {"Next", "Próximo"},

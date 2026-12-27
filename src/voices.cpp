@@ -23,6 +23,7 @@
 #include <deque>
 #include <functional>
 #include <map>
+#include <set>
 #include <memory>
 #include <cstring>
 #include <mutex>
@@ -2534,7 +2535,7 @@ std::vector<Row> rows() {
         if (v.empty()) v = T3("checking...", "vérification...", "kontrol ediliyor...");
         r.push_back({T3("   Local service", "   Service local", "   Yerel servis"), v, [sv](int d) {
                          if (d) return;
-                         g_svcPrepSent = false;  // Entree : reverifie et complete les voix de reference
+                         g_svcPrepAgain = true;  // Entree : reverifie et complete les voix de reference
                          g_svcCheckedAt = 0;
                          if (sv == SvcFailed) g_svc = SvcOff;
                      }});
@@ -3594,7 +3595,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.11.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.11.1 charge depuis %ls", g_dir.c_str());
         loadConfig();
         loadContacts();
         loadData();

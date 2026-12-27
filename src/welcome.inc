@@ -100,9 +100,6 @@ WelcomeText welcomeText(int page) {
             t.big.push_back(cpuEdition() ? T3("Talk to the NPCs once it says “ready”.", "Parle aux PNJ quand elle affiche « prêt ».", "")
                                          : T3("Talk to the NPCs once it says “ready” with a number of voices.",
                                               "Parle aux PNJ quand elle affiche « prêt » avec un nombre de voix.", ""));
-            if (!cpuEdition())
-                t.fine = T3("If the number stays low, choose this line and press Enter: the missing voices are added.",
-                             "Si le nombre reste bas, choisis cette ligne et appuie sur Entrée : les voix manquantes s'ajoutent.", "");
         } else {
             t.row = engine;
             t.big.push_back(fmt(T3("Set it to “%s”: the line “%s” then appears just below. Talk to the NPCs once it says “ready”.",

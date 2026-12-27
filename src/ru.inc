@@ -544,7 +544,6 @@ const struct { const char *en, *ru; } kRu[] = {
     {"In the menu of the mod, under “%s”, look at this line:", "В меню мода, в разделе «%s», смотри на эту строку:"},
     {"Talk to the NPCs once it says “ready”.", "Говори с NPC, когда там появится «готов»."},
     {"Talk to the NPCs once it says “ready” with a number of voices.", "Говори с NPC, когда там появится «готов» и число голосов."},
-    {"If the number stays low, choose this line and press Enter: the missing voices are added.", "Если число остаётся маленьким, выбери эту строку и нажми Enter: недостающие голоса добавятся."},
     {"Set it to “%s”: the line “%s” then appears just below. Talk to the NPCs once it says “ready”.", "Поставь значение «%s»: сразу под ней появится строка «%s». Говори с NPC, когда там появится «готов»."},
     {"Open the menu", "Открыть меню"},
     {"Next", "Далее"},
