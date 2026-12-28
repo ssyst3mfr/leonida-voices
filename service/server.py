@@ -395,7 +395,8 @@ def groq_messages(gbody):
     moods = sch.get("properties", {}).get("mood", {}).get("enum", [])
     keys = ", ".join(sch.get("propertyOrdering") or []) or REPLY_KEYS  # le mod donne l'ordre (bio, note...)
     system += ("\nAnswer with ONE JSON object only, keys in this order: " + keys +
-               ". heard, say, act, place, note, bio: strings; tgt, car, n, trust, fear: integers" +
+               (". msgs: array of {from: integer, say: string}; act, place: strings; n: integer; in: array of integers" if "msgs" in keys
+                else ". heard, say, act, place, note, bio: strings; tgt, car, n, trust, fear: integers") +
                (". mood: one of " + "/".join(moods) if moods else "") + ".")
     msgs = [{"role": "system", "content": system}]
     for c in g.get("contents", []):
@@ -707,6 +708,34 @@ async def chat(request: Request):
     req = await request.json()
     tid, stop = new_turn()
     return StreamingResponse(run_turn(req, tid, stop, with_voice=False), media_type="application/x-ndjson")
+
+
+@app.post("/text")
+def text_only(req: dict):
+    """SMS du telephone par Groq : une question, une reponse JSON, sans toucher a la conversation en cours."""
+    LAST_USE[0] = time.time()
+    err = "aucun modele"
+    for m in req.get("models", []):
+        if LIMITED.get("groq " + m, 0) > time.time():
+            err = "limite atteinte"
+            continue
+        try:
+            raw, usage = "", {}
+            for kind, val in groq_call(req["groq_key"], m, req["body"], threading.Event()):
+                if kind == "usage":
+                    usage = val
+                else:
+                    raw += val
+            json.loads(raw)
+            return {"text": raw, "model": m, "inTokens": usage.get("promptTokenCount", 0), "outTokens": usage.get("candidatesTokenCount", 0)}
+        except urllib.error.HTTPError as e:
+            err = f"HTTP {e.code}"
+            if e.code == 429:
+                LIMITED["groq " + m] = time.time() + 60
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}"
+        LOG.warning("sms (groq %s) : %s", m, err)
+    return {"text": "", "error": err}
 
 
 @app.post("/cancel")

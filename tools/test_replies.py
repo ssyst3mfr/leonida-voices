@@ -9,13 +9,19 @@ import threading
 import time
 import urllib.error
 
+class app:
+    post = staticmethod(lambda path: lambda f: f)
+
+
 source = Path(__file__).resolve().parents[1] / "service" / "server.py"
 tree = ast.parse(source.read_text(encoding="utf-8"))
-names = {"SayExtractor", "first_pieces", "strip_tags", "validated_reply", "run_turn"}
+names = {"SayExtractor", "first_pieces", "strip_tags", "validated_reply", "run_turn", "text_only"}
 tree.body = [node for node in tree.body if getattr(node, "name", "") in names]
 exec(compile(tree, str(source), "exec"))
 TURN, LAST_USE, LIMITED, MOOD_TONE = {"id": 1}, [0], {}, {}
 LOG = logging.getLogger("test")
+
+
 calls = []
 wake_voice = lambda: None  # memoire de la carte graphique : pas ici
 
@@ -59,3 +65,26 @@ for provider in (True, False):
     assert check('{"say":"incomplet', valid, provider) == "follow"
     assert check("", valid, provider) == "follow"
 print("10 streaming tests OK")
+
+
+# SMS du telephone : une reponse coupee ou une limite atteinte fait passer au modele suivant ; tout rate : une erreur, pas d'exception
+def sms(answers):
+    def stream(key, model, body, stop):
+        a = answers[model]
+        if isinstance(a, int):
+            raise urllib.error.HTTPError("", a, "", {}, None)
+        yield "text", a[:5]
+        yield "text", a[5:]
+        yield "usage", {"promptTokenCount": 7, "candidatesTokenCount": 2}
+
+    global groq_call
+    groq_call = stream
+    LIMITED.clear()
+    return text_only({"groq_key": "k", "models": list(answers), "body": "{}"})
+
+
+assert sms({"a": '{"say": "ok"}'}) == {"text": '{"say": "ok"}', "model": "a", "inTokens": 7, "outTokens": 2}
+assert sms({"a": '{"say": "o', "b": '{"say": "b"}'})["model"] == "b"
+assert sms({"a": 429, "b": '{"say": "b"}'})["model"] == "b" and LIMITED["groq a"] > time.time()
+assert sms({"a": 500})["error"] == "HTTP 500"
+print("sms : bon")

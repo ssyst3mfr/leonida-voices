@@ -6,6 +6,10 @@ int numberIn(const std::string& s) {  // le premier nombre d'un texte, -1 sinon
         if (s[i] >= '0' && s[i] <= '9') return atoi(s.c_str() + i);
     return -1;
 }
+std::string placeName(Vector3 at) {  // jamais vide : hors de tout quartier connu, « Leonida »
+    const std::string d = districtAt(at.x, at.y);
+    return d.empty() ? std::string("Leonida") : d;
+}
 int gameHour() { return vh::invoke<int>(id::GET_CLOCK_HOURS); }
 
 // Un endroit ou un pieton tient debout, pres de la : le trottoir d'abord.
@@ -102,7 +106,7 @@ void payday() {
         if (wallet::read(&cash) == wallet::Result::Ok && cash > total && wallet::set(cash - total) == wallet::Result::Ok)
             return status(fmt(T3("Payday: $%d for your staff", "Jour de paie : %d $ pour tes employés", "Maaş günü: çalışanların için %d $"), total), 6000);
         for (const Due& d : due)  // pas assez : tu leur dois leur journee
-            if (Npc* n = liveContact(d.pid)) n->owed += d.wage, note(n->ped, "the player didn't pay your day's work");
+            if (Npc* n = liveContact(d.pid)) n->owed += d.wage, feel(*n, "unpaid"), note(n->ped, "the player didn't pay your day's work");
             else memSet(contactSec(d.pid), L"owed", std::to_string(atoi(memGet(contactSec(d.pid), L"owed").c_str()) + d.wage));
         status(fmt(T3("You can't pay your staff: you owe them $%d", "Tu ne peux pas payer tes employés : tu leur dois %d $", "Çalışanlarına ödeyemiyorsun: onlara %d $ borçlusun"), total), 7000);
     });
@@ -179,6 +183,7 @@ bool staffAct(Npc& n, const Act& r) {
             Npc* m = findNpc(ped);
             if (!m) return;
             m->wallet -= cost, ++m->level;  // l'argent va au formateur
+            feel(*m, "trained");
             remember(*m, fmt("the player paid for your training: you're level %d now", m->level));
             saveMemory(*m);
             status(fmt(T3("%s is now level %d", "%s passe au niveau %d", "%s artık %d. seviye"), m->name.c_str(), m->level), 6000);
@@ -295,6 +300,7 @@ void fareJob(Ped ped, std::string place) {
         const std::string name = nameOf(ped);
         payPlayer(name, fare + (stars == 5 ? fare / 5 : 0));
         status(fmt(T3("%s rates your driving %d/5", "%s note ta conduite %d/5", "%s sürüşüne %d/5 verdi"), name.c_str(), stars), 7000);
+        if (Npc* n = findNpc(ped)) feel(*n, "ride");
         note(ped, fmt("the player drove you to %s as a taxi: you gave %d stars out of 5", where.c_str(), stars));
     }
     WAIT(2500);
@@ -381,7 +387,7 @@ void handsJob(Ped ped) {
 struct Meeting {
     int pid = 0, day = 0, hour = 0;  // jour de la semaine et heure du jeu
     Vector3 at{};
-    bool walking = false;
+    bool walking = false, told = false;  // told : rappel deja affiche
 };
 std::vector<Meeting> g_meet;
 bool g_meetRead = false;
@@ -399,10 +405,20 @@ void readMeetings() {
         if (sscanf_s(s.c_str(), "%d %d %d %f %f %f", &m.pid, &m.day, &m.hour, &x, &y, &z) == 6) m.at = vec(x, y, z), g_meet.push_back(m);
     }
 }
+bool dropMeeting(int pid) {
+    readMeetings();
+    const size_t had = g_meet.size();
+    g_meet.erase(std::remove_if(g_meet.begin(), g_meet.end(), [pid](const Meeting& o) { return o.pid == pid; }), g_meet.end());
+    if (g_meet.size() == had) return false;
+    removeMarks(fmt("meet%d", pid));
+    saveMeetings();
+    return true;
+}
 int minutesTo(const Meeting& m) {  // minutes du jeu avant l'heure ; negatif : en cours ou passe
     const int left = (m.day * 1440 + m.hour * 60 - (gameDay() * 1440 + gameHour() * 60 + vh::invoke<int>(id::GET_CLOCK_MINUTES)) + 20160) % 10080;
     return left > 2880 ? left - 10080 : left;
 }
+void withContact(int pid, const std::function<void(Npc&)>& f);  // phone.inc
 void meetingsTick() {  // toutes les 2 s
     readMeetings();
     const Vector3 pc = coords(me());
@@ -417,19 +433,28 @@ void meetingsTick() {  // toutes les 2 s
         const float away = flat(pc, m.at);
         const bool met = n && left <= 10 && away < 9.f && flat(coords(n->ped), m.at) < 12.f;
         if (!c || left < -180 || met) {
+            const std::string where = placeName(m.at);
             if (c && met) {
                 n->posted = now() + 300000, n->lastTalk = now();
                 n->greetOnArrive = true;
+                feel(*n, "met");
+                remember(*n, fmt(T3("the player came to your meeting: %s", "le joueur est venu à votre rendez-vous : %s", "oyuncu buluşmanıza geldi: %s"), where.c_str()), 0.55f);
+                saveMemory(*n);
+                smsEvent(m.pid, fmt(T3("You met up: %s", "Vous vous êtes retrouvés : %s", "Buluştunuz: %s"), where.c_str()));
             } else if (c) {  // pose un lapin
-                const std::wstring sec = contactSec(m.pid);
-                if (n) --n->trust, note(n->ped, "the player stood you up: never came to your meeting");
-                else {
-                    std::vector<std::string> l = unpackList(memGet(sec, L"notes"));
-                    l.push_back("the player stood you up: never came to your meeting");
-                    if (l.size() > 12) l.erase(l.begin());
-                    memSet(sec, L"notes", packList(l)), memSet(sec, L"trust", std::to_string(atoi(memGet(sec, L"trust").c_str()) - 1));
-                }
-                status(fmt(T3("You missed your meeting with %s", "Tu as raté ton rendez-vous avec %s", "%s ile buluşmayı kaçırdın"), c->name.c_str()), 6000);
+                const int pid = m.pid;
+                const std::string name = c->name;
+                withContact(pid, [&](Npc& w) {
+                    w.trust = std::max(-5, w.trust - 1);
+                    remember(w, fmt(T3("the player stood you up: %s", "le joueur t'a posé un lapin : %s", "oyuncu seni ekti: %s"), where.c_str()), 0.7f);
+                    feel(w, "stood_up");
+                });
+                smsEvent(pid, fmt(T3("You missed the meeting: %s", "Tu as raté le rendez-vous : %s", "Buluşmayı kaçırdın: %s"), where.c_str()));
+                status(fmt(T3("You missed your meeting with %s", "Tu as raté ton rendez-vous avec %s", "%s ile buluşmayı kaçırdın"), name.c_str()), 6000);
+                removeMarks(tag);
+                g_meet.erase(g_meet.begin() + long(i));
+                saveMeetings();
+                return smsMissed(pid, where);
             }
             removeMarks(tag);
             g_meet.erase(g_meet.begin() + long(i));
@@ -437,6 +462,10 @@ void meetingsTick() {  // toutes les 2 s
             return;
         }
         addMark(Entity{}, m.at, fmt("%s %02d:00", c->name.c_str(), m.hour), false, 8000, tag);
+        if (left <= 30 && left > 0 && !m.told) {
+            m.told = true;
+            status(fmt(T3("Meeting with %s in %d min (on your map)", "Rendez-vous avec %s dans %d min (sur ta carte)", "%s ile buluşma: %d dakika sonra (haritanda)"), c->name.c_str(), left), 7000);
+        }
         if (left > 10 || away > 170.f || m.walking) continue;
         m.walking = true;  // le joueur approche et c'est l'heure
         const Vector3 at = footSpot(vec(m.at.x, m.at.y, std::fabs(m.at.z - pc.z) > 40.f ? roadNear(m.at, pc.z).z : m.at.z));
@@ -677,6 +706,24 @@ bool sharing(const Ped& p) {  // il a envoye sa position : on le garde meme loin
     return false;
 }
 
+// Prend rendez-vous avec un contact, de vive voix ou par message. Rend la phrase a montrer dans la discussion.
+std::string planMeeting(int pid, const std::string& place, int hour) {
+    const Vector3 pc = coords(me());
+    Meeting m;
+    m.pid = pid, m.at = pc;
+    bool wp = false;
+    if (!place.empty() && !meansPlayer(place) && !placeSaid(place, pc, &m.at)) placeCoords(place, &m.at, &wp);
+    m.hour = hour < 0 || hour > 24 ? (gameHour() + 2) % 24 : hour % 24;
+    m.day = gameHour() < m.hour ? gameDay() : (gameDay() + 1) % 7;
+    readMeetings();
+    dropMeeting(pid);
+    g_meet.push_back(m);
+    saveMeetings();
+    const std::string where = placeName(m.at);
+    g_meet.back().at.x += 1.3f * std::cos(float(pid)), g_meet.back().at.y += 1.3f * std::sin(float(pid));  // un groupe : pas tous au meme point
+    withContact(pid, [&](Npc& n) { remember(n, fmt(T3("you agreed to meet the player at %02d:00: %s", "tu as rendez-vous avec le joueur à %02d h : %s", "oyuncuyla saat %02d:00'da buluşacaksın: %s"), m.hour, where.c_str()), 0.5f); });
+    return fmt(T3("Meeting at %02d:00: %s", "Rendez-vous à %02d h : %s", "Buluşma %02d:00: %s"), m.hour, where.c_str());
+}
 bool lifeAct(Npc& n, const Act& r) {
     if (staffAct(n, r)) return true;
     const std::string& a = r.name;
@@ -708,22 +755,10 @@ bool lifeAct(Npc& n, const Act& r) {
         return true;
     }
     if (a == "meet_later") {
-        Meeting m;
-        bool wp = false;
-        const bool here = meansPlayer(r.place) || r.place.empty();
-        m.at = s.pos;
-        if (!here && !placeSaid(r.place, s.pos, &m.at)) placeCoords(r.place, &m.at, &wp);
-        m.hour = meetingHour(r);
-        m.day = gameHour() < m.hour ? gameDay() : (gameDay() + 1) % 7;
         addContact(n);
-        readMeetings();
-        m.pid = n.pid;
-        g_meet.erase(std::remove_if(g_meet.begin(), g_meet.end(), [&](const Meeting& o) { return o.pid == n.pid; }), g_meet.end());
-        removeMarks(fmt("meet%d", n.pid));
-        g_meet.push_back(m);
-        saveMeetings();
-        const std::string where = districtAt(m.at.x, m.at.y);
-        remember(n, fmt("you agreed to meet the player at %02d:00 in %s", m.hour, where.c_str()));
+        planMeeting(n.pid, meansPlayer(r.place) ? std::string() : r.place, meetingHour(r));
+        const Meeting& m = g_meet.back();
+        const std::string where = placeName(m.at);
         saveMemory(n);
         status(fmt(T3("%s will wait for you at %02d:00: %s (on your map)", "%s t'attendra à %02d h : %s (sur ta carte)", "%s seni saat %02d:00'da bekleyecek: %s (haritanda)"), n.name.c_str(), m.hour, where.c_str()), 8000);
         return true;

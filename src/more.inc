@@ -14,8 +14,10 @@ bool hasWord(const std::string& s, std::initializer_list<const char*> words) {
         if (l.find(w) != std::string::npos) return true;
     return false;
 }
-void remember(Npc& n, const std::string& s) {
+void remember(Npc& n, const std::string& s, float imp) {
     if (s.empty()) return;
+    const Vector3 at = n.ped.valid() ? coords(n.ped) : Vector3{};  // absent : sa fiche seulement
+    mind::addMemo(n.mem, s, imp < 0.f ? mind::guessImportance(s) : imp, n.ped.valid() ? districtAt(at.x, at.y) : std::string(), realTime());
     n.notes.push_back(firstLetters(s, 120));
     if (n.notes.size() > 12) n.notes.erase(n.notes.begin());
 }
@@ -724,6 +726,14 @@ void moreTick() {
     for (Npc& n : g_npcs) {
         if (!alive(n.ped)) continue;
         if (slow) {
+            const int hp = vh::invoke<int>(id::GET_ENTITY_HEALTH, n.ped);
+            if (n.hpSeen - hp > 4 && t - n.hitAt > 60000 && safe<bool>(id::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY, n.ped, p, TRUE, FALSE)) {
+                n.hitAt = t;
+                remember(n, T3("the player attacked you", "le joueur t'a attaqué", "oyuncu sana saldırdı"), 0.85f);
+                feel(n, "attacked");
+                saveMemory(n);
+            }
+            n.hpSeen = hp;
             if (!n.carModel && isDriving(n)) {  // vu au volant : c'est sa voiture
                 n.ownCar = vehicleOf(n.ped);
                 n.carModel = vh::invoke<uint64_t>(id::GET_ENTITY_MODEL, n.ownCar);
@@ -739,6 +749,7 @@ void moreTick() {
             if (n.owed > 0) {
                 n.trust = std::max(-5, n.trust - 2);
                 remember(n, fmt("the player didn't pay you the $%d in time", n.owed));
+                feel(n, "unpaid");
                 saveMemory(n);
                 status(fmt(T3("You didn't pay %s in time", "Tu n'as pas pay\xC3\xA9 %s \xC3\xA0 temps", "%s: zaman\xC4\xB1nda \xC3\xB6" "demedin"), n.name.c_str()), 7000);
                 if (dist(coords(n.ped), coords(p)) < 35.f && !inVehicle(n.ped) && !n.foe.valid()) n.fists = true, engage(n, p);

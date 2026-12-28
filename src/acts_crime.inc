@@ -731,6 +731,7 @@ bool crimeAct(Npc& n, const Act& r) {
             vh::invoke<void>(id::SET_PED_CONFIG_FLAG, t, 237, FALSE);
             stopTask(t);
             vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, t, FALSE);
+            if (Npc* m = findNpc(t)) feel(*m, "saved");
             note(t, "the player paid your bail");
             vh::invoke<void>(id::TASK_WANDER_STANDARD, t, 10.f, 10);
             status(T3("Bail paid: they're free to go", "Caution payée : la personne est libre", "Kefalet ödendi: serbest"), 5000);

@@ -246,14 +246,16 @@ public:
     ~Player() {}  // XAudio2 est ferme explicitement par close() (jamais pendant le dechargement du mod)
 
     bool open(const std::wstring& deviceId) {
+        // Ouvrir la sortie prend 60 a 80 ms : hors du verrou, sinon l'image du jeu qui demande « qui parle ? » attend tout ce temps.
+        IXAudio2* xa = nullptr;
+        IXAudio2MasteringVoice* mv = nullptr;
+        bool ok = SUCCEEDED(XAudio2Create(&xa, 0, XAUDIO2_DEFAULT_PROCESSOR));
+        if (ok && FAILED(xa->CreateMasteringVoice(&mv, XAUDIO2_DEFAULT_CHANNELS, XAUDIO2_DEFAULT_SAMPLERATE, 0, deviceId.empty() ? nullptr : deviceId.c_str())))
+            release(xa), ok = false;
         std::lock_guard<std::mutex> l(m_);
         closeLocked();
-        if (FAILED(XAudio2Create(&xa_, 0, XAUDIO2_DEFAULT_PROCESSOR))) return false;
-        if (FAILED(xa_->CreateMasteringVoice(&mv_, XAUDIO2_DEFAULT_CHANNELS, XAUDIO2_DEFAULT_SAMPLERATE, 0,
-                                             deviceId.empty() ? nullptr : deviceId.c_str()))) {
-            release(xa_);
-            return false;
-        }
+        if (!ok) return false;
+        xa_ = xa, mv_ = mv;
         DWORD mask = 0;
         mv_->GetChannelMask(&mask);
         XAUDIO2_VOICE_DETAILS d{};

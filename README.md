@@ -122,6 +122,11 @@ are remembered between sessions.
 memories and relationship (contact, dating, married, ex): pick them and they come to you, even after you restart the
 game. Fist fights stop when one of them is down to half health, and both remember who won.
 
+**Phone.** Press **F2** to text your contacts, one by one or in a group of up to 5. They answer in their own way, agree to
+a meeting, come to you, lend you money or send their location, and remember it when you see them again. **Tab** shows
+what someone feels about you (friendship, trust, respect, loyalty, romance) and what they remember. Friends sometimes
+write first. A text costs about 6 times fewer tokens than a spoken sentence.
+
 **Aware of the world.** NPCs know the weather (and whether it is really raining), if they are indoors, if you are hurt,
 who around is armed and what people are doing, and what just happened nearby: gunshots, deaths, explosions, crashes, the
 cops. Someone you talked to reacts on their own when something happens, and companions bring things up by themselves.
@@ -434,10 +439,12 @@ The menu is in **English** by default; **NPC language** cycles it (and the NPCs)
 | **Display & sound** | **Subtitles · Voices in 3D space · Voice volume** | |
 | | **Mute game voices around** | Passers-by go quiet while you talk |
 | | **Spontaneous reactions** | NPCs react to what happens; companions bring things up |
-| **Contacts** | *(one line per contact)* | **Enter**: they come to you · **Delete**: forget them |
+| **Contacts** | **Phone: messages** | Opens the phone (**F2**) |
+| | **Contacts text you first** | A friend writes now and then, every 15 minutes at most |
+| | *(one line per contact)* | **Enter**: they come to you · **Delete**: forget them |
 | **Data** | **Forget conversations** | Clears what NPCs remember of this session |
 | | **Usage** | Tokens used and their estimated cost if you were on a paid plan |
-| **Controls** | **Menu (keyboard) · Push-to-talk (keyboard) · Type to the NPC (keyboard)** | **Enter**, then press the new key (**Esc** cancels). **F3**, **B** and **T** by default |
+| **Controls** | **Menu (keyboard) · Push-to-talk (keyboard) · Phone (keyboard) · Type to the NPC (keyboard)** | **Enter**, then press the new key (**Esc** cancels). **F3**, **B**, **F2** and **T** by default |
 | | **Menu (gamepad) · Push-to-talk (gamepad)** | **A / Cross**, then press the button or combination (3 buttons at most); **X / Square** removes it. **D-pad ↓** and **D-pad →** by default |
 
 ### In-game lip sync and subtitles

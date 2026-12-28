@@ -2,6 +2,33 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.12.0] — 2026-12-28
+
+### Added
+
+- **Phone** (**F2**, or **F3 → Phone**): text your contacts, wherever they are. They answer in their own way, remember it when you meet, agree to a
+  meeting (place and hour), come to you, lend you money, share their location, put a place on your GPS. Someone within 10 m answers out loud. A contact
+  who is near takes simple orders by text (follow, stay, wait in the car...). On a gamepad: quick replies with **D-pad ← →**, hold **Y / Triangle** to dictate.
+- **Group chats**, up to 5 contacts: they answer you and each other, and can all come to the same meeting. One question to the AI for the whole group.
+- **Contact page** (**Tab** in a chat): friendship, trust, respect, loyalty, romance, what they remember (**Delete** erases one memory), send money,
+  cancel a meeting, forget them.
+- Friends text you first now and then: every 15 minutes at most, never during a fight or while a text is waiting for you. Can be turned off.
+- **Memory**: up to 90 memories per contact instead of a short list, each with a weight, a place and a date. Before every answer the mod picks the ones that
+  fit what you are saying, in the five languages, on the PC, with no AI call. Small talk fades, important things stay.
+- **Relationships**: five feelings moved by what really happens (paid, helped, threatened, stood up, attacked...) and eight levels, from hostile to family.
+- Meetings: a reminder 30 minutes before; the person remembers whether you came, and texts you if you did not.
+- Log: a line when the mod itself takes more than 8 ms in one image, with the part responsible.
+
+### Fixed
+
+- The game froze for about 0.13 s at **every answer** of a contact (measured: 131 to 166 ms): the memory file was rewritten line by line. It is now kept in memory and
+  written in the background.
+- Changing a setting in the menu caused the same freeze.
+- The game froze for 60 to 80 ms at the first voice of a session, while the sound output was opening.
+- A change of trust was only saved at the following answer.
+
+Your contacts and memories are converted by themselves. A copy of the old file is kept: `LeonidaVoices-memoire-1.11.ini`.
+
 ## [1.11.2] — 2026-12-28
 
 ### Fixed

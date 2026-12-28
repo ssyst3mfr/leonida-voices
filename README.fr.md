@@ -121,6 +121,11 @@ et les dernières répliques. Les personnages de l'histoire que tu rencontres so
 voix, ses souvenirs et votre relation (contact, couple, marié, ex) : choisis-le et il vient te voir, même après avoir
 relancé le jeu. Les bagarres à mains nues s'arrêtent quand l'un des deux est à mi-vie, et les deux retiennent qui a gagné.
 
+**Téléphone.** Appuie sur **F2** pour écrire à tes contacts, un par un ou en groupe de 5 au plus. Ils répondent à leur
+façon, prennent rendez-vous, viennent te voir, te prêtent de l'argent ou envoient leur position, et s'en souviennent
+quand tu les revois. **Tab** montre ce que quelqu'un ressent pour toi (amitié, confiance, respect, loyauté, amour) et ce
+qu'il retient. Tes amis t'écrivent parfois d'eux-mêmes. Un SMS coûte environ 6 fois moins de jetons qu'une phrase parlée.
+
 **Conscients du monde.** Les PNJ savent le temps qu'il fait (et s'il pleut vraiment), s'ils sont à l'intérieur, si tu
 es blessé, qui est armé autour et ce que font les gens, et ce qui vient de se passer près d'eux : coups de feu, morts,
 explosions, accidents, la police. Quelqu'un à qui tu as parlé réagit tout seul quand il se passe quelque chose, et tes
@@ -445,10 +450,12 @@ L'image montre le menu en anglais ; il passe en français avec **Langue des PNJ*
 | **Affichage & son** | **Sous-titres · Voix dans l'espace (3D) · Volume des voix** | |
 | | **Couper les voix du jeu autour** | Les passants se taisent pendant que tu parles |
 | | **Réactions spontanées** | Les PNJ réagissent à ce qui se passe ; tes compagnons lancent des sujets |
-| **Contacts** | *(une ligne par contact)* | **Entrée** : il vient te voir · **Suppr** : l'oublier |
+| **Contacts** | **Téléphone : messages** | Ouvre le téléphone (**F2**) |
+| | **Tes contacts t'écrivent d'eux-mêmes** | Un ami t'écrit de temps en temps, toutes les 15 minutes au plus |
+| | *(une ligne par contact)* | **Entrée** : il vient te voir · **Suppr** : l'oublier |
 | **Données** | **Oublier les conversations** | Efface ce dont les PNJ se souviennent pour cette session |
 | | **Utilisation** | Jetons utilisés et leur coût estimé si tu étais sur une offre payante |
-| **Touches** | **Menu (clavier) · Parler, maintenir (clavier) · Écrire au PNJ (clavier)** | **Entrée**, puis appuie sur la nouvelle touche (**Échap** annule). **F3**, **B** et **T** par défaut |
+| **Touches** | **Menu (clavier) · Parler, maintenir (clavier) · Téléphone (clavier) · Écrire au PNJ (clavier)** | **Entrée**, puis appuie sur la nouvelle touche (**Échap** annule). **F3**, **B**, **F2** et **T** par défaut |
 | | **Menu (manette) · Parler, maintenir (manette)** | **A / Croix**, puis le bouton ou la combinaison (3 boutons au plus) ; **X / Carré** l'enlève. **croix bas** et **croix droite** par défaut |
 
 ### Lèvres et sous-titres du jeu

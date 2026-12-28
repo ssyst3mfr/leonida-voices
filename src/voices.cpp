@@ -41,6 +41,7 @@
 
 #include "audio.h"
 #include "llm.h"
+#include "mind.h"  // memoire et relations
 #include "pad_names.h"
 #include "persona.h"
 #include "tts.h"
@@ -90,6 +91,8 @@ struct Config {
     bool enabled = true;
     int menuKey = VK_F3;
     int talkKey = 'B';
+    int phoneKey = VK_F2;      // telephone : SMS avec les contacts
+    bool texts = true;         // les contacts ecrivent aussi d'eux-memes
     int typeKey = 'T';         // ecrire au PNJ au lieu de parler
     int padMenu = 0x0002;      // manette : croix bas ouvre le menu (bits XINPUT_GAMEPAD_*, 0 = aucun) ; B / Rond le ferme
     int padTalk = 0x0008;      // manette : maintenir la croix droite pour parler
@@ -187,13 +190,18 @@ std::wstring iniStr(const wchar_t* sec, const wchar_t* key, const wchar_t* def =
     return b;
 }
 int iniInt(const wchar_t* sec, const wchar_t* key, int def) { return int(GetPrivateProfileIntW(sec, key, def, iniPath().c_str())); }
-void iniSet(const wchar_t* sec, const wchar_t* key, const std::wstring& v) { WritePrivateProfileStringW(sec, key, v.c_str(), iniPath().c_str()); }
+void iniSet(const wchar_t* sec, const wchar_t* key, const std::wstring& v) {
+    // Chaque valeur ecrite fait relire et reecrire tout le fichier (5 a 6 ms, jeu fige) : seulement celles qui ont change.
+    if (iniStr(sec, key, L"\x1") != v) WritePrivateProfileStringW(sec, key, v.c_str(), iniPath().c_str());
+}
 
 void loadConfig() {
     C.enabled = iniInt(L"general", L"enabled", 1) != 0;
     C.menuKey = iniInt(L"general", L"menu_key", VK_F3);
     C.talkKey = iniInt(L"general", L"talk_key", 'B');
     C.typeKey = iniInt(L"general", L"type_key", 'T');
+    C.phoneKey = iniInt(L"general", L"phone_key", VK_F2);
+    C.texts = iniInt(L"general", L"texts", 1) != 0;
     C.padMenu = iniInt(L"pad", L"menu", 0x0002) & 0xFFFF;
     if (C.padMenu == 0x0204) C.padMenu = 0x0002;  // ancien reglage par defaut (RB + gauche) : croix bas
     C.padTalk = iniInt(L"pad", L"talk", 0x0008) & 0xFFFF;
@@ -226,6 +234,8 @@ void saveConfig() {
     iniSet(L"general", L"menu_key", std::to_wstring(C.menuKey));
     iniSet(L"general", L"talk_key", std::to_wstring(C.talkKey));
     iniSet(L"general", L"type_key", std::to_wstring(C.typeKey));
+    iniSet(L"general", L"phone_key", std::to_wstring(C.phoneKey));
+    iniSet(L"general", L"texts", C.texts ? L"1" : L"0");
     iniSet(L"pad", L"menu", std::to_wstring(C.padMenu));
     iniSet(L"pad", L"talk", std::to_wstring(C.padTalk));
     iniSet(L"general", L"mute_ambient", C.muteAmbient ? L"1" : L"0");
@@ -541,6 +551,10 @@ struct Npc {
     // memoire (idee de ViceNET) : qui il est, ce qu'il retient, sa relation avec le joueur ; numero de contact
     std::string bio, rel;            // rel : "", contact, dating, married, ex
     std::vector<std::string> notes;  // souvenirs, les plus recents a la fin (12 au plus)
+    std::vector<mind::Memo> mem;     // tous ses souvenirs, avec leur importance (mind.h)
+    mind::Bond bond;                 // ce qu'il pense du joueur, et pourquoi
+    int hpSeen = 0;                  // sa vie au dernier controle : le joueur vient de le frapper ?
+    uint64_t hitAt = 0;
     int pid = 0;                     // fiche dans le repertoire (0 : aucune)
     std::string fightNote;           // comment s'est fini son dernier combat
     uint64_t fightAt = 0;
@@ -587,20 +601,20 @@ void requestVoice(const std::string& bucket, bool urgent);  // voix Gemini de ce
 // repertoire de contacts (une section par fiche, idee de ViceNET) : prenom, caractere, accent, qui il est, ses souvenirs,
 // sa relation avec le joueur et les 4 derniers echanges.
 std::wstring memoryPath() { return g_dir + L"\\LeonidaVoices-memoire.ini"; }
-std::string memGet(const std::wstring& sec, const wchar_t* k) {
-    static wchar_t b[16384];
-    GetPrivateProfileStringW(sec.c_str(), k, L"", b, 16384, memoryPath().c_str());
-    const std::string v = narrow(b);
-    if (v.rfind("b64:", 0) != 0) return v;
-    const std::vector<uint8_t> raw = unbase64(v.substr(4));
-    return std::string(raw.begin(), raw.end());
-}
-void memSet(const std::wstring& sec, const wchar_t* k, const std::string& v) {
-    // Windows range ce fichier dans l'alphabet du PC : les lettres hors latin-1 (russes, quelques turques) y deviendraient
-    // des "?" ailleurs qu'en Russie ou en Turquie. Elles sont gardees en base64 ; le reste est ecrit comme avant.
-    const bool plain = std::none_of(v.begin(), v.end(), [](char c) { return uint8_t(c) >= 0xC4; });
-    WritePrivateProfileStringW(sec.c_str(), k, widen(plain ? v : "b64:" + base64(reinterpret_cast<const uint8_t*>(v.data()), v.size())).c_str(),
-                               memoryPath().c_str());
+mind::Store g_store;  // le fichier, garde en memoire ; memoryTick l'ecrit en tache de fond
+std::string memGet(const std::wstring& sec, const wchar_t* k) { return g_store.get(narrow(sec), narrow(k)); }
+void memSet(const std::wstring& sec, const wchar_t* k, const std::string& v) { g_store.set(narrow(sec), narrow(k), v); }
+int64_t realTime() { return int64_t(time(nullptr)); }
+void spawnTask(std::function<void()> f);
+void memoryTick() {  // au plus une ecriture par seconde, jamais dans le jeu
+    static uint64_t next = 0;
+    static std::atomic<bool> busy{false};
+    if (now() < next || !g_store.dirty() || busy.exchange(true)) return;
+    next = now() + 1000;
+    spawnTask([] {
+        if (!g_store.flush()) logf("memoire : ecriture impossible (%lu), nouvel essai", GetLastError());
+        busy = false;
+    });
 }
 std::string packList(const std::vector<std::string>& v) {
     std::string j;
@@ -627,6 +641,11 @@ void readMind(Npc& n, const std::wstring& sec) {
     n.bio = memGet(sec, L"bio");
     n.rel = memGet(sec, L"rel");
     n.notes = unpackList(memGet(sec, L"notes"));
+    n.mem = mind::unpackMemos(memGet(sec, L"memos"));
+    if (n.mem.empty())  // fiche d'avant la version 1.12 : ses souvenirs deviennent des souvenirs notes
+        for (const std::string& s : n.notes) mind::addMemo(n.mem, s, mind::guessImportance(s), "", realTime() - 86400);
+    const std::string bond = memGet(sec, L"bond");
+    n.bond = bond.empty() ? mind::oldBond(n.trust, n.rel, n.notes.size()) : mind::unpackBond(bond);
     n.owed = atoi(memGet(sec, L"owed").c_str());
     n.nick = memGet(sec, L"nick");
     n.aka = memGet(sec, L"aka");
@@ -651,6 +670,8 @@ void writeMind(const Npc& n, const std::wstring& sec) {
     memSet(sec, L"bio", n.bio);
     memSet(sec, L"rel", n.rel);
     memSet(sec, L"notes", packList(n.notes));
+    memSet(sec, L"memos", mind::packMemos(n.mem));
+    memSet(sec, L"bond", mind::packBond(n.bond));
     memSet(sec, L"owed", n.owed ? std::to_string(n.owed) : std::string());
     memSet(sec, L"nick", n.nick);
     memSet(sec, L"aka", n.aka);
@@ -672,13 +693,19 @@ void writeMind(const Npc& n, const std::wstring& sec) {
 std::wstring modelSec(const Npc& n) { return widen(fmt("m%016llX", (unsigned long long)n.model)); }
 std::wstring contactSec(int id) { return widen(fmt("c%d", id)); }
 
+void openMemory() {
+    const std::wstring bak = g_dir + L"\\LeonidaVoices-memoire-1.11.ini";
+    CopyFileW(memoryPath().c_str(), bak.c_str(), TRUE);  // une fois : le fichier tel que la version d'avant l'a laisse
+    g_store.load(memoryPath());
+}
+
 void loadMemory(Npc& n) {
     const std::wstring sec = modelSec(n);
     const std::string name = memGet(sec, L"name");
     if (name.empty()) return;
     n.name = name;
     readMind(n, sec);
-    logf("memoire : %s se souvient de %zu echange(s), %zu souvenir(s)", n.name.c_str(), n.hist.size(), n.notes.size());
+    logf("memoire : %s se souvient de %zu echange(s), %zu souvenir(s)", n.name.c_str(), n.hist.size(), n.mem.size());
 }
 
 // Repertoire : les gens qui t'ont donne leur numero. On peut les faire venir depuis le menu (F3).
@@ -741,7 +768,7 @@ void addContact(Npc& n) {
 void forgetContact(int id) {
     g_contacts.erase(std::remove_if(g_contacts.begin(), g_contacts.end(), [id](const Contact& c) { return c.id == id; }), g_contacts.end());
     writeContactList();
-    WritePrivateProfileStringW(contactSec(id).c_str(), nullptr, nullptr, memoryPath().c_str());  // efface la section
+    g_store.erase(narrow(contactSec(id)));
 }
 void applyContact(Npc& n, int id) {
     const std::wstring sec = contactSec(id);
@@ -765,6 +792,21 @@ Npc* findNpc(const Ped& p) {
         if (n.ped == p) return &n;
     return nullptr;
 }
+
+// Ce qui vient de se passer change ce qu'il pense du joueur (mind::kKinds).
+void feel(Npc& n, const char* kind) {
+    const mind::Level was = mind::levelOf(n.bond);
+    mind::feel(n.bond, kind, realTime());
+    if (mind::levelOf(n.bond) != was) logf("relation avec %s : niveau %d -> %d (%s)", n.name.c_str(), int(was), int(mind::levelOf(n.bond)), kind);
+}
+void remember(Npc& n, const std::string& s, float imp = -1.f);  // more.inc
+std::string phoneFacts(const Npc& n);  // phone.inc : leurs derniers messages
+void openPhone(int id);                // 0 : la liste ; sinon la discussion avec cette fiche
+bool phoneOpen();
+void phoneKey(DWORD k, wchar_t ch);
+int unreadSms();
+void smsEvent(int pid, const std::string& text);
+void smsMissed(int pid, const std::string& where);
 
 std::vector<VoiceInfo> g_voices;  // rempli par le thread de travail
 std::mutex g_voicesM;
@@ -945,7 +987,7 @@ const char* wayText(const std::string& d) {
 
 const char* drunkWord(float v);  // more.inc
 std::string lifeFacts(const Npc& n);  // acts_life.inc : travail, logement, rendez-vous
-std::string context(Npc& n) {
+std::string context(Npc& n, const std::string& said = {}) {  // said : ce que le joueur vient d'ecrire
     const Ped p = me();
     const Vector3 pc = coords(p), nc = coords(n.ped);
     static const char* days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
@@ -965,11 +1007,18 @@ std::string context(Npc& n) {
     if (n.owed > 0) s += fmt(". DEBT the player owes you $%d%s", n.owed, n.dueAt ? fmt(", due in %d min", int((n.dueAt > now() ? n.dueAt - now() : 0) / 60000) + 1).c_str() : "");
     if (n.owed < 0) s += fmt(". DEBT you owe the player $%d", -n.owed);
     if (n.drunk >= 1.f) s += fmt(". DRUNK %s (%.0f/100)", drunkWord(n.drunk), n.drunk);
-    if (!n.notes.empty()) {
+    if (const std::string b = mind::bondLine(n.bond, realTime()); !b.empty()) s += ". BOND " + b;
+    if (!n.mem.empty()) {  // les 6 souvenirs qui comptent maintenant ; la voix du joueur n'est pas encore transcrite : le fil de la discussion sert
+        std::string about = said + " " + where;
+        if (!n.hist.empty()) about += " " + n.hist.back().heard + " " + n.hist.back().reply;
+        std::vector<std::string> who;
+        for (const Npc& o : g_npcs)
+            if (&o != &n && exists(o.ped) && dist(nc, coords(o.ped)) < 25.f) who.push_back(o.name);
         std::string mem;
-        for (size_t i = n.notes.size() > 6 ? n.notes.size() - 6 : 0; i < n.notes.size(); ++i) mem += (mem.empty() ? "" : " | ") + n.notes[i];
-        s += ". MEMORY " + mem;
+        for (const mind::Memo* m : mind::recall(n.mem, about, where, who, 6, realTime())) mem += (mem.empty() ? "" : " | ") + m->text;
+        if (!mem.empty()) s += ". MEMORY " + mem;
     }
+    s += phoneFacts(n);
     s += lifeFacts(n);
     if (!n.fightNote.empty() && now() - n.fightAt < 300000) s += ". LAST FIGHT " + n.fightNote;
     if (n.paid > 0 && now() - n.paidAt < 600000)
@@ -1979,14 +2028,25 @@ void onReply(Ped who, const Reply& r0, bool greet, int used, uint64_t ms, bool s
     m->hist.push_back({greet ? "(greets you without words)" : r.heard, r.raw});
     if (m->hist.size() > 4) m->hist.erase(m->hist.begin());
     if (m->bio.empty() && !r.bio.empty()) m->bio = firstLetters(r.bio, 200), logf("fiche de %s : %s", m->name.c_str(), m->bio.c_str());
-    if (!r.note.empty() && r.note != "none" && r.note != "-") {
-        m->notes.push_back(firstLetters(r.note, 120));
-        if (m->notes.size() > 12) m->notes.erase(m->notes.begin());
-        logf("souvenir de %s : %s", m->name.c_str(), r.note.c_str());
+    if (std::string s = r.note; !s.empty() && s != "none" && s != "-") {
+        const float imp = mind::takeImportance(s);
+        remember(*m, s, imp);
+        logf("souvenir de %s (%.0f/10) : %s", m->name.c_str(), double(imp) * 10., s.c_str());
     }
-    saveMemory(*m);
     m->trust = std::clamp(m->trust + std::clamp(r.trust, -2, 2), -5, 5);
     m->fear = std::clamp(m->fear + std::clamp(r.fear, -2, 2), -5, 5);
+    if (!greet) feel(*m, r.fear > 0 && r.trust < 0 ? "threat" : r.trust > 0 ? "good_talk" : r.trust < 0 ? "bad_talk" : "talk");
+    for (const Act& a : r.acts) {
+        static const std::map<std::string, const char*> did = {
+            {"hug", "hug"}, {"side_hug", "hug"}, {"flirt", "flirt"}, {"kiss", "kiss"}, {"hold_hands", "flirt"}, {"hook_up", "night"}, {"sleep_over", "night"},
+            {"start_dating", "couple"}, {"accept_proposal", "couple"}, {"marry", "married"}, {"break_up", "split"}, {"divorce", "split"}, {"hire", "hired"},
+            {"fired", "fired"}, {"expose_affair", "cheated"}, {"accept_item", "gift"}, {"steal_car", "favour"}, {"carjack", "favour"}, {"rob", "favour"},
+            {"chauffeur", "favour"}, {"drive_to", "favour"}, {"pick_me_up", "favour"}, {"heal_me", "favour"}, {"fix_car", "favour"}, {"give_weapon", "favour"},
+            {"give_car", "favour"}, {"lookout", "favour"}, {"defend_me", "favour"}, {"attack", "favour"}, {"give_money", "favour"}, {"lend_money", "favour"}};
+        if (const auto it = did.find(a.name); it != did.end() && a.tgt < 1) feel(*m, it->second);
+        else if (it != did.end() && std::string(it->second) == "favour") feel(*m, "favour");
+    }
+    saveMemory(*m);
     m->mood = r.mood;
     m->lastTalk = now();
     if (spoken) {
@@ -2041,7 +2101,7 @@ void sendTurn(Npc& n, const std::vector<int16_t>* pcm, const std::string& typed,
     if (pcm && !greet) in.wav = wavBytes(*pcm, 16000);
     in.typed = typed;
     in.hint = namesHint(n);
-    in.ctx = context(n) + hereLine(n);
+    in.ctx = context(n, typed) + hereLine(n);
     in.sys = systemPrompt(C.lang, C.docility);
     in.audioNote = C.lang == LANG_TR ? kTrAudioNote : C.lang == LANG_RU ? kRuAudioNote : C.lang == LANG_PT ? kPtAudioNote : nullptr;  // indice de langue pour la transcription de la voix
     in.hist = n.hist;
@@ -2104,7 +2164,7 @@ bool cardKey(DWORD k);
 // Menu
 // ---------------------------------------------------------------------------------------------------------------
 bool g_menuOpen = false, g_waitKey = false;
-int g_waitWhich = 0;  // touche du clavier attendue : 0 parler, 1 ecrire, 2 menu
+int g_waitWhich = 0;  // touche du clavier attendue : 0 parler, 1 ecrire, 2 menu, 3 telephone
 int g_sel = 0;
 struct KeyEv {
     DWORD key;
@@ -2335,7 +2395,7 @@ void mouseTick(int held) {
     std::lock_guard<std::mutex> l(g_keysM);
     for (int vk : kMouseKeys) {
         const int bit = 1 << vk;
-        const bool bound = vk == C.menuKey || vk == C.talkKey || vk == C.typeKey;
+        const bool bound = vk == C.menuKey || vk == C.talkKey || vk == C.typeKey || vk == C.phoneKey;
         if ((pressed & bit) && (bound || (g_waitKey && vk != VK_RBUTTON))) g_mouseSent |= bit, g_keys.push_back({DWORD(vk), true, 0});
         else if ((g_mouseSent & bit) && !(held & bit)) g_mouseSent &= ~bit, g_keys.push_back({DWORD(vk), false, 0});
     }
@@ -2629,6 +2689,16 @@ std::vector<Row> rows() {
                        "Ils r\xC3\xA9" "agissent aux tirs, morts, accidents, police ; tes compagnons lancent des sujets",
                        "Silah sesine, \xC3\xB6l\xC3\xBCmlere, kazalara, polise tepki verirler; arkada\xC5\x9Flar\xC4\xB1n laf a\xC3\xA7" "ar");
     r.push_back(section("CONTACTS", "CONTACTS", "REHBER"));
+    {
+        const int un = unreadSms();
+        r.push_back({T3("Phone: messages", "Téléphone : messages", "Telefon: mesajlar"), un ? fmt(T3("%d unread", "%d non lu(s)", "%d okunmamış"), un) : keyName(C.phoneKey), [](int d) {
+                         if (!d) openPhone(0);
+                     }});
+        r.back().hint = T3("Text your contacts, make groups, plan meetings, see what they think of you", "Écris à tes contacts, fais des groupes, prends rendez-vous, vois ce qu'ils pensent de toi",
+                           "Rehberindekilere yaz, grup kur, buluşma ayarla, senin hakkında ne düşündüklerini gör");
+        r.push_back({T3("Contacts text you first", "Tes contacts t'écrivent d'eux-mêmes", "Rehberindekiler sana kendileri yazar"), yesNo(C.texts), [](int) { C.texts = !C.texts, saveConfig(); }});
+        r.back().hint = T3("A friend writes now and then, every 15 minutes at most", "Un ami t'écrit de temps en temps, toutes les 15 minutes au plus", "Ara sıra bir arkadaşın yazar, en fazla 15 dakikada bir");
+    }
     if (g_contacts.empty())
         r.push_back({T3("No contacts yet", "Aucun contact pour l'instant", "Rehberde hen\xC3\xBCz kimse yok"), "", nullptr}),
             r.back().hint = T3("Ask an NPC who likes you for their number", "Demande son num\xC3\xA9ro \xC3\xA0 un PNJ qui t'aime bien",
@@ -2686,6 +2756,8 @@ std::vector<Row> rows() {
     keyRow("Parler, maintenir (clavier)", "Push-to-talk, hold (keyboard)", "Konu\xC5\x9F, bas\xC4\xB1l\xC4\xB1 tut (klavye)", 0, C.talkKey);
     padRow("Parler, maintenir (manette)", "Push-to-talk, hold (gamepad)", "Konu\xC5\x9F, bas\xC4\xB1l\xC4\xB1 tut (oyun kolu)", 2, C.padTalk);
     keyRow("\xC3\x89" "crire au PNJ (clavier)", "Type to the NPC (keyboard)", "NPC'ye yaz (klavye)", 1, C.typeKey);
+    keyRow("Téléphone (clavier)", "Phone (keyboard)", "Telefon (klavye)", 3, C.phoneKey);
+    std::swap(r[r.size() - 1], r[r.size() - 2]);
     r.back().hint = T3("Opens a box to type to the NPC: Enter sends, \xE2\x86\x90/\xE2\x86\x92 picks someone else",
                        "Ouvre une case pour \xC3\xA9" "crire au PNJ : Entr\xC3\xA9" "e envoie, \xE2\x86\x90/\xE2\x86\x92 change de personne",
                        "NPC'ye yazman i\xC3\xA7in bir kutu a\xC3\xA7" "ar: Enter g\xC3\xB6nderir, \xE2\x86\x90/\xE2\x86\x92 ba\xC5\x9Fka birini se\xC3\xA7" "er");
@@ -3171,7 +3243,7 @@ void menuClosed(DWORD key, bool pad) {
 bool gameCut() {
     if (g_closeKey && reallyDown(int(g_closeKey)) && now() - g_closeAt < 10000) g_typeHoldUntil = std::max(g_typeHoldUntil, now() + 100);
     else g_closeKey = 0;
-    return g_menuOpen || g_typing || cardsOpen() || now() < g_typeHoldUntil || (g_padHold && now() - g_closeAt < 10000);
+    return g_menuOpen || g_typing || phoneOpen() || cardsOpen() || now() < g_typeHoldUntil || (g_padHold && now() - g_closeAt < 10000);
 }
 
 void setTyping(bool on) {
@@ -3200,6 +3272,7 @@ void inputFiber() {
 #include "ride.inc"
 #include "acts_life.inc"  // travail pour le joueur, vie sociale
 #include "acts_play.inc"  // loisirs, basket, blackjack
+#include "phone.inc"      // SMS avec les contacts
 
 void openTyping() {
     if (!C.enabled) return;
@@ -3319,10 +3392,10 @@ void handleKeys() {
             if (ev.pad && k != VK_ESCAPE) continue;
             g_waitKey = false;
             if (ev.pad || k == VK_ESCAPE) continue;
-            int* const slots[3] = {&C.talkKey, &C.typeKey, &C.menuKey};
+            int* const slots[4] = {&C.talkKey, &C.typeKey, &C.menuKey, &C.phoneKey};
             bool clash = false;
-            for (int i = 0; i < 3; ++i) clash |= i != g_waitWhich && *slots[i] == int(k);
-            int* const slot = slots[std::clamp(g_waitWhich, 0, 2)];
+            for (int i = 0; i < 4; ++i) clash |= i != g_waitWhich && *slots[i] == int(k);
+            int* const slot = slots[std::clamp(g_waitWhich, 0, 3)];
             if (clash) {
                 status(T3("Already used for something else", "D\xC3\xA9j\xC3\xA0 utilis\xC3\xA9" "e pour autre chose", "Bu zaten ba\xC5\x9Fka bir \xC5\x9F" "eye atanm\xC4\xB1\xC5\x9F"));
                 continue;
@@ -3336,12 +3409,20 @@ void handleKeys() {
             continue;
         }
         if (k == kKeyPadTalk) {
-            if (down && !g_menuOpen && !g_typing) startTalk();
+            if (down && !g_menuOpen && !g_typing && !phoneOpen()) startTalk();
             else if (!down) finishTalk();
             continue;
         }
         if (g_typing) {
             if (down) typingKey(k, ev.ch);
+            continue;
+        }
+        if (phoneOpen()) {
+            if (down) phoneKey(k, ev.ch);
+            continue;
+        }
+        if (int(k) == C.phoneKey && !g_menuOpen && down && !g_recording) {
+            openPhone(0);
             continue;
         }
         if (int(k) == C.typeKey && !g_menuOpen && down && !g_recording) {
@@ -3466,13 +3547,13 @@ void lipsAll() {
     static uint64_t requested = 0;
     const uint64_t t = now();
     for (Npc& n : g_npcs) {
-        if (!exists(n.ped) || storyCharacter(n.ped)) continue;
         const auto tag = audioKey(n.ped);
-        if (!g_player.speaking(tag)) {
+        if (!g_player.speaking(tag)) {  // d'abord : presque toujours le cas, et ca ne demande rien au jeu
             n.nextLips = 0;
             n.lipWas = false;
             continue;
         }
+        if (!exists(n.ped) || storyCharacter(n.ped)) continue;
         if (!n.lipWas) {
             n.lipWas = true;
             apuTrace::mark(tag);
@@ -3500,6 +3581,10 @@ void lipsAll() {
 
 void updateVoices3d() {
     if (!C.spatial) return;
+    static uint64_t nextIdle = 0;  // personne ne parle : la position des oreilles suffit 4 fois par seconde
+    const bool talk = std::any_of(g_npcs.begin(), g_npcs.end(), [](const Npc& n) { return n.wasSpeaking || g_player.speaking(audioKey(n.ped)); });
+    if (!talk && now() < nextIdle) return g_player.update();
+    nextIdle = now() + 250;
     const Ped p = me();
     if (!exists(p)) return;
     const Vector3 cp = vh::invoke<Vector3>(id::GET_FINAL_RENDERED_CAM_COORD);
@@ -3535,16 +3620,48 @@ void updateVoices3d() {
     g_player.update();
 }
 
+// Une image ou le mod a pris trop de temps : le journal dit laquelle de ses taches. Une ligne toutes les 10 s au plus.
+struct Lap {
+    LARGE_INTEGER freq{}, last{};
+    float total = 0.f, worst = 0.f;
+    const char* what = "";
+    int slow = 0;
+    void start() {
+        if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+        QueryPerformanceCounter(&last);
+        total = worst = 0.f;
+    }
+    void done(const char* name) {
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        const float ms = float(double(t.QuadPart - last.QuadPart) * 1000. / double(freq.QuadPart));
+        last = t, total += ms;
+        if (ms > worst) worst = ms, what = name;
+    }
+    void end() {
+        static uint64_t next = 0;
+        if (total < 8.f) return;
+        ++slow;
+        if (now() < next) return;
+        next = now() + 10000;
+        logf("image lente : %.1f ms, surtout %s (%.1f ms) ; %d depuis la derniere ligne", double(total), what, double(worst), slow);
+        slow = 0;
+    }
+};
+
 void mainFiber() {
+    Lap lap;
     logf("fibre principale demarree (ViceHook %06X, jeu %u)", getHookVersion(), getGameVersion());
     prepareCommonVoices();
     while (true) {
+        lap.start();
         ensureWorker();
         apuTrace::tick();
         if (C.gameLips) lips::prepare();
         padTick();
         mouseTick(readMouse());
         handleKeys();
+        lap.done("touches");
         {
             std::deque<std::function<void()>> back;
             {
@@ -3553,6 +3670,7 @@ void mainFiber() {
             }
             for (auto& f : back) f();
         }
+        lap.done("reponses");
         if (g_recording && now() - g_talkSince > 20000) finishTalk();  // 20 s au plus
         if (g_recording) {  // le PNJ reste tourne vers nous pendant qu'on parle
             if (Npc* n = findNpc(g_talkTo); n && !exists(n->ped)) g_recording = false, g_cap.stop();
@@ -3562,21 +3680,31 @@ void mainFiber() {
         relayTick();
         svcTick();
         pumpSpeech();
+        lap.done("voix");
         updateNpcs();
+        lap.done("PNJ");
         updateVoices3d();
         lipsAll();
+        lap.done("levres et son 3D");
         hushTick(speechPending());
         eventsTick();
         remarkTick();
         moreTick();
         hereTick();
+        lap.done("actions");
         updateBodies();
+        lap.done("gestes");
         drawSubtitle();
         drawToasts();
         drawRecording();
         drawThinking();
         drawTyping();
+        phoneTick();
+        lap.done("telephone");
+        drawPhone();
         if (g_menuOpen) g_welcome ? drawWelcome() : drawMenu();  // les touches du jeu sont coupees par inputFiber
+        lap.done("affichage");
+        lap.end();
         scriptWait(0);
     }
 }
@@ -3595,8 +3723,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.11.2 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.12.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
+        openMemory();
         loadContacts();
         loadData();
         loadVoiceIds();
@@ -3619,6 +3748,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         // on ne touche a rien.
         if (!reserved) {
             keyboardHandlerUnregister(onKey);
+            g_store.flush();
             if (g_log) fclose(g_log), g_log = nullptr;
         }
     }

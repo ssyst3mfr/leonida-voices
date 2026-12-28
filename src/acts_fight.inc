@@ -576,6 +576,7 @@ bool fightAct(Npc& n, const Act& r) {
         capture(ped, p, false);
         n.mode = Mode::Listening, n.postAct.clear(), n.posted = now() + 900000;  // il ne repart pas tout seul
         vh::invoke<void>(id::TASK_HANDS_UP, ped, 600000, p, -1, 0);
+        if (Npc* m = findNpc(ped)) feel(*m, "hostage");
         note(ped, "the player is holding you hostage");
         if (r.n <= 0) return true;
     }

@@ -1107,6 +1107,7 @@ void applyOne(Npc& n, const Act& r) {
             chargePlayer(n, r.n, [who, amount, what] {
                 if (Npc* m = findNpc(who)) {
                     m->paid += amount, m->paidAt = now(), m->paidFor = firstLetters(what, 80);
+                    feel(*m, m->owed > 0 ? "repaid" : "paid");
                     if (m->owed > 0) {  // il te devait de l'argent : ca rembourse d'abord
                         m->owed = std::max(0, m->owed - amount);
                         if (!m->owed) m->dueAt = 0;
