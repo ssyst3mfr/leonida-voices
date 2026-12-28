@@ -17,6 +17,7 @@ exec(compile(tree, str(source), "exec"))
 TURN, LAST_USE, LIMITED, MOOD_TONE = {"id": 1}, [0], {}, {}
 LOG = logging.getLogger("test")
 calls = []
+wake_voice = lambda: None  # memoire de la carte graphique : pas ici
 
 
 def speak(*args, **kwargs):

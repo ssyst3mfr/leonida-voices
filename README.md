@@ -157,7 +157,7 @@ choose the folder of your game, click **Install**, add your key, and leave it op
 You can also install by hand or with one command, below. In every case, **keep the Setup open while you play**.
 
 **Upgrading.** Close the game and local voice service before replacing files. Keep your INI and NPC memories.
-If you installed the service elsewhere, also copy the new `server.py` and `fastloop.py` to the folder specified by
+If you installed the service elsewhere, also copy the new `server.py`, `fastloop.py` and `vram.py` to the folder specified by
 `[local] home` in your INI. Keep existing models and voices. AMD version: run `install.bat` again instead, it only
 downloads what is missing.
 

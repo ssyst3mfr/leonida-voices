@@ -147,6 +147,7 @@ names = {"MOOD_TONE", "LIMITED", "strip_tags", "SayExtractor", "first_pieces", "
 tree.body = [n for n in tree.body if getattr(n, "name", "") in names
              or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names]
 CPU, LOG, TURN, LAST_USE, LIMITED = True, logging.getLogger("lv"), {"id": 1}, [0], {}
+wake_voice = lambda: None  # memoire de la carte graphique : pas ici
 exec(compile(tree, str(source), "exec"))
 decode_wav, wav_bytes = (lambda w: w), (lambda a, sr: b"wav")
 speak = lambda text, voice, lang, sex, stop, mood="": (np.zeros(1), 24000, "pocket", 1)  # noqa: E731

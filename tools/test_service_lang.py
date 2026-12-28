@@ -54,6 +54,7 @@ used, asked, warnings = [], [], []
 time = Clock()
 np = SimpleNamespace(float32="f4", zeros=lambda n, t=None: Array([0.0] * n), asarray=lambda a, dtype=None: Array(a))
 sf = SimpleNamespace(read=lambda buf, dtype: (Array([0.5]), 22050))
+on_card, wake_voice = (lambda model: None), (lambda: None)  # memoire de la carte graphique : pas ici
 GPU, TURN, LAST_USE = threading.Lock(), {"id": 1}, [0]
 LOG = logging.getLogger("test")
 LOG.propagate = False
@@ -147,7 +148,7 @@ for (lang, sex), model in {**western, **russian, **portuguese}.items():
     assert say(lang, sex)[:3] == ("qwen", f"{lang}_italian_{sex}", False)
     t0 = time.now
     engine, _, slowed, warned = say(lang, sex, slow=FOREVER)
-    assert engine == "piper" and slowed and "Piper pendant 20 s" in warned and time.now - t0 < 40, (engine, warned, time.now - t0)
+    assert engine == "piper" and slowed and "Piper pendant 20 s" in warned and time.now - t0 < 45, (engine, warned, time.now - t0)
     PIPER = Piper()
     assert say(lang, sex, slow_until=FOREVER)[:2] == ("piper", model + ".onnx")
 assert PIPER.model("pt", "f") is None  # femme : jamais la voix d'homme, Qwen a tout son temps

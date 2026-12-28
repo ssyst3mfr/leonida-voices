@@ -11,13 +11,13 @@ TEXT = {
         'en3': """3. Run mods\\LeonidaVoices\\service\\install.bat once (local voices on your NVIDIA card, ~10 GB).
    Other graphics card (AMD, Intel): download the AMD version instead.
 """,
-        'en6': """6. If upgrading a separate local service, stop it and copy server.py and fastloop.py to its folder.
+        'en6': """6. If upgrading a separate local service, stop it and copy server.py, fastloop.py and vram.py to its folder.
 7. Russian or Portuguese with local voices, service already installed: run install.bat again (backup voices, ~180 MB).
 """,
         'fr3': """3. Lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales sur ta carte NVIDIA, ~10 Go).
    Autre carte graphique (AMD, Intel) : telecharge plutot la version AMD.
 """,
-        'fr6': """6. Service local separe : arrete-le puis copie server.py et fastloop.py dans son dossier.
+        'fr6': """6. Service local separe : arrete-le puis copie server.py, fastloop.py et vram.py dans son dossier.
 7. Russe ou portugais avec les voix locales, service deja installe : relance install.bat (voix de secours, ~180 Mo).
 """},
     'AMD': {
@@ -50,7 +50,7 @@ for edition in ('NVIDIA', 'AMD'):
     cp(vicehook, mods)
     for f in ('anims.tsv', 'scenarios.tsv', 'districts.tsv', 'SOURCE.txt'):
         cp('data/' + f, lv)
-    for f in ('server.py', 'fastloop.py', 'requirements.txt', 'install.ps1', 'install.bat', 'cpu.py', 'cpu-files.txt', 'requirements-cpu.txt',
+    for f in ('server.py', 'fastloop.py', 'vram.py', 'requirements.txt', 'install.ps1', 'install.bat', 'cpu.py', 'cpu-files.txt', 'requirements-cpu.txt',
               'pocket-french.yaml', 'pocket-english.yaml', 'pocket-portuguese.yaml'):
         cp('service/' + f, os.path.join(lv, 'service'))
     with open(os.path.join(lv, 'service', 'edition.txt'), 'w') as f:

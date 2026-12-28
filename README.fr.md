@@ -161,7 +161,7 @@ choisis le dossier de ton jeu, clique sur **Installer**, mets ta clé, et laisse
 Tu peux aussi installer à la main ou en une commande, plus bas. Dans tous les cas, **garde le Setup ouvert pendant que tu joues**.
 
 **Mise à jour.** Ferme le jeu et le service vocal avant de remplacer les fichiers. Garde ton INI et tes souvenirs.
-Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py` et `fastloop.py` dans le dossier
+Si ton service vocal est sur un autre disque, copie aussi les nouveaux `server.py`, `fastloop.py` et `vram.py` dans le dossier
 `[local] home` indiqué par ton INI. Conserve les modèles et les voix existants. Version AMD : relance plutôt
 `install.bat`, il ne télécharge que ce qui manque.
 

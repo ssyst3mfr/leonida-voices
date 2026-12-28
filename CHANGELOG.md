@@ -2,6 +2,14 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.11.2] — 2026-12-28
+
+### Fixed
+
+- Local voices, NVIDIA version: much lower FPS when the voices were loaded before the game with the Setup (issue #8). Whisper and Qwen kept about
+  4.4 GB of video memory all the time, even when nobody was talking, and the game did not get it back. The voices now leave the graphics card
+  after 10 seconds without speech, wait in the normal memory, and come back when you talk.
+
 ## [1.11.1] — 2026-12-27
 
 ### Fixed

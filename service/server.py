@@ -49,12 +49,46 @@ if CPU:
 app = FastAPI()
 GPU = threading.Lock()  # Whisper et Qwen se partagent la carte : un calcul a la fois
 LAST_USE = [time.time()]
+QUIET_S = 10  # secondes sans parole avant de rendre la memoire de la carte au jeu
+
+
+def park(model, modules):
+    """Prepare un modele a quitter la carte quand personne ne parle (vram.py). Sans ca, il y reste, comme avant."""
+    try:
+        import vram
+        with GPU:
+            model.parked = vram.Parked(modules)
+        LOG.info("memoire video : %s peut se mettre au repos (%d Mo)", type(model).__name__, model.parked.size >> 20)
+    except Exception:
+        LOG.warning("memoire video : %s reste sur la carte", type(model).__name__, exc_info=True)
+
+
+def on_card(model):
+    """Remet le modele sur la carte s'il est au repos. A appeler sous le verrou GPU."""
+    model.used = time.time()
+    if model.parked and not model.parked.awake:
+        model.parked.wake()
+        LOG.info("memoire video : %s de retour en %d ms", type(model).__name__, (time.time() - model.used) * 1000)
+
+
+def wake_voice():
+    """La voix revient sur la carte pendant que l'IA ecrit sa reponse : la premiere phrase n'attend pas."""
+    def run():
+        try:
+            with GPU:
+                on_card(QWEN)
+        except Exception as e:
+            LOG.warning("memoire video : %s", e)
+    if QWEN.parked and not QWEN.parked.awake:
+        threading.Thread(target=run, daemon=True).start()
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # Whisper : ce que dit le joueur (0,3 s pour une phrase sur la carte graphique)
 # ---------------------------------------------------------------------------------------------------------------
 class Stt:
+    parked, used = None, 0.0
+
     def __init__(self, model="openai/whisper-large-v3-turbo"):
         self.model_id, self.pipe, self.error = model, None, ""
 
@@ -63,6 +97,7 @@ class Stt:
             import torch
             from transformers import pipeline
             self.pipe = pipeline("automatic-speech-recognition", model=self.model_id, dtype=torch.float16, device="cuda:0")
+            park(self, [self.pipe.model])
             self.transcribe(np.zeros(16000, dtype=np.float32), "fr")
             LOG.info("whisper pret (%s)", self.model_id)
         except Exception as e:
@@ -79,6 +114,7 @@ class Stt:
             except Exception:
                 LOG.warning("indice Whisper ignore", exc_info=True)
         with GPU:
+            on_card(self)
             try:
                 out = self.pipe({"raw": audio, "sampling_rate": 16000}, return_timestamps=timestamps, generate_kwargs=gk)
             except Exception:
@@ -86,6 +122,7 @@ class Stt:
                     raise
                 gk.pop("prompt_ids")
                 out = self.pipe({"raw": audio, "sampling_rate": 16000}, return_timestamps=timestamps, generate_kwargs=gk)
+            self.used = time.time()
         text = out if timestamps else out["text"].strip()
         if hint and not timestamps and text.startswith(hint.strip()):  # certaines versions recopient l'indice
             text = text[len(hint.strip()):].strip()
@@ -97,6 +134,7 @@ class Stt:
 # ---------------------------------------------------------------------------------------------------------------
 class Qwen:
     warming = False
+    parked, used = None, 0.0
 
     def __init__(self, model="Qwen/Qwen3-TTS-12Hz-0.6B-Base"):
         self.model_id, self.model, self.error, self.warm = model, None, "", False
@@ -107,9 +145,10 @@ class Qwen:
             from faster_qwen3_tts import FasterQwen3TTS
             import fastloop
             fastloop.install()  # boucle sans attentes de la carte a chaque pas (voir fastloop.py)
+            self.warming = True  # pas "pret" avant la fin de la preparation
             self.model = FasterQwen3TTS.from_pretrained(self.model_id, device="cuda", dtype=torch.bfloat16)
             LOG.info("qwen3-tts charge (%s)", self.model_id)
-            self.warming = True
+            park(self, [self.model.model.model, self.model.speech_tokenizer.model])  # avant les graphes CUDA : ils gardent les adresses
             try:
                 self.warmup()
             finally:
@@ -144,12 +183,14 @@ class Qwen:
         d = VOICES / voice
         ref_text = (d / "ref.txt").read_text(encoding="utf-8").strip()
         with GPU:
+            on_card(self)
             fastloop.ABORT.clear()
             # 12 pas par seconde, ~14 caracteres dits par seconde : au plus ~2x la duree normale + 3 s
             fastloop.LIMIT[0] = int(len(text) * 1.6) + 36
             wavs, sr = self.model.generate_voice_clone(text=text, language={"fr": "French", "ru": "Russian", "pt": "Portuguese"}.get(lang, "English"),
                                                        ref_audio=str(d / "ref.wav"), ref_text=ref_text, xvec_only=xvec,
                                                        instruct=MOOD_TONE.get(mood))
+            self.used = time.time()
             if fastloop.ABORT.is_set() or not len(wavs) or wavs[0] is None:
                 raise RuntimeError("annule")
             lost = fastloop.STATS["steps"] >= fastloop.LIMIT[0]
@@ -533,6 +574,8 @@ def run_turn(req, turn_id, stop, with_voice=True):
             return
     if not alive():
         return
+    if with_voice:
+        wake_voice()
     err = ""
     models = [m for m in req.get("models", []) if (req.get("groq_key") if m.get("provider") == "groq" else req.get("key"))]
     # Try the other provider after one failure if both keys are present.
@@ -814,6 +857,11 @@ def load_models():
         return
     STT.load()
     QWEN.load()
+    try:
+        import vram
+        vram.rest_when_quiet(GPU, (STT, QWEN), QUIET_S, LOG)
+    except Exception:
+        LOG.warning("memoire video : pas de mise au repos", exc_info=True)
 
 
 def main():

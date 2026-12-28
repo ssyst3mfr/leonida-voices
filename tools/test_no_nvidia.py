@@ -20,6 +20,8 @@ tree.body = [n for n in tree.body if getattr(n, "name", "") in {"gpu_error", "lo
 CPU, LOG, logged, loaded = False, logging.getLogger("test"), [], []
 LOG.propagate = False
 LOG.addHandler(type("Catch", (logging.Handler,), {"emit": lambda self, r: logged.append(r.getMessage())})())
+GPU, QUIET_S = None, 10
+sys.modules["vram"] = SimpleNamespace(rest_when_quiet=lambda *a: None)  # memoire de la carte : pas ici
 exec(compile(tree, str(source), "exec"))
 
 

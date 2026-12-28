@@ -57,7 +57,7 @@ if ($Cpu) {
     if ($LASTEXITCODE) { throw "package install failed" }
 }
 if ((Resolve-Path $Dest).Path -ne (Resolve-Path $PSScriptRoot).Path) {
-    $files = if ($Cpu) { "server.py", "cpu.py", "pocket-french.yaml", "pocket-english.yaml", "pocket-portuguese.yaml" } else { "server.py", "fastloop.py" }
+    $files = if ($Cpu) { "server.py", "cpu.py", "pocket-french.yaml", "pocket-english.yaml", "pocket-portuguese.yaml" } else { "server.py", "fastloop.py", "vram.py" }
     $files | ForEach-Object { Copy-Item "$PSScriptRoot\$_" $Dest -Force }
 }
 Set-Content "$Dest\edition.txt" $(if ($Cpu) { "cpu" } else { "nvidia" }) -Encoding ascii  # read by the mod and by server.py
