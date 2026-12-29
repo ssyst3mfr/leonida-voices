@@ -8,6 +8,50 @@ constexpr int kFlagNoJack = 3;           // le conducteur ne peut pas etre eject
 constexpr int kFlagNoAutoShuffle = 80;   // le passager ne glisse pas tout seul au volant
 constexpr int kFlagNoShuffle = 757;
 
+// Quand Jason ou Lucia accompagne le joueur, les scripts du jeu font tous la meme chose (script 9794376e, fonction 0x1b95) : le
+// partenaire entre dans le groupe du joueur, trois etiquettes sur lui, une sur le joueur. Le PNJ recoit les memes des qu'il accepte
+// d'emmener le joueur, avant de monter en voiture, et les garde jusqu'a la fin du trajet : pour le jeu c'est un partenaire, pas un conducteur a voler. Le reste vient de la liste des etiquettes de GTA VI (VISE).
+constexpr int kMateFlags[] = {121, 98, 222,   // partenaire
+                              215, 32, 140};  // reste dans la voiture si on le vole, ne reagit pas, ne se defend pas
+constexpr int kMyFlags[] = {120, 51};         // joueur accompagne ; ne glisse pas tout seul au volant
+
+struct Mate {
+    Ped ped, player;
+    bool was[6] = {}, mine[2] = {}, joined = false;  // l'etat d'avant, remis a la fin
+    uint64_t heldAt = 0, walkAt = 0;
+    int stage = -1;     // etape du trajet au dernier ordre d'attendre
+    bool trip = false;  // il a accepte un trajet, qui n'est pas fini
+} g_mate;
+
+void mateEnd() {
+    if (!g_mate.ped.valid()) return;
+    if (exists(g_mate.ped)) {
+        for (int i = 0; i < 6; ++i) vh::invoke<void>(id::SET_PED_CONFIG_FLAG, g_mate.ped, kMateFlags[i], BOOL(g_mate.was[i]));
+        if (g_mate.joined) safe<void>(id::REMOVE_PED_FROM_GROUP, g_mate.ped);
+    }
+    if (exists(g_mate.player))
+        for (int i = 0; i < 2; ++i) vh::invoke<void>(id::SET_PED_CONFIG_FLAG, g_mate.player, kMyFlags[i], BOOL(g_mate.mine[i]));
+    g_mate = Mate{};
+}
+
+void mateBegin(const Ped& d, const Ped& p) {
+    if (g_mate.ped == d && g_mate.player == p) return;
+    mateEnd();
+    if (!alive(d) || !alive(p)) return;
+    g_mate.ped = d, g_mate.player = p;
+    for (int i = 0; i < 6; ++i) g_mate.was[i] = safe<bool>(id::GET_PED_CONFIG_FLAG, d, kMateFlags[i]);
+    for (int i = 0; i < 2; ++i) g_mate.mine[i] = safe<bool>(id::GET_PED_CONFIG_FLAG, p, kMyFlags[i]);
+    const Entity group = safe<Entity>(id::GET_PED_GROUP_INDEX, p);
+    if (group.valid() && !safe<bool>(id::IS_PED_GROUP_MEMBER, d, group, FALSE)) {
+        safe<void>(id::SET_PED_AS_GROUP_MEMBER, d, group);
+        g_mate.joined = true;
+    }
+    for (int f : kMateFlags) vh::invoke<void>(id::SET_PED_CONFIG_FLAG, d, f, TRUE);
+    for (int f : kMyFlags) vh::invoke<void>(id::SET_PED_CONFIG_FLAG, p, f, TRUE);
+    static Ped last;
+    if (last != d) last = d, logf("passager : conducteur declare partenaire (groupe du joueur %s)", !group.valid() ? "introuvable" : safe<bool>(id::IS_PED_GROUP_MEMBER, d, group, FALSE) ? "oui" : "non");
+}
+
 enum class RideKind { None, Passenger, Yours };  // Yours : il t'amene la voiture, il te laisse le volant
 
 struct Ride {
@@ -22,6 +66,7 @@ struct Ride {
     Ped lastDriver;
     uint64_t lastAt = 0, jackAt = 0;
     int fixes = 0;
+    uint64_t aboardAt = 0;      // assis a cote du conducteur depuis
     bool down = false, locked = false;
 } g_ride;
 
@@ -129,6 +174,7 @@ void startBoarding(Npc& n, const Vehicle& v) {
     protectDriver(n.ped, v, true);
     g_ride.nearDriver = n.ped, g_ride.nearCar = v;  // la protection est levee une fois le joueur a bord
     vh::invoke<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, n.ped, TRUE);  // il ne prend pas peur en te voyant monter
+    if (!flying(v)) mateBegin(n.ped, p);
     holdForBoarding(n, v);
     vh::invoke<void>(id::SET_VEHICLE_DOORS_LOCKED, v, 1);
     safe<void>(id::BRING_VEHICLE_TO_HALT, v, 1.5f, 1, FALSE, FALSE);
@@ -141,7 +187,8 @@ void startBoarding(Npc& n, const Vehicle& v) {
 void endBoarding(const char* why, bool aboard) {
     logf("passager : %s", why);
     g_ride.since = 0;
-    if (!aboard) setRideLock(me(), false);
+    if (!aboard) return setRideLock(me(), false);
+    g_ride.aboardAt = now(), g_ride.jackAt = 0;
 }
 
 // La montee en cours : le jeu joue l'animation. S'il part du mauvais cote, on corrige ; s'il n'y arrive pas, on l'assoit.
@@ -198,6 +245,58 @@ void boardingTick(const Ped& p, uint64_t t) {
     }
 }
 
+// Au volant, sans ordre, un membre du groupe sort pour rejoindre le joueur. L'ordre d'attendre part des la premiere image, puis est
+// redonne avant sa fin.
+void mateHold(const Ped& d, const Vehicle& v, bool waits, uint64_t t) {
+    if (!waits) return void(g_mate.heldAt = 0);
+    if (g_mate.heldAt && t - g_mate.heldAt < 4000) return;
+    g_mate.heldAt = t;
+    vh::invoke<void>(id::TASK_VEHICLE_TEMP_ACTION, d, v, 1, 10000);
+}
+
+// Celui qui a accepte d'emmener le joueur est son partenaire tout de suite, a pied comme au volant, jusqu'au bout du trajet.
+void tripTick(const Ped& p, uint64_t t) {
+    using C_ = Npc::Chain;
+    Npc* g = nullptr;
+    if (C.enabled && alive(p))
+        for (Npc& n : g_npcs) {
+            const bool trip = n.chain == C_::Chauffeur || n.chain == C_::PickUp || (n.chain == C_::StealCar && rideKind(n, p) == RideKind::Passenger) ||
+                              (n.chain == C_::None && g_mate.trip && n.ped == g_mate.ped && n.mode != Mode::Gone &&
+                               (!n.queue.empty() || (n.stayInCar && dist(coords(p), coords(n.ped)) < 40.f)));  // entre deux etapes, ou il attend au volant
+            if (!trip || !alive(n.ped) || !exists(n.veh) || flying(n.veh) || (n.foe.valid() && n.foe == p)) continue;
+            if (!g || n.ped == g_mate.ped) g = &n;
+        }
+    if (!g) return void(g_mate.trip = false);
+    mateBegin(g->ped, p);
+    g_mate.trip = true;
+    if (isDriverOf(g->ped, g->veh)) {
+        // une nouvelle etape a pu remplacer l'ordre d'attendre : il est redonne
+        if (const int stage = int(g->chain) * 100 + g->step; stage != g_mate.stage) g_mate.stage = stage, g_mate.heldAt = 0;
+        const bool rides = vh::invoke<bool>(id::IS_PED_IN_VEHICLE, p, g->veh, FALSE, FALSE, FALSE);
+        // en route vers le joueur ou avec lui : son trajet lui donne deja un ordre
+        return mateHold(g->ped, g->veh, !rides && (g->chain == C_::Chauffeur || g->chain == C_::None || g->step < (g->chain == C_::PickUp ? 2 : 1) ||
+                                                    flat(coords(g->veh), coords(p)) < 14.f), t);  // arrive pres du joueur
+    }
+    g_mate.heldAt = 0;
+    // a pied : s'il oublie sa voiture pour suivre le joueur, il y retourne
+    if (t - g_mate.walkAt < 4000) return;
+    if (!g_mate.walkAt) return void(g_mate.walkAt = t);
+    g_mate.walkAt = t;
+    if (inVehicle(g->ped) || safe<bool>(id::IS_PED_GETTING_INTO_A_VEHICLE, g->ped)) return;
+    if (g->chain == C_::StealCar && g->step == 0) enterVehicle(g->ped, g->veh, -1, true, true);
+    else if ((g->chain == C_::Chauffeur || g->chain == C_::PickUp) && g->step == 1 && vh::invoke<bool>(id::IS_VEHICLE_SEAT_FREE, g->veh, -1)) enterVehicle(g->ped, g->veh, -1, false);
+}
+
+// Un membre du groupe suit le joueur : sans ordre, il sortirait de sa voiture. Tant que le joueur est a cote, il attend au volant.
+// Pas en vol, ni quand il conduit pour autre chose.
+void mateTick(Npc& n, const Ped& p, const Vehicle& v, uint64_t t) {
+    if (g_mate.trip) return;
+    const bool waits = n.chain == Npc::Chain::None || n.chain == Npc::Chain::Chauffeur;
+    if (!waits || flying(v) || dist(coords(p), coords(v)) > 6.f) return mateEnd();
+    mateBegin(n.ped, p);
+    if (g_mate.ped == n.ped) mateHold(n.ped, v, true, t);
+}
+
 // Voiture amie la plus proche du joueur, s'il est a pied a cote. `kind` : passager, ou il te laisse le volant.
 Npc* friendlyRide(const Ped& p, Vector3 pc, Vehicle* car, RideKind* kind) {
     Npc* best = nullptr;
@@ -228,10 +327,19 @@ bool undoJack(const Ped& p, uint64_t t) {
     if (!n || (n->foe.valid() && n->foe == p)) return false;
     if (vh::invoke<bool>(id::IS_PLAYER_FREE_AIMING_AT_ENTITY, vh::invoke<int>(id::GET_PLAYER_INDEX), d)) return g_ride.lastAt = 0, false;  // un braquage
     const Vehicle into = vh::invoke<Entity>(id::GET_VEHICLE_PED_IS_ENTERING, p, FALSE);
-    const bool his = into == v || isDriverOf(p, v) || (!into.valid() && dist(coords(p), coords(v)) < 5.f);
-    if (his && (safe<bool>(id::IS_PED_JACKING, p) || safe<bool>(id::IS_PED_BEING_JACKED, d))) g_ride.jackAt = t;
+    const bool wheel = isDriverOf(p, v);
+    const bool his = into == v || wheel || (!into.valid() && dist(coords(p), coords(v)) < 5.f);
+    const bool jacking = his && safe<bool>(id::IS_PED_JACKING, p), jacked_ = his && safe<bool>(id::IS_PED_BEING_JACKED, d);
+    if (jacking || jacked_) g_ride.jackAt = t;
     if (!g_ride.jackAt || t - g_ride.jackAt > 6000) return false;
-    logf("passager : le jeu volait la voiture de %s, annule", n->name.c_str());
+    // Le jeu dit encore "vol en cours" une fois le joueur assis a cote, ou quand il redescend. Tant que l'autre tient le volant,
+    // il n'y a rien a annuler : reprendre la montee le ferait changer de place, donc sortir, et ainsi de suite.
+    if (!wheel) {
+        if (!jacking && !jacked_) return false;
+        if (isDriverOf(d, v) && (vh::invoke<bool>(id::IS_PED_IN_VEHICLE, p, v, FALSE, FALSE, FALSE) || t - g_ride.outAt < 3000)) return false;
+    }
+    logf("passager : le jeu volait la voiture de %s, annule (vole %d, vire %d, au volant %d, siege vise %d)", n->name.c_str(), int(jacking), int(jacked_),
+         int(wheel), safe<int>(id::GET_SEAT_PED_IS_TRYING_TO_ENTER, p));
     const uint64_t jacked = g_ride.jackAt;
     g_ride.lastAt = 0;
     startBoarding(*n, v);
@@ -243,10 +351,15 @@ void rideTick() {
     const Ped p = me();
     if (!exists(p)) return;
     const uint64_t t = now();
+    tripTick(p, t);
     if (g_ride.since) return boardingTick(p, t);
     if (C.enabled && !g_paused && undoJack(p, t)) return;
     const bool in = inVehicle(p);
     if (in) g_ride.outAt = t;
+    else if (g_ride.aboardAt) {
+        logf("passager : descendu apres %.1f s", double(t - g_ride.aboardAt) / 1000.);
+        g_ride.aboardAt = 0;
+    }
     else if (g_ride.locked && t - g_ride.outAt > 1500) setRideLock(p, false);
     // le conducteur est parti ou le joueur a pris le volant : plus rien a bloquer
     if (in && g_ride.locked && !seatPed(vehicleOf(p), -1).valid()) setRideLock(p, false);
@@ -257,6 +370,9 @@ void rideTick() {
     if (C.enabled && !in && !g_paused && !g_typing && !g_menuOpen && alive(p)) n = friendlyRide(p, coords(p), &car, &kind);
     if (n && vh::invoke<bool>(id::IS_PLAYER_FREE_AIMING_AT_ENTITY, vh::invoke<int>(id::GET_PLAYER_INDEX), n->ped)) n = nullptr;  // un braquage
     if (!n) {
+        // assis a cote de lui : le volant lui reste reserve pendant tout le trajet
+        if (in && C.enabled && g_ride.nearDriver.valid() && vehicleOf(p) == g_ride.nearCar && alive(g_ride.nearDriver) && isDriverOf(g_ride.nearDriver, g_ride.nearCar)) return;
+        if (!g_mate.trip) mateEnd();
         if (g_ride.nearDriver.valid()) {
             protectDriver(g_ride.nearDriver, g_ride.nearCar, false);
             g_ride.nearDriver = Entity{}, g_ride.nearCar = Entity{};
@@ -269,6 +385,8 @@ void rideTick() {
         g_ride.nearDriver = n->ped, g_ride.nearCar = car, g_ride.hintAt = 0;
         protectDriver(n->ped, car, true);
     }
+    if (kind == RideKind::Passenger) mateTick(*n, p, car, t);
+    else if (!g_mate.trip) mateEnd();
     if (kind == RideKind::Passenger) g_ride.lastCar = car, g_ride.lastDriver = n->ped, g_ride.lastAt = t;
     if (t - g_ride.outAt <= 1200) {  // il vient de descendre : ce meme appui ne le fait pas remonter, ni voler la voiture
         g_ride.down = true;

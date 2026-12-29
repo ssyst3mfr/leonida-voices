@@ -120,7 +120,11 @@ bool districtCoords(const std::string& said, Vector3* out) {
     static const char* syn[][2] = {{"aeroport", "aeroporto"}, {"airport", "aeroporto"}, {"marais", "pantano"}, {"swamp", "pantano"},
                                    {"centre", "centro"}, {"downtown", "centro"}, {"chantier", "estaleiro"}, {"shipyard", "estaleiro"},
                                    {"sud", "lado sul"}, {"south side", "lado sul"}, {"sable", "areias"}, {"sands", "areias"},
-                                   {"havana", "little cuba"}, {"cuba", "little cuba"}, {"plage", "beach"}, {"praia", "beach"}};
+                                   {"havana", "little cuba"}, {"cuba", "little cuba"}, {"plage", "beach"}, {"praia", "beach"},
+                                   // Belville, comme la reconnaissance vocale l'ecrit
+                                   {"bellevue", "belville"}, {"belle vue", "belville"}, {"bell vue", "belville"}, {"bellview", "belville"},
+                                   {"bell view", "belville"}, {"belview", "belville"}, {"belleville", "belville"}, {"belle ville", "belville"},
+                                   {"bellville", "belville"}, {"bell ville", "belville"}};
     std::string q = " " + simplify(said) + " ";
     for (const auto& sy : syn)
         if (q.find(sy[0]) != std::string::npos) q += std::string(" ") + sy[1] + " ";
@@ -179,14 +183,18 @@ bool placeCoords(const std::string& place, Vector3* out, bool* isWaypoint) {
 
 bool isDriverOf(const Ped& p, const Vehicle& v) { return v.valid() && exists(v) && seatPed(v, -1) == p; }
 
-void driveTo(const Ped& ped, const Vehicle& v, Vector3 dest, bool fast, bool slow = false) {
+void driveAt(const Ped& ped, const Vehicle& v, Vector3 dest, float speed) {
     const Vector3 road = roadNear(dest, coords(v).z);
-    const float speed = fast ? 32.f : slow ? 10.f : 16.f;
-    const int style = fast ? kFastStyle : kCalmStyle;
+    const int style = speed > 20.f ? kFastStyle : kCalmStyle;
     vh::invoke<void>(id::TASK_VEHICLE_DRIVE_TO_COORD, ped, v, road, speed, 1, 0u, style, 7.5f, -1.f);
     vh::invoke<void>(id::SET_DRIVE_TASK_DRIVING_STYLE, ped, uint32_t(style));
     vh::invoke<void>(id::SET_DRIVE_TASK_CRUISE_SPEED, ped, speed);
 }
+
+void driveTo(const Ped& ped, const Vehicle& v, Vector3 dest, bool fast, bool slow = false) { driveAt(ped, v, dest, fast ? 32.f : slow ? 10.f : kPace[0]); }
+
+// Sa vitesse sur la route : le palier demande par le joueur passager, sinon son allure du moment.
+float roadSpeed(const Npc& n, bool fast) { return n.pace ? kPace[n.pace] : fast || n.hurry ? 32.f : n.slow ? 10.f : kPace[0]; }
 
 void enterVehicle(const Ped& ped, const Vehicle& v, int seat, bool run, bool jack = false) {
     vh::invoke<void>(id::TASK_ENTER_VEHICLE, ped, v, 20000, seat, run ? 2.0f : 1.0f, jack ? 9 : 1);
@@ -723,6 +731,7 @@ void startChain(Npc& n, Npc::Chain c, const std::string& act, int step = 0) {
     n.chainNext = 0;
     n.warnedAt = 0;
     n.aloneAt = 0, n.nags = 0, n.rode = false;
+    n.roadAt = 0;
     n.mode = Mode::Acting;
 }
 
@@ -743,13 +752,22 @@ Vehicle pickCar(const Npc& n, const Act& r, bool playersFirst) {
     return Vehicle{};
 }
 
+// Il conduit, et le joueur est a bord.
+bool drivesPlayer(const Npc& n) {
+    const Ped p = me();
+    return isDriving(n) && inVehicle(p) && vehicleOf(p) == vehicleOf(n.ped);
+}
+
 // Relance la conduite en cours (vitesse changee).
 void refreshDrive(Npc& n) {
     if (n.chain == Npc::Chain::Chauffeur && n.step >= 2) n.step = 1;
     else if (n.chain == Npc::Chain::Drive) n.step = 0;
     else if (n.chain == Npc::Chain::PickUp && n.step >= 2) n.step = 1;
-    else if (n.chain == Npc::Chain::None && isDriving(n))
-        vh::invoke<void>(id::SET_DRIVE_TASK_CRUISE_SPEED, n.ped, n.hurry ? 34.f : n.slow ? 10.f : 16.f);
+    else if (n.chain == Npc::Chain::None && isDriving(n)) {
+        const float speed = roadSpeed(n, false);
+        vh::invoke<void>(id::SET_DRIVE_TASK_DRIVING_STYLE, n.ped, uint32_t(speed > 20.f ? kFastStyle : kCalmStyle));
+        vh::invoke<void>(id::SET_DRIVE_TASK_CRUISE_SPEED, n.ped, speed);
+    }
 }
 
 // Gestes et reglages immediats : ils ne coupent pas ce qu'il fait (conduire, suivre, un enchainement en cours).
@@ -901,6 +919,17 @@ void applyOne(Npc& n, const Act& r) {
         vh::invoke<void>(id::TASK_GUARD_CURRENT_POSITION, ped, 10.f, 10.f, TRUE), startChain(n, Npc::Chain::Lookout, a);
         n.resumeMode = Mode::Idle, post("lookout", 600000);
     }
+    else if ((a == "hurry" || a == "slow_down") && drivesPlayer(n)) {  // "accelere" : un palier de plus, "ralentis" : vitesse normale
+        const int before = n.pace ? n.pace : n.hurry || n.chainAct == "race" ? 2 : 0;
+        n.pace = a == "hurry" ? std::min(before + 1, kPaceMax) : 0;
+        n.hurry = n.fast = n.pace > 0, n.slow = false;
+        if (n.chainAct == "race") n.chainAct = "drive_to";  // la course avait sa vitesse a elle
+        refreshDrive(n);
+        if (n.pace && n.pace == before) status(T3("Already flat out", "D\xC3\xA9j\xC3\xA0 \xC3\xA0 fond", "Zaten son h\xC4\xB1zda"), 3000);
+        else if (n.pace) status(fmt(T3("Faster: %d of %d", "Plus vite : %d sur %d", "Daha h\xC4\xB1zl\xC4\xB1: %d / %d"), n.pace, kPaceMax), 3000);
+        else status(T3("Normal speed", "Vitesse normale", "Normal h\xC4\xB1z"), 3000);
+        logf("vitesse de %s : palier %d (%.0f km/h vises)", n.name.c_str(), n.pace, kPace[n.pace] * 3.6f);
+    }
     else if (a == "hurry" || a == "slow_down") {
         n.hurry = a == "hurry", n.slow = a == "slow_down", n.fast = n.hurry;
         if (follows && !myVeh.valid()) startFollow(n);
@@ -967,7 +996,10 @@ void applyOne(Npc& n, const Act& r) {
     }
     else if (a == "drive_to" || a == "race") {
         n.chainPlace = r.place, n.fast = a == "race" || n.hurry;
-        if (driving) n.veh = myVeh, startChain(n, Npc::Chain::Drive, a);
+        // deja au volant, et le joueur est a bord ou a pied a cote : il l'emmene (il l'attend, sans limite de temps)
+        const bool takesPlayer = driving && (pVeh.valid() ? pVeh == myVeh : dist(coords(me()), coords(myVeh)) < 25.f);
+        if (takesPlayer) n.veh = myVeh, startChain(n, Npc::Chain::Chauffeur, a);
+        else if (driving) n.veh = myVeh, startChain(n, Npc::Chain::Drive, a);
         else {  // il ne conduit pas : il prend le volant de ta voiture (ou de la sienne)
             n.veh = pVeh.valid() ? pVeh : (n.veh.valid() && exists(n.veh)) ? n.veh : myVeh;
             if (!n.veh.valid()) return status(T3("They need a car: yours or theirs", "Il lui faut une voiture : la tienne ou la sienne", "Araba laz\xC4\xB1m: ya seninki ya onunki"));
@@ -1167,6 +1199,26 @@ void fixPlace(const Npc& n, const std::string& heard, std::vector<Act>& acts) {
         a.place = said;
     }
 }
+
+// "Accelere", "encore plus vite", "ralentis" : la phrase du joueur l'emporte. L'IA repond parfois rien, ou "race" et "reckless", qui
+// lui feraient quitter son trajet.
+void fixPace(const Npc& n, const std::string& heard, std::vector<Act>& acts) {
+    if (!drivesPlayer(n)) return;
+    const int want = paceAsked(heard, n.pace > 0);
+    if (!want) return;
+    for (const Act& a : acts)
+        if (a.name == "stop_car" || a.name == "park" || a.name == "stop" || a.name == "exit_car") return;  // il s'arrete
+    const bool newPlace = !placeHeard(heard).empty();
+    acts.erase(std::remove_if(acts.begin(), acts.end(), [&](const Act& a) {
+        const std::string& w = a.name;
+        if (w == "hurry" || w == "slow_down" || w == "reckless" || w == "drive_away" || w == "none") return true;
+        return !newPlace && (w == "race" || w == "drive_to" || w == "chauffeur" || w == "cruise" || w == "change_destination");
+    }), acts.end());
+    Act a;
+    a.name = want > 0 ? "hurry" : "slow_down";
+    acts.insert(acts.begin(), a);
+}
+
 void applyAction(Npc& n, const Reply& r) {
     if (n.mode == Mode::Thinking) n.mode = Mode::Listening;
     // une meme action deux fois ne compte qu'une fois ; "donne ton flingue a la fille" : give_item_to, pas give_weapon (au joueur)
@@ -1181,6 +1233,7 @@ void applyAction(Npc& n, const Reply& r) {
     }
     fixMoney(n, r.heard, acts);
     fixPlace(n, r.heard, acts);
+    fixPace(n, r.heard, acts);
     bool task = false;
     for (const Act& a : acts) task = task || !instantAct(a.name);
     if (task) n.queue.clear(), n.carFollow = false;  // nouvel ordre : l'ancienne file est oubliee
@@ -1218,6 +1271,24 @@ bool onFoot(Npc& n, uint64_t tm) {
     return false;
 }
 
+// Arrive : pres du lieu, ou du bout de route le plus proche (un lieu peut etre a plus de 20 m de la route).
+bool arrivedAt(const Vehicle& v, Vector3 to) {
+    const Vector3 c = coords(v);
+    const float left = flat(c, to);
+    return left < 20.f || (left < 400.f && flat(c, roadNear(to, c.z)) < 20.f);
+}
+
+// En route : la distance qui reste est notee toutes les 30 s. Vrai s'il n'avance plus : sa route est a redonner.
+bool roadCheck(Npc& n, Vector3 to, uint64_t tm) {
+    if (n.roadAt && tm - n.roadAt < 30000) return false;
+    const float left = flat(coords(n.veh), to), speed = vh::invoke<float>(id::GET_ENTITY_SPEED, n.veh);
+    const bool stuck = n.roadAt && std::fabs(n.roadLeft - left) < 15.f && speed < 1.f;
+    n.roadAt = tm, n.roadLeft = left;
+    logf("trajet %s : reste %.0f m vers %s (%.0f km/h)%s", n.name.c_str(), left, n.chainPlace.empty() ? "le point GPS" : n.chainPlace.c_str(), speed * 3.6f,
+         stuck ? ", a l'arret : route redonnee" : "");
+    return stuck;
+}
+
 // Enchainements : une etape toutes les ~0,5 s. Abandon apres 2 min (plus pour les longs trajets).
 void stepChain(Npc& n) {
     const uint64_t tm = now();
@@ -1227,7 +1298,9 @@ void stepChain(Npc& n) {
     const Ped ped = n.ped;
     const Vector3 pc = coords(p), nc = coords(ped);
     using C_ = Npc::Chain;
-    const uint64_t limit = n.chain == C_::Goto || n.chain == C_::Tail || n.chain == C_::PickUp ? 360000 : 120000;
+    // un trajet demande par le joueur traverse la carte : 20 min
+    const bool longDrive = n.chain == C_::Drive && (n.chainAct == "drive_to" || n.chainAct == "race" || (inVehicle(p) && vehicleOf(p) == n.veh));
+    const uint64_t limit = longDrive ? 1200000 : n.chain == C_::Goto || n.chain == C_::Tail || n.chain == C_::PickUp ? 360000 : 120000;
     if (tm - n.chainAt > limit && n.chain != C_::Lookout && n.chain != C_::Chauffeur && n.chain != C_::Wait) return endChain(n, "trop long");
     switch (n.chain) {
     case C_::Wait:  // une tache qui se fait ailleurs (more.inc) : elle finit la chaine elle-meme
@@ -1310,6 +1383,7 @@ void stepChain(Npc& n) {
         if (!vh::invoke<bool>(id::IS_PED_IN_VEHICLE, p, n.veh, FALSE, FALSE, FALSE)) {
             if (n.step >= 2) {
                 vh::invoke<void>(id::TASK_VEHICLE_TEMP_ACTION, ped, n.veh, 1, 6000);
+                n.pace = 0, n.hurry = n.fast = false;  // il repartira a une allure normale
                 if (n.chainAct == "cruise") {
                     n.stayInCar = true, n.posted = tm + 600000;
                     return endChain(n, "le joueur est descendu");
@@ -1330,7 +1404,7 @@ void stepChain(Npc& n) {
         if (n.aloneAt || !n.rode) n.aloneAt = 0, n.nags = 0, n.rode = true;
         if (n.chainAct == "cruise") {  // balade sans destination
             if (n.step < 2) {
-                vh::invoke<void>(id::TASK_VEHICLE_DRIVE_WANDER, ped, n.veh, n.hurry ? 30.f : n.slow ? 10.f : 16.f, uint32_t(n.hurry ? kFastStyle : kCalmStyle), FALSE);
+                vh::invoke<void>(id::TASK_VEHICLE_DRIVE_WANDER, ped, n.veh, roadSpeed(n, false), uint32_t(roadSpeed(n, false) > 20.f ? kFastStyle : kCalmStyle), FALSE);
                 n.step = 2;
                 logf("chauffeur %s : balade", n.name.c_str());
             }
@@ -1342,14 +1416,16 @@ void stepChain(Npc& n) {
             if (n.nags < 3 && tm - n.warnedAt > 10000) ++n.nags, n.warnedAt = tm, status(T3("Set a waypoint (or name a district)", "Mets un point GPS (ou dis-lui un quartier)", "GPS noktas\xC4\xB1 koy (ya da ona bir semt s\xC3\xB6yle)"), 6000);
             return;
         }
+        if (roadCheck(n, to, tm)) n.step = 1;
         if (n.step < 2 || flat(to, n.dest) > 25.f) {
-            driveTo(ped, n.veh, to, n.hurry || n.chainAct == "race", n.slow);
+            driveAt(ped, n.veh, to, roadSpeed(n, n.chainAct == "race"));
             n.dest = to, n.step = 2;
             logf("chauffeur %s : en route (%.0f, %.0f)%s", n.name.c_str(), to.x, to.y, wp ? " GPS" : "");
         }
-        if (flat(coords(n.veh), to) < 20.f) {
+        if (arrivedAt(n.veh, to)) {
             vh::invoke<void>(id::TASK_VEHICLE_TEMP_ACTION, ped, n.veh, 1, 4000);
             status(T3("We're here", "Arriv\xC3\xA9s", "Geldik"), 4000);
+            n.pace = 0, n.hurry = n.fast = false;
             n.stayInCar = true;
             return endChain(n, "arrive");
         }
@@ -1360,8 +1436,9 @@ void stepChain(Npc& n) {
         Vector3 to;
         bool wp = false;
         if (!placeCoords(n.chainPlace, &to, &wp)) return endChain(n, "pas de destination");
-        if (n.step == 0 || flat(to, n.dest) > 25.f) driveTo(ped, n.veh, to, n.fast || n.hurry, n.slow), n.dest = to, n.step = 1;
-        if (flat(coords(n.veh), to) < 20.f) {
+        if (roadCheck(n, to, tm)) n.step = 0;
+        if (n.step == 0 || flat(to, n.dest) > 25.f) driveAt(ped, n.veh, to, roadSpeed(n, n.fast)), n.dest = to, n.step = 1;
+        if (arrivedAt(n.veh, to)) {
             vh::invoke<void>(id::TASK_VEHICLE_TEMP_ACTION, ped, n.veh, 1, 4000);
             const bool leaves = n.chainAct == "go_place" || n.chainAct == "flee_to";
             return endChain(n, "arrive", leaves && n.queue.empty() ? Mode::Gone : Mode::Listening);

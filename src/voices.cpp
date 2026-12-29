@@ -42,6 +42,7 @@
 #include "audio.h"
 #include "llm.h"
 #include "mind.h"  // memoire et relations
+#include "pace.h"  // "accelere", "ralentis"
 #include "pad_names.h"
 #include "persona.h"
 #include "tts.h"
@@ -509,6 +510,9 @@ struct Npc {
     Entity veh, target;
     Vector3 dest;
     uint64_t chainAt = 0, chainNext = 0, warnedAt = 0;
+    int pace = 0;            // le joueur, passager, lui a demande d'accelerer : palier 1 a 3 (0 : vitesse normale)
+    uint64_t roadAt = 0;     // trajet : derniere distance notee
+    float roadLeft = 0.f;
     uint64_t aloneAt = 0;    // chauffeur : attend le joueur depuis
     int nags = 0;            // rappels deja affiches pendant cette attente
     bool rode = false;       // le joueur est deja monte pendant ce trajet
@@ -944,6 +948,7 @@ void hold(Npc& n) {
 void ownGroup(Npc& n);  // actions.inc
 void letGo(Npc& n, bool wander) {
     ownGroup(n);
+    n.pace = 0;
     n.aggro = n.defend = n.copHunter = n.hurry = n.slow = n.stayInCar = n.fists = false;
     n.foe = Entity{};
     n.queue.clear();
@@ -1029,7 +1034,8 @@ std::string context(Npc& n, const std::string& said = {}) {  // said : ce que le
     if (n.copHunter) s += ", attacking cops";
     if (n.defend && n.mode != Mode::Bodyguard) s += ", protecting the player";
     if (n.foe.valid() && alive(n.foe)) s += n.foe == p ? ", FIGHTING the player" : ", FIGHTING someone";
-    if (n.hurry) s += ", hurrying";
+    if (n.pace) s += fmt(", driving fast: speed step %d of %d%s", n.pace, kPaceMax, n.pace == kPaceMax ? " (flat out, can't go faster)" : "");
+    else if (n.hurry) s += ", hurrying";
     if (n.chain != Npc::Chain::None && !n.chainAct.empty()) s += ", busy: " + n.chainAct;
     if (inVehicle(n.ped)) s += ", in a vehicle";
     s += fmt(". PLAYER %s %.0fm", vh::invoke<bool>(id::IS_PED_MALE, p) ? "man" : "woman", dist(pc, nc));

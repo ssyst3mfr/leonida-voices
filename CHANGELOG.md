@@ -2,6 +2,22 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Speed, by voice**: while someone drives you, say "faster", "speed up", "step on it"... Each time is one step more, up to three (about 86, 119, then 162 km/h, when
+  the road allows it). "Slow down" goes back to normal speed. In the five languages.
+
+### Fixed
+
+- Getting in next to someone who agreed to drive you could end in a loop where the game stole their car and threw them out. From the moment they accept, the game now
+  sees them as your partner.
+- A driver already at the wheel left without waiting for you.
+- Any trip longer than two minutes was dropped on the way: they now drive you to the end, and stop at the nearest road when the place itself is away from it.
+- "Bellevue", "Belleville", "Bell View"... are understood as Belville.
+- The log notes the distance left every 30 seconds, and a driver who stands still gets the route again.
+
 ## [1.12.0] — 2026-12-28
 
 ### Added

@@ -167,6 +167,7 @@ constexpr uint64_t IS_PED_FATALLY_INJURED = 0xA912A57F27C6BAF8ull;  // 2 cases :
 constexpr uint64_t CUFF_PED = 0x69182E8B867EFC85ull;  // 2 cases : entity
 constexpr uint64_t UNCUFF_PED = 0x707803B098BF90D3ull;  // 2 cases : entity
 constexpr uint64_t IS_PED_CUFFED = 0x436EF97A8B1AA64Cull;  // 2 cases : entity
+constexpr uint64_t GET_PED_CONFIG_FLAG = 0x376D4AEC811ACEE7ull;  // 3 cases : entity, int
 constexpr uint64_t SET_PED_CONFIG_FLAG = 0x40BE3B9CE6EC01B3ull;  // 4 cases : entity, int, bool
 constexpr uint64_t SET_ENTITY_VISIBLE = 0x37B27ED0E86B4B03ull;  // 3 cases : entity, bool
 constexpr uint64_t IS_ENTITY_A_MISSION_ENTITY = 0xB24B442EEC7E6F09ull;  // 2 cases : entity
