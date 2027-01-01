@@ -55,6 +55,7 @@ int main() {
     CHECK(first("ma soeur Lena arrive demain").find("Lena") != std::string::npos);
     CHECK(first("strawberry ice cream?").find("ice cream") != std::string::npos);
     CHECK(first("e a minha dívida?").find("$200") != std::string::npos && first("мой долг").find("$200") != std::string::npos);
+    CHECK(first("هل تتذكر الفلوس التي عليّ بسبب السيّارة؟").find("$200") != std::string::npos && first("والشرطة؟ وأختي ستصل غدًا").find("Lena") != std::string::npos);
     const size_t before = m.size();
     addMemo(m, "the player owes you $200 for the red car", 0.65f, "", t);
     CHECK(m.size() == before);

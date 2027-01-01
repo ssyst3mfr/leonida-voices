@@ -48,7 +48,8 @@ std::string clockText(int c) {
     static const char* const tr[] = {"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"};
     static const char* const ru[] = {"вс", "пн", "вт", "ср", "чт", "пт", "сб"};
     static const char* const pt[] = {"dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."};
-    const char* const* const names = C.lang == LANG_FR ? fr : C.lang == LANG_TR ? tr : C.lang == LANG_RU ? ru : C.lang == LANG_PT ? pt : en;
+    static const char* const ar[] = {"الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+    const char* const* const names = C.lang == LANG_AR ? ar : C.lang == LANG_FR ? fr : C.lang == LANG_TR ? tr : C.lang == LANG_RU ? ru : C.lang == LANG_PT ? pt : en;
     return fmt("%s %02d:%02d", names[c / 1440 % 7], c / 60 % 24, c % 60);
 }
 const Contact* contactOf(int pid) {
@@ -817,6 +818,7 @@ void drawPhone() {
     const float in = std::min(1.f, float(now() - p.at) / 180.f), a = in, slide = (1.f - in) * (1.f - in) * 0.05f;
     const float H = 0.66f, W = 0.345f / g_aspect, x = 0.982f - W, y = 0.30f + slide, pad = 0.017f / g_aspect;
     const uint32_t kDim = 0x8E8E8EFF, kInk = 0xF2F2F2FF;
+    const Mirror mirror(x, W);
     for (int i = 3; i >= 1; --i) roundRect(x - 0.003f * i / g_aspect, y - 0.003f * i + 0.004f, W + 0.006f * i / g_aspect, H + 0.006f * i, 0.036f, fade(0x00000026, a));
     roundRect(x, y, W, H, 0.032f, fade(0x2B2B2BFF, a));                                                        // le bord
     roundRect(x + 0.0035f / g_aspect, y + 0.0035f, W - 0.007f / g_aspect, H - 0.007f, 0.029f, fade(0x080808FF, a));  // l'ecran
@@ -828,7 +830,7 @@ void drawPhone() {
     auto title = [&](const std::string& t, const std::string& sub) {
         menuText(cutTo(t, 0.0235f, iw), L, y + 0.032f, 0.0235f, fade(0xFFFFFFFF, a), 0, 2);
         menuText(cutTo(sub, 0.0125f, iw), L, y + 0.058f, 0.0125f, fade(kDim, a), 0, 3);
-        drawRect(L, top - 0.003f, iw, 0.0011f, fade(0xFFFFFF1E, a));
+        flatRect(L, top - 0.003f, iw, 0.0011f, fade(0xFFFFFF1E, a));
     };
     auto keys = [&](const std::string& t) { menuText(cutTo(t, 0.0118f, iw), x + W / 2.f, y + H - 0.031f, 0.0118f, fade(kDim, a), 1, 3); };
     auto avatar = [&](const std::string& name, float ax, float ay, float s, bool on) {
@@ -841,7 +843,7 @@ void drawPhone() {
     if (p.page == PhonePage::List) {
         const std::vector<int> l = phoneList();
         const int un = unreadSms(), n = int(l.size()) + (g_contacts.size() >= 2 ? 1 : 0);
-        title("Messages", un ? fmt(T3("%d unread", "%d non lu(s)", "%d okunmamış"), un) : std::string(T3("All read", "Tout est lu", "Hepsi okundu")));
+        title(C.lang == LANG_AR ? "الرسائل" : "Messages", un ? fmt(T3("%d unread", "%d non lu(s)", "%d okunmamış"), un) : std::string(T3("All read", "Tout est lu", "Hepsi okundu")));
         if (!n) {
             float yy = top + 0.02f;
             for (const std::string& s : wrapW(T3("No contacts yet. Talk to people and ask for their number: they will show up here.",

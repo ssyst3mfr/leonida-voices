@@ -627,5 +627,10 @@ const struct { const char *en, *pt; } kPt[] = {
     {"Text your contacts, make groups, plan meetings, see what they think of you", "Escreva para os contatos, crie grupos, marque encontros, veja o que pensam de você"},
     {"Contacts text you first", "Contatos escrevem primeiro"},
     {"A friend writes now and then, every 15 minutes at most", "Um amigo escreve de vez em quando, no máximo a cada 15 minutos"},
+    {"   Download this language", "   Baixar este idioma"},
+    {"failed, try again", "falhou, tente de novo"},
+    {"%d MB", "%d MB"},
+    {"Enter: downloads its voices, you can keep playing. Gemini voices until then", "Enter: baixa as vozes, você pode continuar jogando. Até lá, vozes do Gemini"},
+    {"language not installed", "idioma não instalado"},
     {"Phone (keyboard)", "Celular (teclado)"},
 };

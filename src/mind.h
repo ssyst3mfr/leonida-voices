@@ -145,31 +145,31 @@ struct Memo {
 };
 constexpr size_t kDims = 384, kKeep = 90;
 
-// Les memes idees dites en cinq langues : un souvenir ecrit en anglais est retrouve par une phrase francaise.
+// Les memes idees dites en six langues : un souvenir ecrit en anglais est retrouve par une phrase francaise.
 inline const char* conceptOf(const std::string& w) {
     static const struct { const char* id; std::initializer_list<const char*> stems; } k[] = {
-        {"#money", {"money", "cash", "dollar", "argent", "fric", "thune", "pogn", "para", "dinheir", "grana", "деньг", "денег", "бабк", "paid", "pay", "pai", "paye", "payé", "ödem"}},
-        {"#debt", {"debt", "owe", "owes", "owed", "dette", "rembours", "borç", "borc", "dívid", "divid", "долг"}},
-        {"#car", {"car", "cars", "truck", "voitur", "caiss", "bagnol", "arab", "carro", "машин", "тачк", "drove", "drive", "condui", "roul"}},
-        {"#gun", {"gun", "guns", "weapon", "pistol", "rifle", "arme", "armes", "flingu", "silah", "arma", "armas", "оруж", "пистол", "ствол"}},
-        {"#cops", {"cop", "cops", "polic", "flic", "flics", "polis", "полиц", "копы", "arrest", "arrêt", "prison", "jail", "hapis", "cadeia", "тюрьм"}},
-        {"#love", {"love", "lover", "dating", "kiss", "kissed", "marri", "marry", "engag", "amour", "aime", "embrass", "bisou", "mari", "marié", "coupl", "sevgil", "aşk", "öpt", "evlen", "amor", "beij", "namor", "casar", "любов", "любл", "поцел", "женат"}},
-        {"#fight", {"fight", "fought", "beat", "punch", "bagarr", "frapp", "tapé", "tape", "kavga", "dövü", "brig", "bati", "драк", "удар", "избил"}},
-        {"#kill", {"kill", "killed", "shot", "shoot", "dead", "tué", "tuer", "tue", "mort", "buté", "öldür", "mat", "matar", "morto", "убил", "убит", "мёртв"}},
-        {"#job", {"job", "work", "works", "hired", "boss", "travail", "boulot", "taf", "embauch", "patron", "iş", "patron", "çalış", "trabalh", "empreg", "работ", "босс"}},
-        {"#meet", {"meet", "meeting", "met", "rendez", "rdv", "voir", "retrouv", "buluş", "encontr", "встреч", "встрет"}},
-        {"#home", {"home", "house", "hous", "maison", "appart", "chez", "ev", "evde", "casa", "apartament", "дом", "дома", "квартир"}},
-        {"#family", {"mother", "mom", "father", "dad", "brother", "sister", "son", "daughter", "kid", "kids", "mère", "père", "frère", "sœur", "soeur", "fils", "fille", "enfant", "anne", "baba", "kardeş", "çocu", "mãe", "pai", "irmã", "irmão", "filh", "мам", "отец", "брат", "сестр", "сын", "дочь"}},
-        {"#friend", {"friend", "buddy", "ami", "amie", "amis", "pote", "potes", "copain", "copine", "arkadaş", "dost", "amig", "друг", "друз", "подруг"}},
-        {"#gift", {"gift", "gave", "present", "cadeau", "donné", "offert", "hediye", "verdi", "presente", "deu", "подар"}},
-        {"#promise", {"promis", "swore", "jur", "juré", "söz", "promet", "обещ", "клял"}},
-        {"#drink", {"drink", "drunk", "drank", "beer", "bar", "boire", "verre", "bière", "bourr", "bourré", "içki", "içt", "sarhoş", "beb", "cervej", "пить", "пиво", "пьян"}},
-        {"#eat", {"food", "eat", "ate", "dinner", "lunch", "manger", "mang", "resto", "restau", "bouff", "yemek", "comer", "comid", "jantar", "еда", "есть", "ужин"}},
-        {"#robbery", {"rob", "robbed", "heist", "steal", "stole", "braqu", "vol", "volé", "voler", "soygun", "çal", "roub", "assalt", "ограб", "украл"}},
-        {"#sorry", {"sorry", "apolog", "désol", "pardon", "excus", "özür", "affet", "desculp", "perdão", "прост", "извин"}},
-        {"#name", {"name", "called", "nom", "prénom", "appel", "adı", "ismi", "nome", "chama", "имя", "зовут"}},
-        {"#birthday", {"birthday", "anniv", "doğum", "aniversár", "aniversar", "рожден"}},
-        {"#hospital", {"hospital", "doctor", "hurt", "wound", "hôpital", "blessé", "soign", "médecin", "hastane", "doktor", "yaral", "ferid", "médic", "больниц", "врач", "ранен"}}};
+        {"#money", {"money", "cash", "dollar", "argent", "fric", "thune", "pogn", "para", "dinheir", "grana", "деньг", "денег", "бабк", "فلوس", "نقود", "مصاري", "دولار", "دفع", "paid", "pay", "pai", "paye", "payé", "ödem"}},
+        {"#debt", {"debt", "owe", "owes", "owed", "dette", "rembours", "borç", "borc", "dívid", "divid", "долг", "ديون", "مديون", "سلف", "قرض"}},
+        {"#car", {"car", "cars", "truck", "voitur", "caiss", "bagnol", "arab", "carro", "машин", "тачк", "سيار", "عربيه", "شاحن", "drove", "drive", "condui", "roul"}},
+        {"#gun", {"gun", "guns", "weapon", "pistol", "rifle", "arme", "armes", "flingu", "silah", "arma", "armas", "оруж", "пистол", "ствол", "سلاح", "اسلح", "مسدس", "بندقي", "رشاش"}},
+        {"#cops", {"cop", "cops", "polic", "flic", "flics", "polis", "полиц", "копы", "arrest", "arrêt", "prison", "jail", "hapis", "cadeia", "тюрьм", "شرطه", "شرطي", "بوليس", "اعتقل", "سجن"}},
+        {"#love", {"love", "lover", "dating", "kiss", "kissed", "marri", "marry", "engag", "amour", "aime", "embrass", "bisou", "mari", "marié", "coupl", "sevgil", "aşk", "öpt", "evlen", "amor", "beij", "namor", "casar", "любов", "любл", "поцел", "женат", "احب", "يحب", "تحب", "بحب", "حبيب", "عشق", "غرام", "بوسه", "تزوج", "زواج", "خطيب"}},
+        {"#fight", {"fight", "fought", "beat", "punch", "bagarr", "frapp", "tapé", "tape", "kavga", "dövü", "brig", "bati", "драк", "удар", "избил", "ضرب", "شجار", "تشاجر", "خناق", "عراك"}},
+        {"#kill", {"kill", "killed", "shot", "shoot", "dead", "tué", "tuer", "tue", "mort", "buté", "öldür", "mat", "matar", "morto", "убил", "убит", "мёртв", "قتل", "مات", "ميت", "اطلق"}},
+        {"#job", {"job", "work", "works", "hired", "boss", "travail", "boulot", "taf", "embauch", "patron", "iş", "patron", "çalış", "trabalh", "empreg", "работ", "босс", "عمل", "يعمل", "شغل", "وظيف", "مدير"}},
+        {"#meet", {"meet", "meeting", "met", "rendez", "rdv", "voir", "retrouv", "buluş", "encontr", "встреч", "встрет", "لقاء", "موعد", "قابل", "نلتق", "التق"}},
+        {"#home", {"home", "house", "hous", "maison", "appart", "chez", "ev", "evde", "casa", "apartament", "дом", "дома", "квартир", "بيت", "منزل", "شقه"}},
+        {"#family", {"mother", "mom", "father", "dad", "brother", "sister", "son", "daughter", "kid", "kids", "mère", "père", "frère", "sœur", "soeur", "fils", "fille", "enfant", "anne", "baba", "kardeş", "çocu", "mãe", "pai", "irmã", "irmão", "filh", "мам", "отец", "брат", "сестр", "сын", "дочь", "والد", "امي", "امه", "ابي", "ابوه", "ابوي", "اخي", "اخوه", "اخوي", "اخت", "ابن", "بنت", "طفل", "اطفال", "عائل", "عيال"}},
+        {"#friend", {"friend", "buddy", "ami", "amie", "amis", "pote", "potes", "copain", "copine", "arkadaş", "dost", "amig", "друг", "друз", "подруг", "صديق", "صاحب", "اصدقا", "اصحاب", "رفيق"}},
+        {"#gift", {"gift", "gave", "present", "cadeau", "donné", "offert", "hediye", "verdi", "presente", "deu", "подар", "هدي", "اهد", "اعط"}},
+        {"#promise", {"promis", "swore", "jur", "juré", "söz", "promet", "обещ", "клял", "وعد", "حلف", "اقسم", "تعهد"}},
+        {"#drink", {"drink", "drunk", "drank", "beer", "bar", "boire", "verre", "bière", "bourr", "bourré", "içki", "içt", "sarhoş", "beb", "cervej", "пить", "пиво", "пьян", "شرب", "مشروب", "سكران", "بيره", "خمر"}},
+        {"#eat", {"food", "eat", "ate", "dinner", "lunch", "manger", "mang", "resto", "restau", "bouff", "yemek", "comer", "comid", "jantar", "еда", "есть", "ужин", "اكل", "طعام", "عشاء", "غداء", "مطعم"}},
+        {"#robbery", {"rob", "robbed", "heist", "steal", "stole", "braqu", "vol", "volé", "voler", "soygun", "çal", "roub", "assalt", "ограб", "украл", "سرق", "سارق", "سطو", "نهب"}},
+        {"#sorry", {"sorry", "apolog", "désol", "pardon", "excus", "özür", "affet", "desculp", "perdão", "прост", "извин", "اسف", "اعتذر", "سامح"}},
+        {"#name", {"name", "called", "nom", "prénom", "appel", "adı", "ismi", "nome", "chama", "имя", "зовут", "اسم"}},
+        {"#birthday", {"birthday", "anniv", "doğum", "aniversár", "aniversar", "рожден", "ميلاد"}},
+        {"#hospital", {"hospital", "doctor", "hurt", "wound", "hôpital", "blessé", "soign", "médecin", "hastane", "doktor", "yaral", "ferid", "médic", "больниц", "врач", "ранен", "مستشف", "طبيب", "دكتور", "جرح", "مجروح", "اسعاف"}}};
     for (const auto& c : k)
         for (const char* s : c.stems) {
             const size_t n = strlen(s);
@@ -181,10 +181,20 @@ inline const char* conceptOf(const std::string& w) {
 inline bool stopWord(const std::string& w) {
     static const char* const k[] = {"the", "player", "you", "your", "and", "that", "with", "for", "was", "were", "are", "his", "her", "him", "them", "they", "this",
                                     "les", "des", "une", "est", "que", "qui", "pas", "pour", "dans", "avec", "toi", "moi", "tes", "mes", "sur", "joueur",
-                                    "bir", "ben", "sen", "için", "que", "uma", "com", "para", "você", "não", "это", "что", "как", "для", "меня", "тебя"};
+                                    "bir", "ben", "sen", "için", "que", "uma", "com", "para", "você", "não", "это", "что", "как", "для", "меня", "тебя", "لاعب", "هذا", "هذه", "الذي", "التي", "علي", "الي", "من", "في", "عن", "مع", "انا", "انت", "هو", "هي", "كان"};
     for (const char* s : k)
         if (w == s) return true;
     return false;
+}
+
+// "والسيارة", "بالسيارة", "السيارة" -> "سياره" : l'article et la petite preposition collee devant ne comptent pas.
+inline std::string bareArabic(const std::string& w) {
+    for (const char* p : {"وال", "بال", "فال", "كال", "لل", "ال"}) {
+        const size_t n = strlen(p);
+        if (w.compare(0, n, p) == 0 && w.size() >= n + 6) return w.substr(n);
+    }
+    if (w.size() >= 10 && w.compare(0, 4, "وا") == 0 && w.compare(0, 8, "والد") != 0) return w.substr(2);  // "واختي" : et ma soeur
+    return w;
 }
 
 inline std::vector<std::string> wordsOf(const std::string& text) {
@@ -193,6 +203,7 @@ inline std::vector<std::string> wordsOf(const std::string& text) {
     for (char c : lowerStr(text) + " ") {
         if (uint8_t(c) >= 0x80 || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) cur += c;
         else if (!cur.empty()) {
+            cur = bareArabic(cur);
             if (letters(cur) > 1 && !stopWord(cur)) out.push_back(cur);
             cur.clear();
         }

@@ -161,6 +161,7 @@ void drawWelcome() {
                 if (r.label == t.row) value = r.value;
             if (label.rfind("   ", 0) == 0) label = "\xE2\x80\xBA  " + label.substr(3);
             const float w = std::max(0.80f / g_aspect, textW(label + value, 0.0225f, 0.52f) + 0.09f / g_aspect), x = 0.5f - w / 2.f, pad = 0.022f / g_aspect;
+            const Mirror mirror(x, w);
             roundRect(x, y - 0.004f, w, rowH, 0.010f, fade(0x2A2A2AFF, a));
             roundRect(x, y + 0.004f, 0.005f / g_aspect, rowH - 0.016f, 0.0025f, fade(kAccent, a));
             menuText(label, x + pad, y + 0.0075f, 0.0225f, fade(0xFFFFFFFF, a), 0, 3);
@@ -172,6 +173,7 @@ void drawWelcome() {
 
     // bouton, points des pages, retour
     const std::string next = std::string(g_welcome == kWelcomePages ? T3("Open the menu", "Ouvrir le menu", "Menüyü aç") : T3("Next", "Suivant", "İleri"));
+    const Mirror mirror(0.f, 1.f);  // le bouton, son signe et les points des pages
     const float bh = 0.054f, by = 0.815f, cap = 0.030f, tw = textW(next, 0.026f, 0.5f), bw = std::max(0.30f / g_aspect, tw + (cap + 0.075f) / g_aspect);
     roundRect(0.5f - bw / 2.f, by, bw, bh, bh / 2.f, 0xFFFFFFFF);
     menuText(next, 0.5f - (cap / 2.f + 0.005f) / g_aspect, by + 0.0105f, 0.026f, 0x101010FF, 1, 3);

@@ -15,6 +15,13 @@ int main() {
         assert(r.ok && r.say == "Ça va ?" && r.act == "none" && r.acts.empty());
         assert(!r.trust && r.note.empty() && parseReplyJson(r.raw).ok);
     }
+    // "bio" trop longue, coupee par la limite de tokens : les actions d'avant sont completes
+    for (const char* text : {R"({"say":"Ok","act":"follow+dance","trust":1, "bio":"Marco, 21 ans, dans)", R"({"say":"Ok","act":"follow+dance","trust":1,"bio":"Marco \u00)",
+                             R"({"say":"Ok","act":"follow+dance","trust":1,"bio":)"}) {
+        auto r = parseReplyJson(text);
+        assert(r.ok && r.say == "Ok" && r.act == "follow+dance" && r.trust == 1);
+    }
+    assert(parseReplyJson(R"({"say":"Ok","act":"follow","bio":"Marco, 21 a)").bio == "Marco, 21 a");
     assert(!parseReplyJson(R"({"say":"incomplet)").ok);
     assert(!parseReplyJson("no data").ok);
     assert(parseReplyJson(R"({"act":"follow"})").ok);

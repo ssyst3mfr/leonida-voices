@@ -19,6 +19,7 @@ int main() {
     assert(formatPadName(0, 4) == "nenhum");
     assert(formatPadName(0xf000, 4) == "A + B + X + Y / Cruz + Círculo + Quadrado + Triângulo");
     assert(formatPadName(0x40, 4) == "L3");
+    assert(formatPadName(0, 5) == "لا شيء" && formatPadName(0x1000, 5) == "A / Cross");
     for (unsigned mask = 1; mask <= 0xffff; ++mask) {
         for (bool french : {false, true}) {
             const auto text = formatPadName(mask, french);

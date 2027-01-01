@@ -26,9 +26,11 @@ from pathlib import Path
 
 import numpy as np
 
+from supertonic import level
+
 ROOT = Path(os.environ.get("LV_HOME") or Path(__file__).resolve().parent)
 LOG = logging.getLogger("lv")
-LANGS = {"fr": "french", "en": "english", "pt": "portuguese"}  # le russe passe par Piper
+LANGS = {"fr": "french", "en": "english", "pt": "portuguese"}  # le russe passe par Piper, l'arabe par Supertonic (supertonic.py)
 
 # accent du PNJ -> voix (homme, femme) du catalogue de Kyutai. giovanni est italien, lola espagnole, juergen allemand, rafael
 # portugais, daan neerlandais, estelle francaise ; les autres sont anglophones. Choisies apres mesure en francais et en anglais :
@@ -66,12 +68,6 @@ def kill_with_me(proc):
 
 
 _JOB = None
-
-
-def level(a):
-    """Meme volume pour toutes les voix : celles du catalogue vont du simple au decuple, et Piper parle plus fort."""
-    rms = float(np.sqrt((a ** 2).mean()))
-    return a * min(8.0, max(0.25, 0.095 / max(rms, 1e-4)), 0.97 / max(float(np.abs(a).max()), 1e-4))
 
 
 class Pocket:
@@ -216,6 +212,7 @@ POCKET = Pocket()
 GROQ_STT = os.environ.get("LV_GROQ_STT_URL", "https://api.groq.com/openai/v1/audio/transcriptions")
 SPOKEN = {"pt": "The player speaks Portuguese (pt-BR): understand and transcribe the audio as Portuguese.",
           "ru": "The player speaks Russian (ru-RU): understand and transcribe the audio as Russian.",
+          "ar": "The player speaks Arabic (any dialect): understand and transcribe the audio as Arabic, in Arabic script.",
           "tr": "The player speaks Turkish (tr-TR): understand and transcribe the audio as Turkish."}
 _groq_off = [0.0]
 _parakeet, _parakeet_lock = [None], threading.Lock()
@@ -275,4 +272,6 @@ def transcribe(wav, decode_wav, lang, hint="", groq_key=""):
                     pass
             _groq_off[0] = time.time() + wait
             LOG.warning("whisper (groq) : %s, Parakeet pendant %d s", e, wait)
+    if lang == "ar":
+        raise RuntimeError("Parakeet ne comprend pas l'arabe")  # le tour passe au modele suivant : Gemini, qui ecoute lui-meme
     return parakeet(decode_wav(wav))

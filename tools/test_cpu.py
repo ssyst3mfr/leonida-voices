@@ -37,6 +37,8 @@ table = mod[mod.index("const Accent kAccents[]"):]
 accents = set(re.findall(r'^    \{"(\w+)",', table[:table.index("\n};")], re.M))
 assert len(accents) == 15 and accents == set(cpu.VOICES), accents ^ set(cpu.VOICES)
 files = [line.split(" ") for line in (REPO / "service" / "cpu-files.txt").read_text().splitlines()]
+assert not any("portuguese" in f[2] for f in files)  # langue en option
+files += [line.split(" ")[1:] for line in (REPO / "service" / "lang-files.txt").read_text().splitlines()]
 for size, sha, path, url in files:
     assert int(size) > 0 and re.fullmatch("[0-9a-f]{64}", sha) and url.startswith("https://"), path
     assert "huggingface.co" not in url or re.search("/resolve/[0-9a-f]{40}/", url), url  # version figee
@@ -139,11 +141,16 @@ assert cpu.transcribe(WAV, lambda w: w, "fr", "", "cle") == cpu.transcribe(WAV, 
 assert calls == ["groq", "parakeet", "parakeet"] and 100 < cpu._groq_off[0] - time.time() <= 120  # limite : on n'insiste pas
 calls.clear()
 assert cpu.transcribe(WAV, lambda w: w, "fr") == "salut" and calls == ["parakeet"]  # pas de cle Groq
+try:  # Parakeet ne comprend pas l'arabe : erreur, et le tour passe a Gemini
+    cpu.transcribe(WAV, lambda w: w, "ar")
+    raise SystemExit("Parakeet ne doit pas ecouter l'arabe")
+except RuntimeError:
+    assert calls == ["parakeet"]
 
 # ---- un tour complet : Gemini ecoute l'enregistrement, Groq recoit du texte
 source = REPO / "service" / "server.py"
 tree = ast.parse(source.read_text(encoding="utf-8"))
-names = {"MOOD_TONE", "LIMITED", "strip_tags", "SayExtractor", "first_pieces", "validated_reply", "run_turn"}
+names = {"MOOD_TONE", "LIMITED", "strip_tags", "SayExtractor", "first_pieces", "close_bio", "validated_reply", "run_turn"}
 tree.body = [n for n in tree.body if getattr(n, "name", "") in names
              or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names]
 CPU, LOG, TURN, LAST_USE, LIMITED = True, logging.getLogger("lv"), {"id": 1}, [0], {}
@@ -196,5 +203,6 @@ e = turn(["groq", "gemini"])
 assert e["final"]["provider"] == "gemini" and e["final"]["heard"] == 'Salut "toi"'
 assert "error" in turn(["groq"])
 assert "russe" not in str(json.loads(cpu.audio_body(BODY, WAV, "fr"))) and "Russian" in cpu.audio_body(BODY, WAV, "ru") and "Portuguese" in cpu.audio_body(BODY, WAV, "pt")
+assert "Arabic" in cpu.audio_body(BODY, WAV, "ar")
 tmp.cleanup()
 print("version AMD OK")

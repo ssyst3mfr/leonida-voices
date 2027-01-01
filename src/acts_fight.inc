@@ -633,7 +633,7 @@ bool fightAct(Npc& n, const Act& r) {
     if (a == "set_fire") {
         const std::string said = n.hist.empty() ? std::string() : n.hist.back().heard;
         const bool onCar = r.car >= 1 || (r.tgt < 1 && (C.lang == LANG_PT ? hasWord(said, {"carro", "caminh", "picape", "veículo"})  // « car » est dans « colocar », « ficar »
-                                                                          : hasWord(said, {"car", "voiture", "caisse", "araba", "машин"})));
+                                                                          : hasWord(said, {"car", "voiture", "caisse", "araba", "машин", "سيار", "عربيه"})));
         const Vehicle v = onCar ? pickCar(n, r, false) : Vehicle{};
         if (onCar && (!v.valid() || !emptyCar(v))) return refuse(n, T3("no parked car nearby", "pas de voiture garée à côté", "yakında park etmiş araba yok"));
         const Vector3 at = v.valid() ? coords(v) : frontOf(ped, 3.f, -0.9f);

@@ -21,6 +21,9 @@ CPU, LOG, logged, loaded = False, logging.getLogger("test"), [], []
 LOG.propagate = False
 LOG.addHandler(type("Catch", (logging.Handler,), {"emit": lambda self, r: logged.append(r.getMessage())})())
 GPU, QUIET_S = None, 10
+STARTED, START_LANG = set(), ["en"]
+supertonic = SimpleNamespace(LANGS=("ar",), SUPERTONIC=SimpleNamespace(warm=lambda: loaded.append("supertonic")))
+need = lambda name, load: STARTED.add(name) or load()  # noqa: E731
 sys.modules["vram"] = SimpleNamespace(rest_when_quiet=lambda *a: None)  # memoire de la carte : pas ici
 exec(compile(tree, str(source), "exec"))
 
@@ -41,6 +44,9 @@ def service(error):
 
 
 assert service("") == (["whisper", "qwen"], "") and not logged
+START_LANG[0] = "ar"  # Qwen ne parle pas arabe : il reste hors de la carte
+assert service("") == (["supertonic", "whisper"], "")
+START_LANG[0] = "en"
 mod = (ROOT / "src" / "local_service.inc").read_text(encoding="utf-8")
 for text, known in (("Found no NVIDIA driver on your system.", "Found no NVIDIA driver"),
                     ("No CUDA GPUs are available", "No CUDA GPUs are available"),

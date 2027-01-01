@@ -41,7 +41,28 @@ inline std::string firstLetters(const std::string& s, size_t n) {
         if ((uint8_t(s[i]) & 0xC0) != 0x80 && n-- == 0) break;
     return s.substr(0, i);
 }
-// Minuscules : lettres simples et cyrillique (A-YA, YO).
+// Arabe ecrit de plusieurs facons -> une seule, pour comparer des mots : alef sans hamza, ya pour alef maqsura, ha pour ta marbuta, sans
+// voyelles, allongement ni ponctuation, chiffres 0-9. Les mots arabes cherches dans une phrase (hasWord, paceAsked...) s'ecrivent comme ca.
+inline std::string foldArabic(const std::string& s) {
+    std::string o;
+    for (size_t i = 0; i < s.size(); ++i) {
+        const unsigned char c = uint8_t(s[i]), d = i + 1 < s.size() ? uint8_t(s[i + 1]) : 0;
+        if (c != 0xD8 && c != 0xD9) {
+            o += char(c);
+            continue;
+        }
+        ++i;
+        if (c == 0xD8 && (d == 0x8C || d == 0x9B || d == 0x9F)) o += ' ';  // virgule, point-virgule, point d'interrogation
+        else if (c == 0xD8 && (d == 0xA2 || d == 0xA3 || d == 0xA5)) o += "\xD8\xA7";
+        else if (c == 0xD9 && d == 0xB1) o += "\xD8\xA7";
+        else if (c == 0xD8 && d == 0xA9) o += "\xD9\x87";
+        else if (c == 0xD9 && d == 0x89) o += "\xD9\x8A";
+        else if (c == 0xD9 && d >= 0xA0 && d <= 0xA9) o += char('0' + d - 0xA0);
+        else if (!(c == 0xD9 && (d == 0x80 || (d >= 0x8B && d <= 0x92)))) o += char(c), o += char(d);
+    }
+    return o;
+}
+// Minuscules : lettres simples et cyrillique (A-YA, YO) ; arabe : foldArabic.
 inline std::string lowerStr(std::string s) {
     for (size_t i = 0; i < s.size(); ++i) {
         const unsigned char c = uint8_t(s[i]);
@@ -52,7 +73,7 @@ inline std::string lowerStr(std::string s) {
         else if (d >= 0xA0 && d <= 0xAF) s[i - 1] = char(0xD1), s[i] = char(d - 0x20);
         else if (d == 0x81) s[i - 1] = char(0xD1), s[i] = char(0x91);
     }
-    return s;
+    return foldArabic(s);
 }
 
 inline std::string base64(const uint8_t* p, size_t n) {

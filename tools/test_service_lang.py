@@ -1,4 +1,4 @@
-"""Langues du service local (en, fr, tr, ru, pt), sans modele, carte graphique ni reseau."""
+"""Langues du service local (en, fr, tr, ru, pt, ar), sans modele, carte graphique ni reseau."""
 import ast
 import base64  # noqa: F401 (base64 a wave : utilises par le code extrait de server.py)
 import io  # noqa: F401
@@ -17,7 +17,7 @@ service = Path(__file__).resolve().parents[1] / "service"
 source = service / "server.py"
 tree = ast.parse(source.read_text(encoding="utf-8"))
 names = {"Stt", "Qwen", "Piper", "FAMILIES", "MOOD_TONE", "WATCHDOG_S", "SLOW", "LIMITED", "ready_voices", "pick_voice", "strip_tags",
-         "speak", "SayExtractor", "first_pieces", "validated_reply", "run_turn"}
+         "speak", "SayExtractor", "first_pieces", "close_bio", "voice_missing", "validated_reply", "run_turn"}
 tree.body = [n for n in tree.body if getattr(n, "name", "") in names
              or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in names]
 
@@ -64,6 +64,10 @@ sys.modules["fastloop"], sys.modules["piper"] = fastloop, SimpleNamespace(PiperV
 tmp = tempfile.TemporaryDirectory()
 ROOT = Path(tmp.name)
 VOICES = ROOT / "voices"
+sys.path.insert(0, str(service))
+sys.dont_write_bytecode = True
+sys.modules.setdefault("numpy", SimpleNamespace(float32="f4"))
+import supertonic  # noqa: E402
 exec(compile(tree, str(source), "exec"))
 
 
@@ -74,9 +78,9 @@ def wav_bytes(*args):
 # Whisper : langue demandee
 STT = Stt()
 STT.pipe = lambda audio, return_timestamps, generate_kwargs: asked.append(generate_kwargs["language"]) or {"text": " Привет. "}
-for lang in ("en", "fr", "tr", "ru", "pt"):
+for lang in ("en", "fr", "tr", "ru", "pt", "ar"):
     assert STT.transcribe([], lang) == "Привет."
-assert asked == ["english", "french", "turkish", "russian", "portuguese"], asked
+assert asked == ["english", "french", "turkish", "russian", "portuguese", "arabic"], asked
 
 # Qwen : langue demandee, avec la voix de reference de cette langue
 for lang in ("en", "fr", "ru", "pt"):
@@ -168,7 +172,55 @@ script = (service / "install.ps1").read_text(encoding="utf-8")
 assert Piper.MODELS == {**western, **russian, **portuguese}
 for m in Piper.MODELS.values():
     loc, who, quality = m.split("-")
-    assert f'"{loc[:2]}/{loc}/{who}/{quality}/{m}"' in script, m
+    assert f'"{loc[:2]}/{loc}/{who}/{quality}/{m}"' in script or f" piper/{m}.onnx " in (service / "lang-files.txt").read_text(), m
+
+# Arabe : Supertonic seulement ; absent, en panne ou muet, jamais la voix d'une autre langue
+ST = supertonic.SUPERTONIC
+assert say("ar")[:2] == ("none", "") and "install.bat" in warnings[0], warnings
+ST.say = lambda text, voice, lang, sex, mood, stop: said.append(text) or ([0.1], 44100)
+said.clear()
+assert say("ar")[:2] == ("supertonic", "") and len(said) == 1
+ST.say = lambda *a: 1 / 0
+assert say("ar")[:2] == ("none", "") and any("supertonic" in w for w in warnings), warnings
+ids = {re.search(r'^    \{"(\w+)",', line)[1] for line in re.search(r"const Accent kAccents\[\] = \{(.*?)\n\};", (service.parent / "src" / "voices.cpp").read_text(encoding="utf-8"), re.S)[1].splitlines()
+       if re.search(r'^    \{"(\w+)",', line)}
+assert ids == set(supertonic.VOICES), ids ^ set(supertonic.VOICES)
+assert supertonic.voice_for("ar_cuban_f", "f")[0] == supertonic.VOICES["cuban"][1] and supertonic.voice_for("", "m")[0] == supertonic.VOICES["american"][0]
+for n, text in ((0, "صفر"), (15, "خمسة عشر"), (21, "واحد وعشرين"), (250, "مئتين وخمسين"), (1200, "ألف ومئتين"), (3000, "ثلاثة آلاف"), (2000000, "مليونين")):
+    assert supertonic.words(n) == text, (n, supertonic.words(n))
+assert supertonic.clean("أعطني $1,500 «الآن»! 😀") == "أعطني ألف وخمسمئة دولار الآن!", supertonic.clean("أعطني $1,500 «الآن»! 😀")
+assert supertonic.clean("الساعة ٩:30") == "الساعة تسعة و ثلاثين."
+import hashlib  # noqa: E402
+
+import langs  # noqa: E402
+lines = [line.split(" ") for line in langs.LIST.read_text().splitlines()]
+assert all(int(n) > 0 and re.fullmatch("[0-9a-f]{64}", sha) and re.search("/resolve/[0-9a-f]{40}/", url) for x, n, sha, path, url in lines)
+assert {f[0] for f in lines} == set(langs.LANGS)
+files = {f[3] for f in lines if f[0] == "ar"}
+assert {f"supertonic/voice_styles/{s}{i}.json" for s in "MF" for i in range(1, 6)} <= files and len(files) == 17
+assert len(langs.files("pt", True)) == 27 and [f[2].name for f in langs.files("pt", False)] == ["pt_BR-faber-medium.onnx", "pt_BR-faber-medium.onnx.json"]
+# telechargement : seulement ce qui manque, rien de garde s'il est abime
+langs.ROOT, got = Path(tempfile.mkdtemp()), []
+langs.files = lambda lang, is_cpu: [(3, hashlib.sha256(t).hexdigest(), langs.ROOT / "x" / n, n) for n, t in (("a", b"aaa"), ("b", b"bbb"))]
+langs.fetch = lambda url, part, seen: (got.append(url), part.write_bytes(b"aaa" if url == "a" else b"bxb"), seen(3))
+D = langs.Download()
+assert not D.run("ar", True) and "damaged" in D.error and got == ["a", "b"] and [f.name for f in (langs.ROOT / "x").iterdir()] == ["a"]
+langs.fetch = lambda url, part, seen: (got.append(url), part.write_bytes(b"bbb"))
+D = langs.Download()
+assert D.run("ar", True) and got == ["a", "b", "b"] and (D.done, D.total, D.error) == (3, 3, "") and not langs.missing("ar", True)
+assert not D.start("fr", True) and not D.start("../x", True)
+e = SayExtractor()
+assert e.feed('{"say":"شو بدك؟ اتركني، أنا مشغول! يلا."}') == ["شو بدك؟", "اتركني، أنا مشغول!", "يلا."]
+assert first_pieces("والله يا صديقي العزيز، ما عندي أي فكرة عن هذا الموضوع") == ["والله يا صديقي العزيز،", "ما عندي أي فكرة عن هذا الموضوع"]
+
+# Langues en option : seul ce qui n'a vraiment aucune voix est dit absent
+assert voice_missing("ar") and not voice_missing("fr") and not voice_missing("ru") and not voice_missing("pt")
+here, CPU = PIPER.model, True
+PIPER.model, cpu = (lambda lang, sex: None), SimpleNamespace(POCKET=SimpleNamespace(installed=lambda lang: lang in ("fr", "en")))
+assert voice_missing("ru") and voice_missing("pt") and not voice_missing("fr")
+PIPER.model = lambda lang, sex: "x" if lang == "ru" else None
+assert not voice_missing("ru") and voice_missing("pt")
+PIPER.model, CPU = here, False
 
 # Reponse russe en petits morceaux (cyrillique direct ou \uXXXX coupe n'importe ou) : tout est dit, phrase par phrase
 want = ["Слушай, братан,", "я тут ни при чём, понял?", "Это «Майами»!", "Ёлки-палки…", "ну ладно.", "Вали отсюда 😀"]

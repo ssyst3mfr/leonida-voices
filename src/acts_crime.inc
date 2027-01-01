@@ -497,10 +497,10 @@ bool crimeAct(Npc& n, const Act& r) {
             uint32_t weapon;
             int price;
         };
-        static const Offer offers[] = {{{"smg", "submachine", "uzi", "mitraillette", "hafif", "metralh", "пистолет-пулем"}, 0x9B877501u, 900},
-                                       {{"shotgun", "pompe", "pump", "pompalı", "escopeta", "espingarda", "дробовик"}, 0x2E40179Cu, 1200},
-                                       {{"rifle", "assault", "assaut", "ak", "tüfek", "fuzil", "винтовк", "автомат"}, 0x5DD5E66Du, 2200},
-                                       {{"pistol", "gun", "flingue", "pistolet", "tabanca", "handgun", "пистолет", "ствол"}, 0x362C337Eu, 350}};
+        static const Offer offers[] = {{{"smg", "submachine", "uzi", "mitraillette", "hafif", "metralh", "пистолет-пулем", "رشاش", "عوزي"}, 0x9B877501u, 900},
+                                       {{"shotgun", "pompe", "pump", "pompalı", "escopeta", "espingarda", "дробовик", "شوزن", "شوتغن", "شوت غن", "خرطوش", "بندقيه صيد"}, 0x2E40179Cu, 1200},
+                                       {{"rifle", "assault", "assaut", "ak", "tüfek", "fuzil", "винтовк", "автомат", "بندقي", "كلاشن"}, 0x5DD5E66Du, 2200},
+                                       {{"pistol", "gun", "flingue", "pistolet", "tabanca", "handgun", "пистолет", "ствол", "مسدس", "طبنجه"}, 0x362C337Eu, 350}};
         const Offer* o = nullptr;
         for (const Offer& x : offers)
             if (!o && hasWord(r.place, x.words)) o = &x;

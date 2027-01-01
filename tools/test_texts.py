@@ -1,4 +1,4 @@
-"""Verifie src/ru.inc et src/pt.inc : chaque texte anglais affiche a sa traduction, avec les memes %s, %d... dans le meme ordre.
+"""Verifie src/ru.inc, src/pt.inc et src/ar.inc : chaque texte anglais affiche a sa traduction, avec les memes %s, %d... dans le meme ordre.
 
     py tools/test_texts.py
 """
@@ -18,7 +18,8 @@ STRUCTS = {"it->second.en": "relation_names", "k.en": "key_names", "p.en": "plac
 CYRILLIC = re.compile("[А-Яа-яЁё]")
 # Fichier -> tableau, oui et non, textes qui peuvent rester identiques a l'anglais, lettres obligatoires.
 TABLES = {"ru.inc": ("kRu", ("Да", "Нет"), {"Windows"}, CYRILLIC),
-          "pt.inc": ("kPt", ("Sim", "Não"), {"Windows", "Local (PC)", "NPCS", "Normal", "Mouse %d", " (ex)"}, re.compile(""))}
+          "pt.inc": ("kPt", ("Sim", "Não"), {"%d MB", "Windows", "Local (PC)", "NPCS", "Normal", "Mouse %d", " (ex)"}, re.compile("")),
+          "ar.inc": ("kAr", ("نعم", "لا"), {"Windows"}, re.compile("[\u0621-\u064a]"))}
 
 TOKEN = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|//[^\n]*|/\*.*?\*/', re.S)
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')

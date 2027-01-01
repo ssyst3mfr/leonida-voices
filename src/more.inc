@@ -301,7 +301,7 @@ void handOverJob(Ped ped, Ped t, std::string item, int cash) {
             g->wallet = std::max(0, g->wallet - cash);
             vh::invoke<void>(id::SET_PED_MONEY, ped, g->wallet);
             what = fmt("$%d", cash);
-        } else if (const uint32_t w = currentWeapon(ped); w && (item.empty() || hasWord(item, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue", "arma", "faca", "оруж", "пистолет", "ствол", "пушк", "нож"}))) {
+        } else if (const uint32_t w = currentWeapon(ped); w && (item.empty() || hasWord(item, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue", "arma", "faca", "оруж", "пистолет", "ствол", "пушк", "нож", "سلاح", "مسدس", "سكين", "بندقي", "رشاش"}))) {
             if (giveWeapon(t, w, true)) removeOneWeapon(ped, w);
             what = weaponName(w).empty() ? "a weapon" : weaponName(w);
         }
@@ -420,7 +420,7 @@ bool moreAct(Npc& n, const Act& r) {
     if (a == "expose_affair") {
         const std::string who = text.empty() ? "the player" : text;
         remember(n, "you know " + who + " cheated");
-        if (who == "the player" || hasWord(who, {"player", "you", "toi", "jogador", "você", "игрок", "тебе"})) n.trust = std::max(-5, n.trust - 2);
+        if (who == "the player" || hasWord(who, {"player", "you", "toi", "jogador", "você", "игрок", "тебе", "اللاعب"})) n.trust = std::max(-5, n.trust - 2);
         return keep(), true;
     }
     if (a == "forgive_affair") {
@@ -445,17 +445,17 @@ bool moreAct(Npc& n, const Act& r) {
     if (a == "give_item_to") {
         const Ped other = nearTarget(r.tgt);
         if (!other.valid() || !alive(other)) return logf("give_item_to : cible %d inconnue", r.tgt), true;
-        const int cash = r.n > 0 ? std::min(r.n, n.wallet) : hasWord(text, {"$", "money", "cash", "dollar", "argent", "dinheiro", "grana", "dólar", "деньг", "денег", "доллар", "бакс", "налич"}) ? std::min(20, n.wallet) : 0;
+        const int cash = r.n > 0 ? std::min(r.n, n.wallet) : hasWord(text, {"$", "money", "cash", "dollar", "argent", "dinheiro", "grana", "dólar", "деньг", "денег", "доллар", "бакс", "налич", "فلوس", "المال", "نقود", "دولار", "مصاري", "كاش"}) ? std::min(20, n.wallet) : 0;
         n.pose = 0, n.poseAt = n.emoteUntil = t + 16000;
         handOverJob(ped, other, text, cash);
         return true;
     }
     if (a == "accept_item") {
-        if (r.n > 0 || hasWord(text, {"$", "money", "cash", "dollar", "argent", "dinheiro", "grana", "dólar", "деньг", "денег", "доллар", "бакс", "налич"})) {
+        if (r.n > 0 || hasWord(text, {"$", "money", "cash", "dollar", "argent", "dinheiro", "grana", "dólar", "деньг", "денег", "доллар", "бакс", "налич", "فلوس", "المال", "نقود", "دولار", "مصاري", "كاش"})) {
             Act m = r;
             m.name = "take_money";
             applyOne(n, m);
-        } else if (currentWeapon(p) && (text.empty() || hasWord(text, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue", "arma", "faca", "оруж", "пистолет", "ствол", "пушк", "нож"}))) {
+        } else if (currentWeapon(p) && (text.empty() || hasWord(text, {"gun", "weapon", "pistol", "rifle", "knife", "arme", "flingue", "arma", "faca", "оруж", "пистолет", "ствол", "пушк", "нож", "سلاح", "مسدس", "سكين", "بندقي", "رشاش"}))) {
             npcTakesWeapon(n);
         } else {
             remember(n, "the player gave you " + (text.empty() ? std::string("something") : text));
@@ -492,7 +492,7 @@ bool moreAct(Npc& n, const Act& r) {
         if (maxp < 1 || maxp > 15) maxp = 3;
         auto freeSeat = [&](int s) { return !seatPed(v, s).valid(); };
         int want = r.n > 0 && r.n < maxp ? r.n : -3;
-        if (hasWord(text, {"driver", "wheel", "volant", "motorista", "водител", "за рул"})) want = -1;
+        if (hasWord(text, {"driver", "wheel", "volant", "motorista", "водител", "за рул", "سائق", "السواق", "مقود", "القياده"})) want = -1;
         if (want == -3 || !freeSeat(want)) {
             want = -3;
             for (int k = 1; k <= maxp && want == -3; ++k) {

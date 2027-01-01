@@ -267,7 +267,23 @@ inline void splitActs(Reply& r) {
     r.act = joined.empty() ? "none" : joined;
 }
 
-inline Reply parseReplyJson(const std::string& text) {
+// "bio" est le dernier champ : l'IA s'y emballe parfois jusqu'a la limite de tokens et la reponse est coupee dedans.
+// Tout ce qui precede est complet : on referme le JSON au lieu de perdre les actions.
+inline std::string closeBio(const std::string& text) {
+    Json j;
+    const size_t a = text.find('{'), b = text.find("\"bio\"");
+    if (a == std::string::npos || b == std::string::npos || b < a || parseJson(text.substr(a), j)) return text;
+    const size_t comma = text.find_last_not_of(" \t\r\n", b - 1);
+    if (comma == std::string::npos || text[comma] != ',') return text;
+    for (const std::string& t : {text.substr(a) + "\"}", text.substr(a, comma - a) + "}"}) {
+        Json k;
+        if (parseJson(t, k) && k.kind == Json::Obj) return t;
+    }
+    return text;
+}
+
+inline Reply parseReplyJson(const std::string& received) {
+    const std::string text = closeBio(received);
     Reply r;
     Json j;
     const size_t a = text.find('{');

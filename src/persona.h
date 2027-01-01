@@ -9,8 +9,8 @@ namespace lv {
 
 // Langue des PNJ et du menu. Les valeurs suivent l'ancien booleen (false = anglais, true = francais) : les outils qui
 // passent encore true / false restent justes.
-enum Lang : int { LANG_EN = 0, LANG_FR = 1, LANG_TR = 2, LANG_RU = 3, LANG_PT = 4 };
-constexpr int kLangs = 5;
+enum Lang : int { LANG_EN = 0, LANG_FR = 1, LANG_TR = 2, LANG_RU = 3, LANG_PT = 4, LANG_AR = 5 };
+constexpr int kLangs = 6;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Actions que l'IA peut choisir. Les animations sont des scenarios du jeu joues sur place.
@@ -214,7 +214,10 @@ inline std::string systemPrompt(int lang, int docility = 0) {  // lang : Lang ; 
         acts += std::string(acts.empty() ? "" : " ") + x[0] + (*x[1] && *x[1] != '~' ? std::string("(") + x[1] + ")" : std::string());
     for (const Emote& e : emotes()) emo += std::string(emo.empty() ? "" : " ") + e.act;
     return std::string("Roleplay one person in Leonida (satirical Florida), GTA VI. The player talks to you (audio). Reply in ") +
-           (lang == LANG_PT ? "Brazilian Portuguese, natural spoken street-style Brazilian Portuguese"
+           (lang == LANG_AR ? "Arabic, natural everyday spoken Arabic in Arabic script: simple words understood in every Arab country, and if the player "
+                              "speaks a dialect (Egyptian, Gulf, Levantine, Iraqi, Maghrebi...), that same dialect. No diacritics. Only heard, say, note, bio "
+                              "and messages to people are in Arabic: act names, params and place names stay in Latin letters (place=Ocean Beach), digits are 0-9"
+            : lang == LANG_PT ? "Brazilian Portuguese, natural spoken street-style Brazilian Portuguese"
             : lang == LANG_RU ? "Russian, natural spoken street-style Russian written in Cyrillic"
             : lang == LANG_TR ? "Turkish, natural spoken street-style Turkish" : lang == LANG_FR ? "French, natural spoken street style"
                             : "English, natural spoken street style") +
@@ -248,7 +251,7 @@ inline std::string systemPrompt(int lang, int docility = 0) {  // lang : Lang ; 
            "JSON: heard=player's words, max 10 words; say; act=name from the lists. When the player asks for several things, do ALL of "
            "them: join up to 3 acts with + in order, e.g. follow+fight_all, steal_car(2)+chauffeur(waypoint), attack(1)+follow; "
            "put a param in brackets when acts need different ones. tgt=NEAR index; car=CARS index; place=the district the player named, or "
-           "\"waypoint\" only if they say GPS / map point or name no place; n=dollars; mood; trust,fear=change -2..2; bio=only when CTX says NEW: who you are (age, job, one-line story), "
+           "\"waypoint\" only if they say GPS / map point or name no place; n=dollars; mood; trust,fear=change -2..2; bio=only when CTX says NEW: who you are (age, job, one-line story, 15 words max), "
            "max 20 words, else empty; note=one thing worth remembering from this exchange, in the language of say (player's name, a promise, a deal, a favour, "
            "an insult), max 14 words, else empty; start it with how much it matters to you, 1 to 9 (1 detail, 5 useful, 9 life-changing): "
            "\"6 the player's sister is called Lena\". MEMORY in CTX is what you remember, BOND how you feel about the player: it colours your tone.\n"

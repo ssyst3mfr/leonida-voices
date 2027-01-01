@@ -91,6 +91,9 @@ bool cpuEdition() {
     return cpu;
 }
 
+// Voix locales toutes faites (Pocket TTS, Supertonic pour l'arabe) : Qwen seul a besoin de voix de reference creees chez Gemini.
+bool readyMadeVoices() { return voiceMode() == 2 && (cpuEdition() || C.lang == LANG_AR); }
+
 // Version NVIDIA : les voix locales tournent sur CUDA, carte NVIDIA obligatoire. Son pilote installe nvcuda.dll dans System32.
 bool hasNvidiaDriver() {
     wchar_t dir[MAX_PATH];
@@ -185,9 +188,25 @@ bool prepareMissing(const std::vector<Json>& ready, const std::string& key) {
     return true;
 }
 
+// Langue en option absente : le service la telecharge, seulement si le joueur le demande (menu).
+std::atomic<int> g_langSize{0};  // Mo a telecharger, 0 : service installe avant les langues en option
+std::atomic<int> g_langGet{0};   // 0 rien, 1 a 100 : en cours (%), -1 : rate
+void langInstall() {
+    if (g_langGet > 0) return;
+    g_langGet = 1;
+    spawnTask([lang = std::string(langCode())] {
+        const HttpResult h = localHttp(L"POST", L"/lang/install", "{\"lang\":" + jstr(lang) + "}", 5000);
+        if (!h.error.empty() || h.status != 200) g_langGet = -1;
+        logf("langue %s : telechargement demande (%d %s)", lang.c_str(), h.status, h.error.c_str());
+        g_svcCheckedAt = 0;
+    });
+}
+
 // Tache de fond : le service repond-il ? sinon on le lance ; une fois pret, on lui fait preparer les voix.
 void svcCheck() {
-    const HttpResult h = localHttp(L"GET", L"/health", "", 1500);
+    const int asked = C.lang;
+    const HttpResult h = localHttp(L"GET", L"/health?lang=" + widen(langCode()), "", 1500);
+    const bool arabicNow = asked == LANG_AR;
     Json j;
     if (h.error.empty() && h.status == 200 && parseJson(h.body, j)) {
         const bool stt = j["stt"].b, qwen = j["qwen"].b;
@@ -196,6 +215,18 @@ void svcCheck() {
         g_svcWarm = j["qwen_warm"].b;
         const GpuIssue gpu = gpuIssue(j["stt_error"].str() + " " + j["qwen_error"].str());
         g_svcGpu = gpu;
+        // langues en option ; "lang" absent : service installe avant l'arabe
+        const int missing = j["missing"].b || (asked == LANG_AR && j["lang"].str() != "ar") ? asked : -1;
+        if (missing != g_langMissing.exchange(missing)) logf("voix locales (%s) : %s", langCode(), missing >= 0 ? "pas installees, voix Gemini a la place" : "trouvees");
+        const Json& get = j["download"];
+        g_langSize = int(j["size"].num() / 1e6 + 0.5);
+        g_langGet = get["lang"].str() != langCode() ? 0 : get["running"].b ? 1 + int(99 * get["done"].num() / std::max(1.0, get["total"].num())) : get["error"].str().empty() ? 0 : -1;
+        if (g_langGet < 0) logf("langue %s : %s", langCode(), get["error"].str().c_str());
+        if (missing >= 0) {
+            g_svc = SvcFailed;
+            svcInfo(T3("language not installed", "langue pas install\xC3\xA9" "e", "dil kurulu de\xC4\x9Fil"));
+            return;
+        }
         if (!j["stt_error"].str().empty() || !j["qwen_error"].str().empty()) {
             g_svc = SvcFailed;
             if (gpu != GpuOk) svcGpuInfo(gpu);
@@ -205,7 +236,7 @@ void svcCheck() {
             g_svc = SvcReady;
             const std::string key = apiKey();
             bool preparing = j["preparing"].b;
-            if (!preparing && !key.empty() && !cpuEdition()) preparing = prepareMissing(j["voices"].a, key);
+            if (!preparing && !key.empty() && !cpuEdition() && !arabicNow) preparing = prepareMissing(j["voices"].a, key);
             g_svcPreparing = preparing;
             svcInfo(fmt(T3("ready, %d voices%s", "pr\xC3\xAAt, %d voix%s", "haz\xC4\xB1r, %d ses%s"), voices,
                         preparing ? (T3(" (+ preparing)", " (+ en pr\xC3\xA9paration)", " (+ haz\xC4\xB1rlan\xC4\xB1yor)")) : ""));
@@ -227,8 +258,8 @@ void svcCheck() {
 // Appelee par la fibre : verifie le service toutes les 3 s tant qu'il demarre, toutes les 20 s ensuite (5 s
 // pendant qu'il prepare des voix : le nombre du menu suit).
 void svcTick() {
-    if (!C.enabled || voiceMode() != 2) return;  // en turc, pas de service local (voix Gemini)
-    const uint64_t every = g_svc == SvcReady ? (g_svcPreparing ? 5000 : 20000) : g_svc == SvcFailed ? 30000 : 3000;
+    if (!C.enabled || C.voiceMode != 2 || C.lang == LANG_TR) return;  // en turc, pas de service local (voix Gemini)
+    const uint64_t every = g_svc == SvcReady ? (g_svcPreparing ? 5000 : 20000) : g_langGet > 0 ? 1500 : g_svc == SvcFailed ? 30000 : 3000;
     if (now() - g_svcCheckedAt < every || g_svcBusy.exchange(true)) return;
     g_svcCheckedAt = now();
     spawnTask([] {

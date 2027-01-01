@@ -62,7 +62,7 @@ them, threaten them or lie to them: it depends on who they are.
 
 ## What it can do
 
-**Talk naturally.** Push-to-talk (**B** on the keyboard, **D-pad →** on a gamepad by default), speak in **English, French, Turkish, Russian or Portuguese**. The NPC in front of you (up to
+**Talk naturally.** Push-to-talk (**B** on the keyboard, **D-pad →** on a gamepad by default), speak in **English, French, Turkish, Russian, Portuguese or Arabic**. The NPC in front of you (up to
 about 9 m) listens, turns to you and answers. Subtitles show what you said and what they answer. Rather type? Press
 **T**: a text box opens, **← →** picks who you talk to, **Enter** sends.
 
@@ -148,7 +148,7 @@ and think.
 | **System** | Windows 10 or 11, 64-bit, a **microphone** |
 | **AI** | A free **Gemini** key and/or a free **Groq** key ([how to get them](#get-your-free-api-keys)) |
 | **Local voices, NVIDIA version** | An **NVIDIA** graphics card (RTX 20 series or newer, ~5 GB of free video memory while you play, a recent driver), **~10 GB** of free disk space |
-| **Local voices, AMD version** | Any graphics card (AMD, Intel, older NVIDIA): the voices run on the processor. ~1 GB of free memory, **~2.5 GB** of free disk space |
+| **Local voices, AMD version** | Any graphics card (AMD, Intel, older NVIDIA): the voices run on the processor. ~1 GB of free memory, **~2 GB** of free disk space |
 
 The local voices are recommended, not required: the mod also works with the **Gemini** or **Windows** voices and a
 **Gemini** key. Groq needs the local voices.
@@ -176,14 +176,15 @@ downloads what is missing.
 5. Open **LeonidaVoices-Setup.exe** (same release page) and leave it open.
 6. Start the game, load your save, press **F3** and add your key(s).
 
-> **Menu language.** The F3 menu and the NPCs are in **English** by default. To play in **French**, **Turkish**, **Russian** or **Portuguese**: **F3** →
-> **NPC language** → **← →** (English → French → Turkish → Russian → Português). This one setting switches both the menu and what the NPCs say.
-> You can also set `language=en`, `fr`, `tr`, `ru` or `pt` under `[general]` in `LeonidaVoices.ini`. Turkish uses Gemini voices:
+> **Menu language.** The F3 menu and the NPCs are in **English** by default. To play in **French**, **Turkish**, **Russian**, **Portuguese** or **Arabic**: **F3** →
+> **NPC language** → **← →** (English → French → Turkish → Russian → Português → العربية). This one setting switches both the menu and what the NPCs say.
+> You can also set `language=en`, `fr`, `tr`, `ru`, `pt` or `ar` under `[general]` in `LeonidaVoices.ini`. Turkish uses Gemini voices:
 > the local voice engine (Qwen3-TTS) has no Turkish, so with **Local (PC)** selected the mod falls back to Gemini voices.
-> Russian and Portuguese work with all three voice engines; **Windows** needs a voice of that language installed in Windows.
+> Russian, Portuguese and Arabic work with all three voice engines; **Windows** needs a voice of that language installed in Windows.
 >
-> Portuguese is Brazilian Portuguese (new in v1.10.0). Neither Russian nor Portuguese has been tested in game yet, and no native
-> speaker has reviewed the texts. Corrections are welcome: they are in [`src/ru.inc`](src/ru.inc) and [`src/pt.inc`](src/pt.inc).
+> Arabic is new in v1.14.0. The menu, the phone and the subtitles are in Modern Standard Arabic, from right to left. You can speak any dialect:
+> the NPC answers in the same one. Portuguese is Brazilian Portuguese. Russian, Portuguese and Arabic have not been tested in game yet, and no
+> native speaker has reviewed the texts. Corrections are welcome: they are in [`src/ru.inc`](src/ru.inc), [`src/pt.inc`](src/pt.inc) and [`src/ar.inc`](src/ar.inc).
 
 ```
 vodka\
@@ -201,7 +202,7 @@ The mod creates `mods\LeonidaVoices.ini` (your settings) and `mods\LeonidaVoices
 
 Close the game, open **PowerShell**, change the first line to the folder that contains `vodka.exe`, then paste the
 whole block and press Enter. It picks the NVIDIA or AMD version for your graphics card, copies it into `mods` (your
-settings are kept), installs the local voices (NVIDIA: 10 to 30 minutes, ~10 GB; AMD: about 5 minutes, ~2.5 GB) and sets
+settings are kept), installs the local voices (NVIDIA: 10 to 30 minutes, ~10 GB; AMD: about 5 minutes, ~2 GB) and sets
 **Voice engine** to **Local (PC)**. Short of space on `C:`? Put another folder in `$voicesDir`.
 
 ```powershell
@@ -239,7 +240,7 @@ settings are kept), installs the local voices (NVIDIA: 10 to 30 minutes, ~10 GB;
         $svc = "$dst\LeonidaVoices\service"
         $args2 = @("-ExecutionPolicy", "Bypass", "-NoProfile", "-File", "$svc\install.ps1")
         if ($voicesDir) { $args2 += @("-Dest", $voicesDir) }
-        Write-Host "Installing the local voices (NVIDIA: 10 to 30 min, ~10 GB; AMD: about 5 min, ~2.5 GB)..." -ForegroundColor Cyan
+        Write-Host "Installing the local voices (NVIDIA: 10 to 30 min, ~10 GB; AMD: about 5 min, ~2 GB)..." -ForegroundColor Cyan
         & powershell @args2
         if ($LASTEXITCODE) { Write-Warning "Local voices: install failed (see above). The mod works without them."; return }
         # the mod uses the local voices, and finds them if they are on another drive
@@ -285,7 +286,7 @@ Mod (in the game, blocked)  →  Leonida Voices Setup (same PC)  →  Gemini
 - With the **local voices**, the voice service already talks to Gemini and Groq by itself, outside the game.
 - **Setup closed?** The mod tries directly, as before. That works if the game is not blocked. If it is, a message in the game asks you to open the Setup.
 
-**Good to know.** The Setup is in English and French. It is not signed, so Windows may say *unknown publisher*. Its source code is not in this
+**Good to know.** The Setup is in the six languages of the mod (buttons at the top right). It is not signed, so Windows may say *unknown publisher*. Its source code is not in this
 repository; the source of the mod itself is. Check your download with `SHA256SUMS.txt`. If your antivirus reports it, do not turn your
 antivirus off: install [by hand](#installation) and tell us in an [issue](https://github.com/ssyst3mfr/leonida-voices/issues).
 
@@ -353,14 +354,14 @@ Groq. There are two versions of the mod, one zip each:
 | **NPC voices** | Qwen3-TTS, one voice per accent, age and gender, with moods | Pocket TTS, 23 ready-made voices shared between the 15 accents. The accents are lighter |
 | **Listening** | Whisper, on your PC | Gemini listens to your recording itself. With Groq: its online Whisper (free, daily limit), then Parakeet on your PC |
 | **Your recorded voice** | Never leaves your PC | Is sent to Gemini or Groq |
-| **Download** | ~10 GB | ~2.5 GB |
-| **Languages** | English, French, Portuguese, Russian | English, French, Portuguese; Russian with the simpler Piper voices |
+| **Download** | ~10 GB | ~2 GB |
+| **Languages** | English, French, Portuguese, Russian; Arabic with 10 ready-made voices on the processor (Supertonic) | English, French, Portuguese; Arabic with the same 10 voices; Russian with the simpler Piper voices |
 
 To switch, copy the other zip over the mod and run `install.bat` again.
 
 ### AMD version
 
-1. Open `vodka\mods\LeonidaVoices\service` and double-click **`install.bat`** (once, ~2.5 GB, about 5 minutes).
+1. Open `vodka\mods\LeonidaVoices\service` and double-click **`install.bat`** (once, ~2 GB, about 5 minutes).
 2. Start the game. **F3** → **Voice engine** → **Local (PC)**. The line **Local service** shows *ready* after a few seconds.
 
 ### NVIDIA version
@@ -389,13 +390,21 @@ Short of space on `C:`? Install it on another drive: open PowerShell in the `ser
 home=E:\LeonidaVoices
 ```
 
-**Russian backup voices (NVIDIA version).** If you installed the local voices before v1.5.0, copy the new `service` files over the old
-ones and run `install.bat` again (or the `-Dest` command above, if you used it). It adds two Russian Piper voices, Dmitri
-and Irina, about 60 MB each. Without them, Russian still works with Qwen3-TTS but has no backup voice.
+**Other languages.** Only the English and French voices are installed. Arabic, Russian and Portuguese are downloaded only if you ask, in one of three ways:
 
-**Portuguese.** If you installed the local voices before v1.10.0, do the same. NVIDIA version: it adds one backup voice (Piper, Faber, 60 MB),
-for men only: Piper has no female Portuguese voice, so women always use Qwen3-TTS. AMD version: it adds the Portuguese
-voices (~360 MB); you need them to hear NPCs in Portuguese. The Setup does this when you click **Update**.
+- **In the game:** **F3** → **NPC language**, pick the language, then **Download this language** just below **Local service**. You can keep playing.
+- **In the Setup:** turn on the language, then click **Install**, **Update** or **Add the voices**.
+- **By hand:** in the `service` folder, `install.bat -Lang ar` (or `ru`, `pt`; several: `-Lang ar,pt`). If you used `-Dest`, add it again.
+
+| Language | NVIDIA version | AMD version |
+|---|---|---|
+| **Arabic** (`ar`) | ~400 MB, needed | ~400 MB, needed |
+| **Russian** (`ru`) | ~120 MB, optional: backup voices, Qwen3-TTS already speaks Russian | ~120 MB, needed |
+| **Portuguese** (`pt`) | ~60 MB, optional: one backup voice for men, Qwen3-TTS already speaks Portuguese | ~420 MB, needed |
+
+Where the voices are needed and missing, the mod uses Gemini voices. An update keeps the languages you already have.
+Arabic has ten ready-made voices, five men and five women ([Supertonic 3](https://huggingface.co/Supertone/supertonic-3)). They run on the processor and need no
+Gemini key to be created, but the 15 accents share them: you do not hear the accents.
 
 The mod starts the service by itself when the game starts and the service closes when the game closes. With the NVIDIA
 version, it sets the graphics card priority of the voices to real time so they stay fast while the game uses the card.
@@ -420,7 +429,7 @@ Several things at once work: *"Follow me and shoot anyone who attacks us."*
 On a gamepad: **D-pad / left stick** move and change · **A / Cross** select · **X / Square** clear · **B / Circle**
 close · **D-pad ↓** opens it.
 
-The menu is in **English** by default; **NPC language** cycles it (and the NPCs) through **English**, **French**, **Turkish**, **Russian** and **Português**.
+The menu is in **English** by default; **NPC language** cycles it (and the NPCs) through **English**, **French**, **Turkish**, **Russian**, **Português** and **العربية**.
 
 | Section | Setting | What it does |
 |---|---|---|
@@ -434,7 +443,7 @@ The menu is in **English** by default; **NPC language** cycles it (and the NPCs)
 | | **Local service** | Its state; **Enter** checks it again |
 | | **Accent voices ready** | How many accent voices exist; **Enter** creates the common ones |
 | | **Listen to an accent** | Plays a sample of each accent |
-| **NPCs** | **NPC language** | English, French, Turkish, Russian or Portuguese (also the menu's language) |
+| **NPCs** | **NPC language** | English, French, Turkish, Russian, Portuguese or Arabic (also the menu's language) |
 | | **NPC compliance** | Easy · Normal · Hard |
 | **Display & sound** | **Subtitles · Voices in 3D space · Voice volume** | |
 | | **Mute game voices around** | Passers-by go quiet while you talk |
@@ -523,7 +532,7 @@ ViceHook SDK headers; the import library is made from `ViceHook.def`).
 
 | Folder | What is inside |
 |---|---|
-| `src/` | The mod: `voices.cpp` (main loop, menu, NPCs), `actions.inc`, `living.inc`, `more.inc` (what NPCs do), `world.inc` (what they see around them), `persona.h` (the AI's instructions and the list of actions), `ru.inc` and `pt.inc` (the Russian and Portuguese texts), `llm.h` (Gemini requests), `audio.h` (microphone, 3D voices), `local*.inc` (talks to the local service) |
+| `src/` | The mod: `voices.cpp` (main loop, menu, NPCs), `actions.inc`, `living.inc`, `more.inc` (what NPCs do), `world.inc` (what they see around them), `persona.h` (the AI's instructions and the list of actions), `ru.inc`, `pt.inc` and `ar.inc` (the Russian, Portuguese and Arabic texts), `llm.h` (Gemini requests), `audio.h` (microphone, 3D voices), `local*.inc` (talks to the local service) |
 | `service/` | The local voice service (`server.py`: Whisper, Qwen3-TTS, Groq; `cpu.py`: the AMD version) and its installer |
 | `data/` | Animation labels, scenario names, district points |
 | `tools/` | `gen_ids.py` (native ids), `gen_peds.py` (NPC profiles), test programs, `make_readme_images.py` + `readme-images/` (the images of this page, HTML rendered by Chrome) |

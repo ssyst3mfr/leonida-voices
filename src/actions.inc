@@ -1187,7 +1187,7 @@ void fixMoney(const Npc& n, const std::string& heard, std::vector<Act>& acts);  
 bool hasWord(const std::string& s, std::initializer_list<const char*> words);     // more.inc
 // "Emmene-moi a Ocean Beach" et l'IA repond "waypoint" (ou rien) : le quartier que le joueur a dit l'emporte.
 void fixPlace(const Npc& n, const std::string& heard, std::vector<Act>& acts) {
-    if (hasWord(heard, {"gps", "waypoint", "marker", "repère", "point sur la carte", "işaret", "marcador", "ponto no mapa", "ponto marcado", "marquei", "метк"})) return;
+    if (hasWord(heard, {"gps", "waypoint", "marker", "repère", "point sur la carte", "işaret", "marcador", "ponto no mapa", "ponto marcado", "marquei", "метк", "جي بي اس", "الخريطه", "علامه"})) return;
     const std::string said = placeHeard(heard);
     if (said.empty()) return;
     for (Act& a : acts) {

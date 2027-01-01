@@ -11,23 +11,25 @@ TEXT = {
         'en3': """3. Run mods\\LeonidaVoices\\service\\install.bat once (local voices on your NVIDIA card, ~10 GB).
    Other graphics card (AMD, Intel): download the AMD version instead.
 """,
-        'en6': """6. If upgrading a separate local service, stop it and copy server.py, fastloop.py and vram.py to its folder.
-7. Russian or Portuguese with local voices, service already installed: run install.bat again (backup voices, ~180 MB).
+        'en6': """6. If upgrading a separate local service, stop it and copy server.py, fastloop.py, vram.py, supertonic.py, langs.py and lang-files.txt to its folder.
+7. Arabic voices (~400 MB), only if you want them: F3 > Download this language, or install.bat -Lang ar
 """,
         'fr3': """3. Lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales sur ta carte NVIDIA, ~10 Go).
    Autre carte graphique (AMD, Intel) : telecharge plutot la version AMD.
 """,
-        'fr6': """6. Service local separe : arrete-le puis copie server.py, fastloop.py et vram.py dans son dossier.
-7. Russe ou portugais avec les voix locales, service deja installe : relance install.bat (voix de secours, ~180 Mo).
+        'fr6': """6. Service local separe : arrete-le puis copie server.py, fastloop.py, vram.py, supertonic.py, langs.py et lang-files.txt dans son dossier.
+7. Voix arabes (~400 Mo), seulement si tu les veux : F3 > Telecharger cette langue, ou install.bat -Lang ar
 """},
     'AMD': {
-        'en3': """3. Run mods\\LeonidaVoices\\service\\install.bat once (local voices on your processor, ~2.5 GB, any graphics card).
+        'en3': """3. Run mods\\LeonidaVoices\\service\\install.bat once (local voices on your processor, ~2 GB, any graphics card).
 """,
         'en6': """6. Upgrading: run install.bat again, it only downloads what is missing.
+7. Arabic, Russian or Portuguese voices, only if you want them: F3 > Download this language, or install.bat -Lang ar (ru, pt)
 """,
-        'fr3': """3. Lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales sur ton processeur, ~2,5 Go, toutes cartes graphiques).
+        'fr3': """3. Lance une fois mods\\LeonidaVoices\\service\\install.bat (voix locales sur ton processeur, ~2 Go, toutes cartes graphiques).
 """,
         'fr6': """6. Mise a jour : relance install.bat, il ne telecharge que ce qui manque.
+7. Voix arabes, russes ou portugaises, seulement si tu les veux : F3 > Telecharger cette langue, ou install.bat -Lang ar (ru, pt)
 """}}
 sums = []
 for edition in ('NVIDIA', 'AMD'):
@@ -51,7 +53,7 @@ for edition in ('NVIDIA', 'AMD'):
     for f in ('anims.tsv', 'scenarios.tsv', 'districts.tsv', 'SOURCE.txt'):
         cp('data/' + f, lv)
     for f in ('server.py', 'fastloop.py', 'vram.py', 'requirements.txt', 'install.ps1', 'install.bat', 'cpu.py', 'cpu-files.txt', 'requirements-cpu.txt',
-              'pocket-french.yaml', 'pocket-english.yaml', 'pocket-portuguese.yaml'):
+              'pocket-french.yaml', 'pocket-english.yaml', 'pocket-portuguese.yaml', 'supertonic.py', 'langs.py', 'lang-files.txt'):
         cp('service/' + f, os.path.join(lv, 'service'))
     with open(os.path.join(lv, 'service', 'edition.txt'), 'w') as f:
         f.write('cpu\n' if edition == 'AMD' else 'nvidia\n')

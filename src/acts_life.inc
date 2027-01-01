@@ -650,6 +650,7 @@ void cardTick(uint64_t t) {
     float w = textW(g_card.head, 0.0135f, 0.6f);
     for (const std::string& l : lines) w = std::max(w, textW(l, size));
     const float W = w + 2.f * pad, H = headH + 0.012f + lh * float(lines.size()) + (press ? 0.008f : 0.030f), x = 0.018f - slide, y = 0.12f;
+    const Mirror mirror(x, W);
     roundRect(x - 0.002f, y - 0.001f, W + 0.004f, H + 0.006f, 0.010f, fade(0x00000030, a));
     roundRect(x, y, W, H, 0.008f, fade(0x0A0A0AEE, a));
     roundRect(x, y, W, headH, 0.008f, fade(press ? 0xFFFFFFFF : 0x1C1C1CFF, a));

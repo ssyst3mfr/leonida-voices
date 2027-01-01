@@ -99,7 +99,7 @@ struct Config {
     int padTalk = 0x0008;      // manette : maintenir la croix droite pour parler
     bool muteAmbient = true;   // couper les repliques du jeu des gens autour pendant une discussion
     bool remarks = true;       // reactions spontanees (ce qu'ils voient, les compagnons qui lancent un sujet)
-    Lang lang = LANG_EN;      // langue des PNJ (et du menu) : en, fr, tr, ru, pt
+    Lang lang = LANG_EN;      // langue des PNJ (et du menu) : en, fr, tr, ru, pt, ar
     bool subtitles = true;
     bool gameSubs = false;     // sous-titres du jeu (en bas au centre) au lieu de ceux du mod
     bool gameLips = true;      // animations faciales sans dialogue
@@ -118,6 +118,7 @@ struct Config {
 
 #include "ru.inc"
 #include "pt.inc"
+#include "ar.inc"
 using TextMap = std::unordered_map<std::string_view, const char*>;
 const char* lookup(const TextMap& map, const char* en) {
     const auto it = map.find(en);
@@ -139,9 +140,17 @@ const char* portuguese(const char* en) {
     }();
     return lookup(map, en);
 }
-// Texte selon la langue : anglais, francais, turc ; le russe (ru.inc) et le portugais (pt.inc) sont retrouves par le texte anglais.
+const char* arabic(const char* en) {
+    static const TextMap map = [] {
+        TextMap m;
+        for (const auto& t : kAr) m.emplace(t.en, t.ar);
+        return m;
+    }();
+    return lookup(map, en);
+}
+// Texte selon la langue : anglais, francais, turc ; le russe (ru.inc), le portugais (pt.inc) et l'arabe (ar.inc) sont retrouves par le texte anglais.
 const char* T3(const char* en, const char* fr, const char* tr) {
-    return C.lang == LANG_PT ? portuguese(en) : C.lang == LANG_RU ? russian(en) : C.lang == LANG_TR ? tr : C.lang == LANG_FR ? fr : en;
+    return C.lang == LANG_AR ? arabic(en) : C.lang == LANG_PT ? portuguese(en) : C.lang == LANG_RU ? russian(en) : C.lang == LANG_TR ? tr : C.lang == LANG_FR ? fr : en;
 }
 // Par langue (ordre de Lang) : code, langue Windows, nom anglais, code regional des voix Gemini, nom dans le menu.
 const struct { const char* code; LANGID win; const char *name, *region, *menu; } kLang[kLangs] = {
@@ -150,6 +159,7 @@ const struct { const char* code; LANGID win; const char *name, *region, *menu; }
     {"tr", 0x41F, "Turkish", "tr-TR", "T\xC3\xBCrk\xC3\xA7" "e"},
     {"ru", 0x419, "Russian", "ru-RU", "Русский"},
     {"pt", 0x416, "Brazilian Portuguese", "pt-BR", "Português"},
+    {"ar", 0x401, "Arabic", "ar-EG", "العربية"},
 };
 Lang langOf(const std::string& code) {  // inconnu : anglais
     for (int i = 0; i < kLangs; ++i)
@@ -159,7 +169,9 @@ Lang langOf(const std::string& code) {  // inconnu : anglais
 const char* langCode() { return kLang[C.lang].code; }
 // Moteur de voix effectif : Qwen3-TTS (service local) ne parle pas turc, alors en turc "Local" passe par les voix Gemini
 // (le reglage enregistre ne change pas).
-int voiceMode() { return C.voiceMode == 2 && C.lang == LANG_TR ? 1 : C.voiceMode; }
+// En arabe, "Local" parle avec Supertonic ; tant que ses fichiers manquent (service installe avant l'arabe), voix Gemini.
+std::atomic<int> g_langMissing{-1};  // langue dont les voix du PC ne sont pas installees (service/install.bat -Lang)
+int voiceMode() { return C.voiceMode == 2 && (C.lang == LANG_TR || C.lang == g_langMissing) ? 1 : C.voiceMode; }
 bool trLocalFallback() { return C.voiceMode == 2 && C.lang == LANG_TR; }
 const char* const kTrLocalNotice = "Yerel ses motoru T\xC3\xBCrk\xC3\xA7" "e bilmiyor: Gemini sesleri kullan\xC4\xB1l\xC4\xB1yor";
 
@@ -818,9 +830,10 @@ std::mutex g_voicesM;
 int pickVoice(bool male) {
     std::lock_guard<std::mutex> l(g_voicesM);
     const LANGID want = kLang[C.lang].win;
+    const bool anyArabic = C.lang == LANG_AR;  // Arabie saoudite, Egypte, Maroc... : une voix arabe de Windows, quel que soit le pays
     std::vector<int> same, lang;
     for (int i = 0; i < int(g_voices.size()); ++i) {
-        if (g_voices[size_t(i)].lang != want) continue;
+        if (anyArabic ? PRIMARYLANGID(g_voices[size_t(i)].lang) != LANG_ARABIC : g_voices[size_t(i)].lang != want) continue;
         lang.push_back(i);
         if (g_voices[size_t(i)].male == male) same.push_back(i);
     }
@@ -1374,7 +1387,7 @@ void designerLoop() {
 
 void requestVoice(const std::string& bucket, bool urgent = true) {
     if (!C.geminiVoices || apiKey().empty() || bucket.empty()) return;
-    if (voiceMode() == 2 && cpuEdition()) return;  // version AMD : voix toutes faites, rien a creer chez Gemini
+    if (readyMadeVoices()) return;  // rien a creer chez Gemini
     const std::string lk = langKey(bucket);
     {
         std::lock_guard<std::mutex> l(g_voiceM);
@@ -1906,11 +1919,12 @@ struct TurnIn {
     std::vector<Turn> hist;
     std::vector<std::string> acts;
     int first = 0;
-    const char* audioNote = nullptr;  // indice de langue envoye a Gemini avec la voix (turc, russe)
+    const char* audioNote = nullptr;  // indice de langue envoye a Gemini avec la voix
 };
 constexpr const char* kTrAudioNote = "The player speaks Turkish (tr-TR): understand and transcribe the audio as Turkish.";
 constexpr const char* kRuAudioNote = "The player speaks Russian (ru-RU): understand and transcribe the audio as Russian.";
 constexpr const char* kPtAudioNote = "The player speaks Portuguese (pt-BR): understand and transcribe the audio as Portuguese.";
+constexpr const char* kArAudioNote = "The player speaks Arabic (any dialect): understand and transcribe the audio as Arabic, in Arabic script.";
 
 void onReply(Ped who, const Reply& r, bool greet, int used, uint64_t ms, bool spoken, const std::string& groqModel = {});
 
@@ -1992,15 +2006,15 @@ void matchDance(Reply& r) {
             if (h.find(w) != std::string::npos) return true;
         return false;
     };
-    const char* want = has({"twerk", "rebola", "quadradinho", "тверк", "твёрк"})                                                             ? "twerk"
-                       : has({"salsa", "latin", "bachata", "merengue", "reggaeton", "zouk", "kizomba", "forr", "lambada", "samba", "pagode", "сальс", "латин", "бачат", "реггетон"}) ? "dance_latin"
-                       : has({"hip hop", "hip-hop", "hiphop", "rap", "break", "smurf", "krump", "хип-хоп", "хип хоп", "хипхоп", "рэп", "брейк"})       ? "dance_hiphop"
-                       : has({"techno", "rave", "electro", "house", "teuf", "техно", "рейв", "электро", "хаус"})                          ? "dance_techno"
-                       : has({"rock", "metal", "headbang", "pogo", "рок-", "под рок", "метал"})                                   ? "dance_rock"
-                       : has({"sexy", "sensuel", "lap dance", "lapdance", "strip", "seduc", "sensual", "sedut", "seduz", "секси", "сексуал", "стрип", "приват"})          ? "dance_sexy"
-                       : has({"bourr", "drunk", "ivre", "torche", "bêbad", "bebad", "пьян", "бухо"})                                    ? "dance_drunk"
-                       : has({"ridicule", "bizarre", "cringe", "chelou", "robot", "funny", "weird", "awkward", "nulle", "ridícul", "estranh", "engraçad", "esquisit", "robô", "смешн", "странн", "кринж", "робот", "нелеп"}) ? "dance_cringe"
-                       : has({"slow", "doucement", "calme", "tranquille", "devagar", "lentinh", "calma", "медлен", "спокойн"})                            ? "dance_slow"
+    const char* want = has({"twerk", "rebola", "quadradinho", "тверк", "твёрк", "تويرك"})                                                             ? "twerk"
+                       : has({"salsa", "latin", "bachata", "merengue", "reggaeton", "zouk", "kizomba", "forr", "lambada", "samba", "pagode", "сальс", "латин", "бачат", "реггетон", "سالسا", "لاتيني", "باتشاتا", "سامبا"}) ? "dance_latin"
+                       : has({"hip hop", "hip-hop", "hiphop", "rap", "break", "smurf", "krump", "хип-хоп", "хип хоп", "хипхоп", "рэп", "брейк", "هيب هوب", "هب هوب", "رقص راب", "رقصه راب", "الراب", "بريك دانس"})       ? "dance_hiphop"
+                       : has({"techno", "rave", "electro", "house", "teuf", "техно", "рейв", "электро", "хаус", "تكنو", "تيكنو", "الكترو"})                          ? "dance_techno"
+                       : has({"rock", "metal", "headbang", "pogo", "рок-", "под рок", "метал", "رقص روك", "رقصه روك", "الروك", "ميتال"})                                   ? "dance_rock"
+                       : has({"sexy", "sensuel", "lap dance", "lapdance", "strip", "seduc", "sensual", "sedut", "seduz", "секси", "сексуал", "стрип", "приват", "سكسي", "مثير", "اغراء", "رقص شرقي"})          ? "dance_sexy"
+                       : has({"bourr", "drunk", "ivre", "torche", "bêbad", "bebad", "пьян", "бухо", "سكران"})                                    ? "dance_drunk"
+                       : has({"ridicule", "bizarre", "cringe", "chelou", "robot", "funny", "weird", "awkward", "nulle", "ridícul", "estranh", "engraçad", "esquisit", "robô", "смешн", "странн", "кринж", "робот", "нелеп", "مضحك", "غريب", "روبوت", "سخيف"}) ? "dance_cringe"
+                       : has({"slow", "doucement", "calme", "tranquille", "devagar", "lentinh", "calma", "медлен", "спокойн", "بهدوء", "هادي", "هادئ", "بطيء", "علي مهل"})                            ? "dance_slow"
                                                                                                       : nullptr;
     if (!want) return;
     for (Act& a : r.acts)
@@ -2109,7 +2123,7 @@ void sendTurn(Npc& n, const std::vector<int16_t>* pcm, const std::string& typed,
     in.hint = namesHint(n);
     in.ctx = context(n, typed) + hereLine(n);
     in.sys = systemPrompt(C.lang, C.docility);
-    in.audioNote = C.lang == LANG_TR ? kTrAudioNote : C.lang == LANG_RU ? kRuAudioNote : C.lang == LANG_PT ? kPtAudioNote : nullptr;  // indice de langue pour la transcription de la voix
+    in.audioNote = C.lang == LANG_TR ? kTrAudioNote : C.lang == LANG_RU ? kRuAudioNote : C.lang == LANG_PT ? kPtAudioNote : C.lang == LANG_AR ? kArAudioNote : nullptr;  // indice de langue pour la transcription de la voix
     in.hist = n.hist;
     in.acts = allActs();
     in.key = apiKey();
@@ -2595,7 +2609,7 @@ std::vector<Row> rows() {
         r.back().hint = T3("Local (PC): the voices run on your processor, with any graphics card. Needed for Groq",
                            "Local (PC) : les voix tournent sur ton processeur, avec toutes les cartes graphiques. N\xC3\xA9" "cessaire pour Groq",
                            "Yerel (PC): sesler i\xC5\x9Flemcinde \xC3\xA7" "al\xC4\xB1\xC5\x9F\xC4\xB1r, her ekran kart\xC4\xB1yla. Groq i\xC3\xA7in gerekli. T\xC3\xBCrk\xC3\xA7" "ede Gemini sesleri kullan\xC4\xB1l\xC4\xB1r");
-    if (voiceMode() == 2) {
+    if (C.voiceMode == 2 && C.lang != LANG_TR) {
         const int sv = g_svc;
         std::string v = svcInfoText();
         if (v.empty()) v = T3("checking...", "vérification...", "kontrol ediliyor...");
@@ -2606,8 +2620,16 @@ std::vector<Row> rows() {
                          if (sv == SvcFailed) g_svc = SvcOff;
                      }});
         if (const int gpu = g_svcGpu) r.back().hint = gpuNotice(gpu);
+        if (C.lang == g_langMissing && g_langSize > 0) {
+            const int get = g_langGet;
+            r.push_back({T3("   Download this language", "   Télécharger cette langue", "   Bu dili indir"),
+                         get > 0 ? fmt("%d %%", get) : get < 0 ? std::string(T3("failed, try again", "raté, réessaie", "olmadı, tekrar dene")) : fmt(T3("%d MB", "%d Mo", "%d MB"), int(g_langSize)),
+                         [](int d) { if (!d) langInstall(); }});
+            r.back().hint = T3("Enter: downloads its voices, you can keep playing. Gemini voices until then", "Entrée : télécharge ses voix, tu peux continuer à jouer. Voix Gemini en attendant",
+                               "Enter: seslerini indirir, oynamaya devam edebilirsin. O zamana kadar Gemini sesleri");
+        }
     }
-    if (voiceMode() != 2 || !cpuEdition()) {
+    if (!readyMadeVoices()) {
         size_t ready = 0;
         int pending = 0;
         {
@@ -2648,7 +2670,7 @@ std::vector<Row> rows() {
                  }});
     r.push_back(section("PNJ", "NPCS", "NPC'LER"));
     r.push_back({T3("NPC language", "Langue des PNJ", "NPC dili"), kLang[C.lang].menu, [](int d) {
-                     C.lang = Lang((C.lang + (d ? d : 1) + kLangs) % kLangs);  // EN -> FR -> TR -> RU -> PT
+                     C.lang = Lang((C.lang + (d ? d : 1) + kLangs) % kLangs);  // EN -> FR -> TR -> RU -> PT -> AR
                      langChanged();
                  }});
     static const char* docFr[] = {"Facile", "Normal", "Difficile"}, *docEn[] = {"Easy", "Normal", "Hard"}, *docTr[] = {"Kolay", "Normal", "Zor"};
@@ -2799,9 +2821,20 @@ void updateAspect() {
 
 uint32_t fade(uint32_t c, float a) { return (c & 0xFFFFFF00u) | uint32_t(float(c & 0xFF) * std::clamp(a, 0.f, 1.f)); }
 
+// En arabe, chaque panneau se lit de droite a gauche : Mirror retourne, le temps d'un dessin, tout ce qui est dans sa largeur.
+float g_mirror = -1.f;  // x gauche + x droite du panneau en cours ; < 0 : a l'endroit
+struct Mirror {
+    float was = g_mirror;
+    Mirror(float x, float w) { g_mirror = C.lang == LANG_AR ? 2.f * x + w : -1.f; }
+    ~Mirror() { g_mirror = was; }
+};
+float mirrored(float x, float w = 0.f) { return g_mirror < 0.f ? x : g_mirror - x - w; }
+void flatRect(float x, float y, float w, float h, uint32_t c) { drawRect(mirrored(x, w), y, w, h, c); }
+
 // Rectangle aux coins arrondis ; r en hauteur d'ecran.
 void roundRect(float x, float y, float w, float h, float r, uint32_t c) {
     if ((c & 0xFF) == 0 || w <= 0.f || h <= 0.f) return;
+    x = mirrored(x, w);
     r = std::min({r, h * 0.5f, w * g_aspect * 0.5f});
     const float rx = r / g_aspect, ry = r;
     float xy[4 * 7 * 2];
@@ -2816,17 +2849,38 @@ void roundRect(float x, float y, float w, float h, float r, uint32_t c) {
     drawPoly(xy, n / 2, c);
 }
 
-void menuText(const std::string& s, float x, float y, float size, uint32_t c, int align, int font) { drawTextFont(s.c_str(), x, y, size, c, align, font); }
+bool hasArabic(const std::string& s) {
+    for (unsigned char c : s)
+        if (c >= 0xD8 && c <= 0xDB) return true;
+    return false;
+}
+void menuText(const std::string& s, float x, float y, float size, uint32_t c, int align, int font) {
+    if (C.lang != LANG_AR) return drawTextFont(s.c_str(), x, y, size, c, align, font);
+    std::string t = s;
+    if (g_mirror >= 0.f) {
+        x = mirrored(x), align = align == 0 ? 2 : align == 2 ? 0 : align;
+        if (s == "\xE2\x80\xBA") t = "\xE2\x80\xB9";
+        if (s == "\xE2\x80\xB9") t = "\xE2\x80\xBA";
+    }
+    // DirectWrite lie les lettres et range les mots, mais part de la gauche : ces deux signes invisibles donnent le sens de la phrase
+    // (la police de secours ecrit plus bas que Bahnschrift : remontee d'un dixieme)
+    if (hasArabic(t)) t = "\xE2\x80\xAB" + t + "\xE2\x80\xAC", y -= size * 0.1f;
+    drawTextFont(t.c_str(), x, y, size, c, align, font);
+}
 
 // largeur approximative d'un texte Bahnschrift (pas de mesure dans l'overlay)
 float textW(const std::string& s, float size, float k = 0.46f) {
     float chars = 0.f;
-    for (unsigned char ch : s) chars += (ch & 0xC0) == 0x80 ? 0.f : ch == 0xD0 || ch == 0xD1 ? 1.08f : 1.f;  // lettres russes : plus larges
+    for (size_t i = 0; i < s.size(); ++i) {
+        const unsigned char ch = uint8_t(s[i]), d = i + 1 < s.size() ? uint8_t(s[i + 1]) : 0;
+        chars += (ch & 0xC0) == 0x80 || (ch == 0xD9 && d >= 0x8B && d <= 0x92) ? 0.f  // voyelles arabes : au-dessus de la lettre
+                 : ch == 0xD0 || ch == 0xD1 ? 1.08f : ch >= 0xD8 && ch <= 0xDB ? 1.06f : 1.f;  // lettres russes et arabes : plus larges
+    }
     return chars * size * k / g_aspect;
 }
 
-bool isOn(const std::string& v) { return v == "Oui" || v == "Yes" || v == "Evet" || v == "Да" || v == "Sim"; }
-bool isToggle(const std::string& v) { return isOn(v) || v == "Non" || v == "No" || v == "Hay\xC4\xB1r" || v == "Нет" || v == "Não"; }
+bool isOn(const std::string& v) { return v == "Oui" || v == "Yes" || v == "Evet" || v == "Да" || v == "Sim" || v == "نعم"; }
+bool isToggle(const std::string& v) { return isOn(v) || v == "Non" || v == "No" || v == "Hay\xC4\xB1r" || v == "Нет" || v == "Não" || v == "لا"; }
 
 void drawMenu() {
     updateAspect();
@@ -2841,6 +2895,7 @@ void drawMenu() {
     const float W = 0.245f, x = 0.026f - 0.012f * (1.f - ease), y0 = 0.105f, padX = 0.0105f;
     const float rowH = 0.0262f, secH = 0.0255f, headH = 0.066f;
     const int maxVis = 17;
+    const Mirror mirror(x, W);
 
     // lignes visibles (defilement qui garde la selection a l'ecran)
     if (g_sel < g_scroll + 1) g_scroll = std::max(0, g_sel - 1);
@@ -2875,7 +2930,7 @@ void drawMenu() {
     roundRect(x, y0, W, H, 0.012f, fade(kBg, a));
     // en-tete
     roundRect(x, y0, W, headH, 0.012f, fade(kHead, a));
-    drawRect(x, y0 + headH - 0.012f, W, 0.012f, fade(kHead, a));  // bas de l'en-tete droit
+    flatRect(x, y0 + headH - 0.012f, W, 0.012f, fade(kHead, a));  // bas de l'en-tete droit
     menuText("L E O N I D A", x + padX, y0 + 0.011f, 0.0135f, fade(kAccent, a), 0, 3);
     menuText("VOICES", x + padX, y0 + 0.0235f, 0.034f, fade(0xFFFFFFFF, a), 0, 2);
     menuText("dev by syst3m", x + padX + textW("VOICES", 0.034f, 0.47f) + 0.006f, y0 + 0.0405f, 0.0118f, fade(kSec, a), 0, 4);
@@ -2897,7 +2952,7 @@ void drawMenu() {
     }
     // filet degrade sous l'en-tete
     for (int i = 0; i < 24; ++i)
-        drawRect(x + W * float(i) / 24.f, y0 + headH - 0.0022f, W / 24.f + 0.0005f, 0.0022f, fade(kAccent, a * (1.f - float(i) / 24.f)));
+        flatRect(x + W * float(i) / 24.f, y0 + headH - 0.0022f, W / 24.f + 0.0005f, 0.0022f, fade(kAccent, a * (1.f - float(i) / 24.f)));
 
     // lignes
     float y = y0 + headH + 0.008f;
@@ -2917,7 +2972,7 @@ void drawMenu() {
         const float ty = top[size_t(i)];
         if (row.header) {
             menuText(row.label, x + padX, ty + 0.0085f, 0.0128f, fade(kSec, a), 0, 3);
-            drawRect(x + padX + textW(row.label, 0.0128f, 0.5f) + 0.006f, ty + 0.0155f, W - 2.f * padX - textW(row.label, 0.0128f, 0.5f) - 0.006f, 0.0011f, fade(kLine, a));
+            flatRect(x + padX + textW(row.label, 0.0128f, 0.5f) + 0.006f, ty + 0.0155f, W - 2.f * padX - textW(row.label, 0.0128f, 0.5f) - 0.006f, 0.0011f, fade(kLine, a));
             continue;
         }
         const bool sel = i == g_sel;
@@ -2970,7 +3025,7 @@ void drawMenu() {
     for (size_t i = 0; i < hint.size(); ++i) menuText(hint[i], x + padX, y + 0.004f + 0.0185f * float(i), 0.0138f, fade(kSub, a), 0, 3);
     y += hintH;
     // touches
-    drawRect(x + padX, y, W - 2.f * padX, 0.0011f, fade(kLine, a));
+    flatRect(x + padX, y, W - 2.f * padX, 0.0011f, fade(kLine, a));
     struct Key { const char* cap; const char* fr; const char* en; const char* tr; };
     std::vector<Key> keys = {{"\xE2\x86\x91\xE2\x86\x93", "naviguer", "move", "gez"}, {"\xE2\x86\x90\xE2\x86\x92", "r\xC3\xA9gler", "change", "de\xC4\x9Fi\xC5\x9Ftir"},
                              {g_lastPad ? "A" : "\xE2\x86\xB5", "valider", "select", "se\xC3\xA7"}};
@@ -2990,6 +3045,7 @@ void drawMenu() {
 
 // ---- Sous-titres, notifications, bandeaux (noir et blanc) ----
 std::string spaced(const std::string& s) {  // "Vince" -> "V I N C E"
+    if (hasArabic(s)) return s;  // ses lettres se tiennent
     std::string o;
     for (size_t i = 0; i < s.size(); ++i) {
         const unsigned char c = (unsigned char)s[i];
@@ -3084,7 +3140,7 @@ std::string asciiTurkish(const std::string& s) {
 
 // Envoie au jeu chaque nouvelle ligne une fois. Vrai si le jeu l'affiche (le mod ne dessine pas la sienne).
 bool gameSubtitle(uint64_t t) {
-    if (!C.gameSubs || C.lang == LANG_RU || !gameSubsReady()) return false;  // cyrillique : pas sur dans la police du jeu
+    if (!C.gameSubs || C.lang == LANG_RU || C.lang == LANG_AR || !gameSubsReady()) return false;  // cyrillique, arabe : pas surs dans la police du jeu
     static std::string sent;
     static uint64_t sentUntil = 0;
     std::string line = g_sub.who.empty() ? g_sub.text : g_sub.who + ": " + g_sub.text;
@@ -3153,6 +3209,7 @@ void drawToasts() {
         const float in = std::min(1.f, float(t - o.at) / 220.f), out = std::min(1.f, float(o.until - t) / 300.f);
         const float a = std::min(in, out), slide = (1.f - in) * (1.f - in) * 0.05f;
         const float x = right - W + slide, y = o.y;
+        const Mirror mirror(x, W);
 
         for (int i = 2; i >= 1; --i)
             roundRect(x - 0.002f * i / g_aspect, y - 0.002f * i + 0.003f, W + 0.004f * i / g_aspect, H + 0.004f * i, 0.011f, fade(0x00000020, a));
@@ -3163,7 +3220,7 @@ void drawToasts() {
         for (size_t i = 0; i < lines.size(); ++i) menuText(lines[i], tx, y + 0.0245f + lh * float(i), size, fade(0xF4F4F4FF, a), 0, 3);
         // temps restant : un fil qui raccourcit
         const float left = std::clamp(float(o.until - t) / float(std::max<uint64_t>(1, o.until - o.at)), 0.f, 1.f);
-        drawRect(tx, y + H - 0.0045f, (W - (tx - x) - padX) * left, 0.0011f, fade(0xFFFFFF55, a));
+        flatRect(tx, y + H - 0.0045f, (W - (tx - x) - padX) * left, 0.0011f, fade(0xFFFFFF55, a));
         target += H + 0.008f;
     }
 }
@@ -3173,6 +3230,7 @@ void topPill(const std::string& text, float level, bool pulse) {
     updateAspect();
     const float size = 0.0150f, W = std::max(0.17f, textW(text, size, 0.5f) + 0.05f), H = level >= 0.f ? 0.046f : 0.034f;
     const float x = 0.5f - W / 2.f, y = 0.045f;
+    const Mirror mirror(x, W);
     roundRect(x - 0.002f / g_aspect, y - 0.002f + 0.003f, W + 0.004f / g_aspect, H + 0.004f, 0.019f, 0x00000024);
     roundRect(x, y, W, H, std::min(0.017f, H / 2.f), 0x0A0A0AE6);
     const float d = 0.0085f, ph = pulse ? 0.55f + 0.45f * std::sin(float(now() % 1000) / 1000.f * 6.2832f) : 1.f;
@@ -3335,6 +3393,7 @@ void drawTyping() {
     const Npc* n = findNpc(g_typeCands[g_typeSel]);
     const std::string who = n ? n->name : std::string(vh::invoke<bool>(id::IS_PED_MALE, g_typeCands[g_typeSel]) ? T3("this man", "cet homme", "bu adam") : T3("this woman", "cette femme", "bu kad\xC4\xB1n"));
     const float W = 0.42f, H = 0.088f, x = 0.5f - W / 2.f, y = 0.80f;
+    const Mirror mirror(x, W);
     updateAspect();
     roundRect(x, y, W, H, 0.010f, 0x0B0B0BEE);
     roundRect(x, y, 0.0032f / g_aspect * 1.6f, H, 0.0016f, kAccent);
@@ -3729,7 +3788,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID reserved) {
         g_dir = path;
         g_dir.resize(g_dir.find_last_of(L"\\/"));
         g_log = _wfsopen((g_dir + L"\\LeonidaVoices.log").c_str(), L"w", _SH_DENYNO);
-        logf("LeonidaVoices 1.13.0 charge depuis %ls", g_dir.c_str());
+        logf("LeonidaVoices 1.14.0 charge depuis %ls", g_dir.c_str());
         loadConfig();
         openMemory();
         loadContacts();

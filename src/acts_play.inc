@@ -301,6 +301,7 @@ void cardsDraw() {
     if (c.mine.empty() || g_menuOpen) return;
     updateAspect();
     const float W = 0.215f, H = 0.352f, x = 0.982f - W, y = 0.33f, pad = 0.012f, cw = 0.0315f, ch = 0.078f;
+    const Mirror mirror(x, W);
     roundRect(x - 0.002f, y - 0.001f, W + 0.004f, H + 0.007f, 0.012f, 0x00000038);
     roundRect(x, y, W, H, 0.010f, 0x0A0A0AEE);
     menuText("BLACKJACK", x + pad, y + 0.0105f, 0.0190f, 0xFFFFFFFF, 0, 2);
@@ -319,7 +320,7 @@ void cardsDraw() {
                                           : std::string(T3("Tie: you get your bet back", "Égalité : ta mise est rendue", "Berabere: bahsin iade"));
         menuText(t, x + W / 2.f, y + 0.271f, 0.0200f, 0xFFFFFFFF, 1, 2);
     }
-    drawRect(x + pad, y + H - 0.044f, W - 2.f * pad, 0.0011f, 0xFFFFFF16);
+    flatRect(x + pad, y + H - 0.044f, W - 2.f * pad, 0.0011f, 0xFFFFFF16);
     const bool end = c.st == CardGame::St::End, play = c.st == CardGame::St::Play;
     float kx = x + pad;
     auto cap = [&](const char* key, const char* what) {

@@ -5,8 +5,8 @@ namespace lv {
 constexpr int kPadLT = 0x0400, kPadRT = 0x0800;
 
 // Noms : Xbox / PlayStation.
-inline std::string formatPadName(int mask, int lang) {  // lang : 0 anglais, 1 francais, 2 turc, 3 russe, 4 portugais (comme Lang)
-    if (!mask) return lang == 4 ? "nenhum" : lang == 3 ? "нет" : lang == 2 ? "yok" : lang == 1 ? "aucune" : "none";
+inline std::string formatPadName(int mask, int lang) {  // lang : 0 anglais, 1 francais, 2 turc, 3 russe, 4 portugais, 5 arabe (comme Lang)
+    if (!mask) return lang == 5 ? "لا شيء" : lang == 4 ? "nenhum" : lang == 3 ? "нет" : lang == 2 ? "yok" : lang == 1 ? "aucune" : "none";
     static const struct {
         int bit;
         const char *xb, *ps, *psFr = nullptr, *psTr = nullptr, *psRu = nullptr, *psPt = nullptr;

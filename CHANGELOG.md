@@ -2,6 +2,26 @@
 
 All notable changes to Leonida Voices. Versions follow [semantic versioning](https://semver.org/).
 
+## [1.14.0] — 2027-01-01
+
+### Added
+
+- **Arabic**: menu, phone, messages and subtitles from right to left, voice recognition, and NPCs who answer in Arabic, in the dialect you speak.
+- Ten local Arabic voices (Supertonic 3, on the processor, in both versions). They need no Gemini key to be created.
+- **Languages on demand**: the voices of Arabic, Russian and Portuguese are downloaded only if you ask, from the menu of the mod (**Download this language**, while
+  you play), from the Setup, or with `install.bat -Lang ar`. Gemini voices are used until then. An update keeps the languages already installed.
+- The Setup is in the six languages of the mod too, with buttons at the top right. It starts in the language of Windows.
+- The orders caught by the mod itself (speed, dances, money, what is possible around) and the memory search also understand Arabic.
+
+### Changed
+
+- The local voices install English and French only: about 190 MB less to download with the NVIDIA version, 550 MB less with the AMD version.
+
+### Fixed
+
+- In every language, an NPC could say "sure, I'm coming" and then do nothing: when the AI wrote an endless life story for someone you meet for the first time, the
+  answer was cut and its actions were lost (6 answers out of 17 in a test with Gemini). The actions are now kept.
+
 ## [1.13.0] — 2026-12-29
 
 ### Added

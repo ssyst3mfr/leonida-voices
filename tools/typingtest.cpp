@@ -1,6 +1,6 @@
 // Test hors du jeu de la saisie au clavier (issue #6) : pendant qu'on ecrit, les commandes du jeu sont coupees a
 // chaque passage ; apres Entree ou Echap, elles restent coupees tant que la touche est enfoncee, puis sont rendues.
-// Puis le portugais et le russe (issue #7) : reglage, menu, consigne, memoire des PNJ, mots reconnus.
+// Puis le portugais, le russe (issue #7) et l'arabe : reglage, menu, consigne, memoire des PNJ, mots reconnus.
 // Et les raccourcis a la souris : appui, maintien, relachement, perte de la fenetre, reglage depuis le menu, noms.
 #define VICEHOOK_BUILDING
 #include "../src/voices.cpp"
@@ -129,6 +129,51 @@ static void russianTests() {
     CHECK(std::string(T3("absent", "a", "b")) == "absent" && std::string(T3("Yes", "Oui", "Evet")) == "Sim");
     CHECK(dance("Rebola aí") == "twerk" && dance("Dança um forró") == "dance_latin" && dance("Dança aí, rapaz") == "dance" && dance("Dança bem rapidinho") == "dance");
     CHECK(dance("Dança rap, rapaz") == "dance_hiphop" && dance("Dança livre") == "dance" && dance("Dança feito bêbado") == "dance_drunk");
+    std::vector<Row> ar;
+    C.lang = LANG_AR, ar = rows();
+    CHECK(ar.size() + 1 == en.size());  // pas de « Voix d'accent pretes » : les voix arabes du PC sont toutes faites
+    for (const Row& r : ar) {
+        CHECK(validUtf8(r.label) && validUtf8(r.value) && validUtf8(r.hint));
+        if (textW(r.label, 0.0178f) + textW(r.value, 0.0162f) > 0.245f - 2 * 0.0105f - 0.010f)
+            ++g_failed, std::printf("ECHEC ligne trop longue : %s | %s\n", r.label.c_str(), r.value.c_str());
+        if (r.label.rfind("Diagnostic", 0) != 0 && !hasArabic(r.label)) ++g_failed, std::printf("ECHEC pas d'arabe : %s\n", r.label.c_str());
+        if (!r.hint.empty() && !hasArabic(r.hint)) ++g_failed, std::printf("ECHEC pas d'arabe : %s\n", r.hint.c_str());
+    }
+    CHECK(voiceMode() == 2 && readyMadeVoices() && localVoiceName("cuban_f") == "ar_cuban_f" && langKey("cuban_f") == "ar:cuban_f");
+    g_langMissing = LANG_AR;  // voix arabes du PC pas installees : Gemini, et la ligne du service reste dans le menu
+    CHECK(voiceMode() == 1 && !readyMadeVoices() && rows().size() == en.size());
+    C.lang = LANG_EN;
+    CHECK(voiceMode() == 2 && !readyMadeVoices());
+    C.lang = LANG_RU, g_langMissing = LANG_RU;
+    CHECK(voiceMode() == 1);
+    for (const Lang l : {LANG_RU, LANG_PT, LANG_AR})
+        for (const int get : {0, 42, -1}) {  // langue a telecharger depuis le menu
+            C.lang = l, g_langMissing = l, g_langSize = 423, g_langGet = get;
+            const std::vector<Row> with = rows();
+            g_langSize = 0;
+            CHECK(with.size() == rows().size() + 1);
+            for (const Row& r : with)
+                if (textW(r.label, 0.0178f) + textW(r.value, 0.0162f) > 0.245f - 2 * 0.0105f - 0.010f) ++g_failed, std::printf("ECHEC ligne trop longue : %s | %s\n", r.label.c_str(), r.value.c_str());
+        }
+    g_langGet = 0;
+    C.lang = LANG_AR, g_langMissing = -1;
+    CHECK(systemPrompt(LANG_AR).find("Reply in Arabic") != std::string::npos);
+    CHECK(voiceDescription("russian_m", LANG_AR).find("speaking Arabic with") != std::string::npos);
+    CHECK(std::string(T3("absent", "a", "b")) == "absent" && std::string(T3("Yes", "Oui", "Evet")) == "نعم");
+    CHECK(lowerStr("السيّارةُ الأولى، إلى ٣٠ مــتر؟") == "السياره الاولي  الي 30 متر " && letters("مرحبا") == 5);
+    CHECK(dance("ارقص سالسا") == "dance_latin" && dance("ارقص وكأنك سكران!") == "dance_drunk" && dance("ارقص يا صديقي") == "dance" && dance("اشرب الشراب وارقص") == "dance");
+    CHECK(hasWord("أعطيك 200 دولار", {"دولار"}) && hasWord("خُذ السيّارة", {"سيار"}));
+    CHECK(textW("مُحَمَّد", 1.f) == textW("محمد", 1.f) && spaced("حسن") == "حسن" && spaced("Vince") == "V I N C E");
+    {
+        const Mirror m(0.1f, 0.2f);  // panneau de 0,1 a 0,3
+        CHECK(std::fabs(mirrored(0.11f) - 0.29f) < 1e-5f && std::fabs(mirrored(0.11f, 0.02f) - 0.27f) < 1e-5f);
+    }
+    CHECK(mirrored(0.11f) == 0.11f);
+    C.lang = LANG_EN;
+    {
+        const Mirror m(0.1f, 0.2f);
+        CHECK(mirrored(0.11f) == 0.11f);
+    }
     C.lang = LANG_TR;
     CHECK(voiceMode() == 1 && trLocalFallback());
 
@@ -137,7 +182,7 @@ static void russianTests() {
     CHECK(dance("Станцуй Тверк") == "twerk" && dance("ДАВАЙ САЛЬСУ") == "dance_latin" && dance("В четверг потанцуем") == "dance");
     CHECK(dance("Danse la salsa") == "dance_latin");
 
-    for (const char* v : {"Старый рыбак из порта", "José, pêcheur", "Işçi", "plain", ""}) {
+    for (const char* v : {"Старый рыбак из порта", "صياد عجوز من الميناء", "José, pêcheur", "Işçi", "plain", ""}) {
         memSet(L"test", L"bio", v);
         CHECK(memGet(L"test", L"bio") == v);
     }
@@ -212,7 +257,7 @@ static void mouseTests() {
     for (int l = 0; l < kLangs; ++l) {  // noms : lisibles et assez courts pour chaque ligne du menu
         C.lang = Lang(l);
         for (int vk : kMouseKeys) {
-            CHECK(validUtf8(keyName(vk)) && keyName(vk).rfind("0x", 0) != 0 && (l != LANG_RU || cyrillic(keyName(vk))));
+            CHECK(validUtf8(keyName(vk)) && keyName(vk).rfind("0x", 0) != 0 && ((l != LANG_RU || cyrillic(keyName(vk))) && (l != LANG_AR || hasArabic(keyName(vk)))));
             C.menuKey = C.talkKey = C.typeKey = vk;
             for (const Row& r : rows())
                 if (r.value == keyName(vk) && textW(r.label, 0.0178f) + textW(r.value, 0.0162f) > 0.245f - 2 * 0.0105f - 0.010f)

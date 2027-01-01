@@ -1,9 +1,9 @@
 # Leonida Voices - service local : la voix tourne sur le PC (Whisper + Qwen3-TTS sur la carte graphique) ;
 # seul le texte part vers Gemini. Lance et surveille par le mod (LeonidaVoices.asi), ecoute 127.0.0.1 uniquement.
 #
-#   GET  /health           etat des moteurs et des voix
+#   GET  /health?lang=xx   etat des moteurs et des voix pour cette langue
 #   POST /transcribe       {wav, lang}                          -> {text}                    (Whisper large-v3-turbo)
-#   POST /tts              {text, voice, lang, sex}             -> audio/wav                 (Qwen3-TTS clone ; Piper en secours)
+#   POST /tts              {text, voice, lang, sex}             -> audio/wav                 (Qwen3-TTS clone ; Piper en secours ; arabe : Supertonic)
 #   POST /chat             comme /turn, sans voix                -> NDJSON
 #   POST /turn             {key, groq_key, wav|text, body, models, voice, lang, sex}
 #                          models : [{id, thinking}] Gemini, ou {provider:"groq", id} Groq, dans l'ordre a essayer
@@ -39,6 +39,9 @@ import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.responses import Response, StreamingResponse  # noqa: E402
+
+import langs  # noqa: E402
+import supertonic  # noqa: E402
 
 VOICES = ROOT / "voices"
 _EDITION = ROOT / "edition.txt"  # ecrit par install.ps1
@@ -107,7 +110,7 @@ class Stt:
     def transcribe(self, audio, lang="fr", timestamps=False, hint=""):
         if self.pipe is None:
             raise RuntimeError("whisper pas pret" + (f" ({self.error})" if self.error else ""))
-        gk = {"language": {"fr": "french", "tr": "turkish", "ru": "russian", "pt": "portuguese"}.get(lang, "english"), "task": "transcribe"}
+        gk = {"language": {"fr": "french", "tr": "turkish", "ru": "russian", "pt": "portuguese", "ar": "arabic"}.get(lang, "english"), "task": "transcribe"}
         if hint:  # prenoms des gens autour : Whisper les ecrit juste (idee de ViceNET)
             try:
                 gk["prompt_ids"] = self.pipe.tokenizer.get_prompt_ids(hint, return_tensors="pt").to(self.pipe.device)
@@ -286,6 +289,16 @@ def speak(text, voice, lang, sex, stop=None, imitate=False, mood=""):
     clean = strip_tags(text)
     t0 = time.time()
     if not clean:
+        return np.zeros(1, np.float32), 24000, "none", 0
+    if lang in supertonic.LANGS:  # ni Qwen ni Pocket TTS ni Piper ne prennent le relais : ils ne savent pas le lire
+        try:
+            r = supertonic.SUPERTONIC.say(clean, voice, lang, sex, mood, stop)
+            if r is not None:
+                return *r, "supertonic", int((time.time() - t0) * 1000)
+        except Exception as e:
+            LOG.warning("supertonic : %s", e)
+        if not stop.is_set():
+            LOG.warning("phrase muette, \"%s\" : %s", clean, supertonic.SUPERTONIC.fatal() or "voix arabe en echec")
         return np.zeros(1, np.float32), 24000, "none", 0
     if CPU:
         try:
@@ -480,7 +493,7 @@ class SayExtractor:
         res = []
         while True:
             rest = self.say[self.cut:]
-            m = re.search(r"[.!?…]+[\"'»)]*\s", rest)
+            m = re.search(r"[.!?…؟]+[\"'»)]*\s", rest)
             if final and not m:
                 if strip_tags(rest):
                     res.append(rest.strip())
@@ -502,7 +515,7 @@ def first_pieces(s):
     clean = strip_tags(s)
     if len(clean) < 38:
         return [s]
-    for m in re.finditer(r",\s", s):
+    for m in re.finditer(r"[,،]\s", s):
         head, tail = s[:m.start() + 1].strip(), s[m.end():].strip()
         if 12 <= len(strip_tags(head)) and len(strip_tags(tail)) >= 10:
             return [head, tail]
@@ -515,8 +528,24 @@ TURN = {"id": 0, "stop": threading.Event()}
 LIMITED = {}  # "fournisseur modele" -> heure jusqu'a laquelle on le saute (limite atteinte)
 
 
+def close_bio(raw):
+    """"bio" est le dernier champ : si l'IA s'y emballe et que la reponse est coupee dedans, tout ce qui precede est complet."""
+    start = raw.find("{")
+    cut = re.search(r',\s*"bio"\s*:', raw)
+    if start < 0 or not cut:
+        return raw
+    for text in (raw, raw + '"}', raw[:cut.start()] + "}"):
+        try:
+            json.JSONDecoder().raw_decode(text, start)
+            return text
+        except ValueError:
+            pass
+    return raw
+
+
 def validated_reply(raw, who, spoken=""):
     """Garder la parole seule si les metadonnees qui la suivent sont invalides."""
+    raw = close_bio(raw)
     start = raw.find("{")
     try:
         if start < 0:
@@ -760,14 +789,50 @@ def tts(req: dict):
     return Response(wav_bytes(a, sr), media_type="audio/wav", headers={"X-Engine": engine, "X-Ms": str(ms)})
 
 
-@app.get("/health")
-def health():
+ASKED = [""]  # langue du jeu, donnee par le mod a chaque verification
+
+
+def voice_missing(lang):
+    """Langue en option (install.bat -Lang) dont aucune voix n'est installee : le mod prend les voix Gemini. Qwen parle russe et portugais."""
+    if lang in supertonic.LANGS:
+        return not supertonic.SUPERTONIC.installed()
+    return CPU and lang in ("ru", "pt") and not cpu.POCKET.installed(lang) and not PIPER.model(lang, "m")
+
+
+def health_of(lang):
+    st = supertonic.SUPERTONIC
+    if ASKED[0] in supertonic.LANGS:  # "qwen" = la voix est prete ; "lang" : ce service connait cette langue
+        need("supertonic", st.warm)
+        return {"cpu": CPU, "stt": CPU or STT.pipe is not None, "stt_error": "" if CPU else STT.error, "qwen": st.ready(), "qwen_warm": True,
+                "qwen_error": st.fatal(), "voices": [f"{s}{i}" for s in "MF" for i in range(1, 6)], "preparing": False, "piper_for": 0}
+    if not CPU and STARTED:  # lance en arabe, puis la langue a change
+        need("qwen", QWEN.load)
     if CPU:  # memes champs : "qwen" = la voix est prete
         return {"cpu": True, "stt": True, "stt_error": "", "qwen": cpu.POCKET.ready(), "qwen_warm": True, "qwen_error": cpu.POCKET.fatal(PIPER),
                 "voices": cpu.VOICE_NAMES, "preparing": False, "piper_for": 0}
     return {"stt": STT.pipe is not None, "stt_error": STT.error, "qwen": QWEN.model is not None and not QWEN.warming, "qwen_warm": QWEN.warm,
             "qwen_error": QWEN.error, "voices": ready_voices(), "preparing": PREP["running"],
             "piper_for": max(0, int(SLOW["until"] - time.time()))}
+
+
+@app.get("/health")
+def health(lang: str = ""):
+    ASKED[0] = lang or ASKED[0]
+    gone = voice_missing(ASKED[0])
+    return {**health_of(lang), "lang": lang, "missing": gone,  # "lang" : ce service connait cette langue
+            "size": sum(f[0] for f in langs.missing(ASKED[0], CPU)) if gone and langs.LIST.exists() else 0, "download": langs.DOWNLOAD.state()}
+
+
+@app.post("/lang/install")
+def lang_install(req: dict):
+    """Le joueur a demande cette langue dans le menu du mod."""
+    def after():
+        LOG.info("langue installee : %s", lang)
+        if lang in supertonic.LANGS:
+            supertonic.SUPERTONIC.warm()
+
+    lang = str(req.get("lang", ""))
+    return {"started": langs.DOWNLOAD.start(lang, CPU, after)}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -855,6 +920,14 @@ def watch_parent(pid, idle_min):
 
 
 START_LANG = ["en"]
+STARTED = set()  # moteurs deja lances (vide : load_models n'a pas encore commence)
+
+
+def need(name, load):
+    """Charge ce moteur en arriere-plan, une seule fois."""
+    if name not in STARTED and STARTED:
+        STARTED.add(name)
+        threading.Thread(target=load, daemon=True).start()
 
 
 def gpu_error():
@@ -871,7 +944,13 @@ def gpu_error():
 
 
 def load_models():
+    arabic = START_LANG[0] in supertonic.LANGS
     if CPU:
+        STARTED.add("pocket")
+        if arabic:
+            need("supertonic", supertonic.SUPERTONIC.warm)
+            cpu.POCKET.starting = False  # il demarre a la premiere phrase si la langue change
+            return
         cpu.POCKET.start(START_LANG[0])
         if START_LANG[0] == "ru":  # c'est Piper qui parle : charge d'avance (2 s), sinon la premiere phrase traine
             for sex in ("m", "f"):
@@ -881,11 +960,18 @@ def load_models():
     err = gpu_error()
     if err:  # sans cette verification, Whisper et Qwen (~4 Go) se telechargent pour rien. Le mod lit ce texte (gpuIssue)
         STT.error = QWEN.error = err
+        STARTED.update(("whisper", "qwen"))
         LOG.error("The local voices need an NVIDIA graphics card and a recent driver. Without one: F3 > Voice engine > "
                   "Gemini or Windows. Nothing was downloaded. (%s)", err)
         return
+    STARTED.add("whisper")
+    if arabic:  # Qwen ne parle pas arabe : ~2 Go de memoire video laisses au jeu. health() le charge si la langue change
+        need("supertonic", supertonic.SUPERTONIC.warm)
+    else:
+        STARTED.add("qwen")
     STT.load()
-    QWEN.load()
+    if not arabic:
+        QWEN.load()
     try:
         import vram
         vram.rest_when_quiet(GPU, (STT, QWEN), QUIET_S, LOG)

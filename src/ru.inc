@@ -629,5 +629,10 @@ const struct { const char *en, *ru; } kRu[] = {
     {"Text your contacts, make groups, plan meetings, see what they think of you", "Пиши контактам, создавай группы, назначай встречи, смотри, что они о тебе думают"},
     {"Contacts text you first", "Контакты пишут сами"},
     {"A friend writes now and then, every 15 minutes at most", "Друг иногда пишет сам, не чаще раза в 15 минут"},
+    {"   Download this language", "   Скачать этот язык"},
+    {"failed, try again", "ошибка, повтори"},
+    {"%d MB", "%d МБ"},
+    {"Enter: downloads its voices, you can keep playing. Gemini voices until then", "Enter: скачать голоса, можно играть дальше. Пока голоса Gemini"},
+    {"language not installed", "язык не установлен"},
     {"Phone (keyboard)", "Телефон (клавиатура)"},
 };

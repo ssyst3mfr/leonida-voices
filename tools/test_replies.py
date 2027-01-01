@@ -15,7 +15,7 @@ class app:
 
 source = Path(__file__).resolve().parents[1] / "service" / "server.py"
 tree = ast.parse(source.read_text(encoding="utf-8"))
-names = {"SayExtractor", "first_pieces", "strip_tags", "validated_reply", "run_turn", "text_only"}
+names = {"SayExtractor", "first_pieces", "strip_tags", "close_bio", "validated_reply", "run_turn", "text_only"}
 tree.body = [node for node in tree.body if getattr(node, "name", "") in names]
 exec(compile(tree, str(source), "exec"))
 TURN, LAST_USE, LIMITED, MOOD_TONE = {"id": 1}, [0], {}, {}
@@ -58,6 +58,9 @@ def check(first, second=None, groq=False):
 
 
 valid = json.dumps({"say": "Ça va ?", "act": "follow"})
+# "bio" trop longue, coupee par la limite de tokens : les actions d'avant sont completes
+for cut in ('"bio": "Marco, 21 ans, dans', '"bio": "Marco \\u00', '"bio":'):
+    assert check('{"say": "Ça va ?", "act": "follow", ' + cut) == "follow", cut
 for provider in (True, False):
     assert check(valid, groq=provider) == "follow"
     assert check('{"say":"Ça va ?","act":"follow",', groq=provider) == "none"

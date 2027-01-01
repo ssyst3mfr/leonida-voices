@@ -28,6 +28,7 @@ It ships, adapts or uses the following, each under its own licence. Original MIT
 | [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) (fast Qwen3-TTS with CUDA graphs) | Andrés Marafioti | MIT |
 | [Pocket TTS](https://github.com/kyutai-labs/pocket-tts) 4.0.1 (voices of the AMD version; `service/pocket-*.yaml` are its settings, with other paths) | Kyutai | MIT |
 | [Pocket TTS model and voices](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) (French, English, Portuguese), made from [these recordings](https://huggingface.co/kyutai/tts-voices) | Kyutai, VCTK, CML-TTS, voice donors and others | CC BY 4.0; each recording's licence is on that page |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (Arabic voices) · [Supertonic](https://github.com/supertone-inc/supertonic) (`service/supertonic.py` follows its example code) | Supertone Inc. | model: OpenRAIL-M; code: MIT |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [ONNX version](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8) (backup listening of the AMD version) | NVIDIA, Fangjun Kuang | CC BY 4.0 |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (runs Parakeet) | k2-fsa | Apache-2.0 |
 | [Piper](https://github.com/OHF-voice/piper1-gpl) (backup voices on the CPU) | Open Home Foundation / Rhasspy | GPL-3.0-or-later |
